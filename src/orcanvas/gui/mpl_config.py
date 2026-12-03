@@ -19,7 +19,11 @@ def configure_matplotlib() -> None:
     plt.rcParams["font.family"] = "sans-serif"
     plt.rcParams["font.sans-serif"] = [
         "Microsoft YaHei",
+        "PingFang SC",
         "Noto Sans SC",
+        "Noto Sans CJK SC",          # what Ubuntu / Debian / Fedora install (fonts-noto-cjk)
+        "Source Han Sans SC",
+        "WenQuanYi Micro Hei",
         "SimHei",
         "Arial",
         "DejaVu Sans",

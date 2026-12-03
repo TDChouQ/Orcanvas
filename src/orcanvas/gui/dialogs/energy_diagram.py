@@ -129,6 +129,7 @@ class EnergyDiagramDialog(QDialog):
         rv.setContentsMargins(0, 0, 0, 0)
         self.figure = Figure(figsize=(6.5, 3.8))
         self.canvas = FigureCanvasQTAgg(self.figure)
+        self.canvas.mpl_connect("resize_event", self._fit_preview)
         rv.addWidget(self.canvas, 1)
         out = QHBoxLayout()
         self.lbl_status = QLabel()
@@ -238,6 +239,19 @@ class EnergyDiagramDialog(QDialog):
         if self._filling:
             return
         draw(self.series(), self.style(), figure=self.figure)
+        self._fit_preview()
+
+    def _fit_preview(self, *_a) -> None:
+        """draw() lays the figure out for the export size; the preview is the canvas's size, so lay
+        it out again for that (otherwise the y-axis title falls off the left edge)."""
+        dpi = self.figure.dpi or 100
+        w, h = self.canvas.width(), self.canvas.height()
+        if w > 50 and h > 50:
+            self.figure.set_size_inches(w / dpi, h / dpi, forward=False)
+            try:
+                self.figure.tight_layout()
+            except (ValueError, RuntimeError):     # nothing drawn yet
+                pass
         self.canvas.draw_idle()
 
     # ------------------------------------------------------------------ export
