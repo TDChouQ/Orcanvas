@@ -15,24 +15,24 @@ from orcanvas.gui.icons import make_app_icon
 
 # The main window pulls in VTK, PyVista and Matplotlib (about 1.5 s): it is imported only after the
 # splash screen is up, so a double-click answers at once. These names are looked up on first use.
-_LAZY = {
-    "MainWindow": "orcanvas.gui.main_window",
-    "default_log_path": "orcanvas.gui.main_window",
-    "default_settings_path": "orcanvas.gui.main_window",
-    "SettingsDialog": "orcanvas.gui.dialogs.settings",
-    "set_language": "orcanvas.gui.i18n",
-    "Settings": "orcanvas.runtime.settings",
-}
+# Plain ``from ... import`` statements (not importlib) so PyInstaller still finds the modules.
+_LAZY = ("MainWindow", "default_log_path", "default_settings_path", "SettingsDialog", "set_language", "Settings")
 
 
 def __getattr__(name: str):
-    if name in _LAZY:
-        import importlib
-
-        value = getattr(importlib.import_module(_LAZY[name]), name)
-        globals()[name] = value
-        return value
-    raise AttributeError(name)
+    if name in ("MainWindow", "default_log_path", "default_settings_path"):
+        from orcanvas.gui import main_window as mod
+    elif name == "SettingsDialog":
+        from orcanvas.gui.dialogs import settings as mod
+    elif name == "set_language":
+        from orcanvas.gui import i18n as mod
+    elif name == "Settings":
+        from orcanvas.runtime import settings as mod
+    else:
+        raise AttributeError(name)
+    value = getattr(mod, name)
+    globals()[name] = value
+    return value
 
 
 def _g(name: str):

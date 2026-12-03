@@ -158,3 +158,23 @@ def test_splash_screen(qapp):
     finally:
         splash.close()
     assert __version__
+
+
+def test_lazy_gui_imports_are_visible_to_pyinstaller():
+    """PyInstaller follows only import statements: importlib.import_module("...") left the main
+    window out of the 0.6.2 build ("No module named 'orcanvas.gui.main_window'")."""
+    import ast
+    from pathlib import Path
+
+    import orcanvas.app as app_mod
+
+    tree = ast.parse(Path(app_mod.__file__).read_text(encoding="utf-8"))
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            found.add(node.module)
+            found.update(f"{node.module}.{a.name}" for a in node.names)
+    for mod in ("orcanvas.gui.main_window", "orcanvas.gui.dialogs.settings", "orcanvas.gui.i18n",
+                "orcanvas.runtime.settings"):
+        assert mod in found, mod
+    assert "import_module" not in Path(app_mod.__file__).read_text(encoding="utf-8")
