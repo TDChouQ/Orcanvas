@@ -12,6 +12,7 @@ $work = Join-Path $Out "work"
 # Left out: ffmpeg (GPL; MP4 export uses an ffmpeg on PATH) and Qt modules Orcanvas does not use.
 & $py -m PyInstaller --noconfirm --clean --onedir --windowed `
     --name Orcanvas `
+    --icon (Resolve-Path packaging\orcanvas.ico) `
     --distpath $dist --workpath $work --specpath $Out `
     --collect-submodules vtkmodules `
     --collect-data pyvista `

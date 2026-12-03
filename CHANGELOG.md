@@ -3,6 +3,15 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## 0.6.1 (2026-12)
+
+### Fixed
+- The Windows program had the default Python / PyInstaller icon; it now has the Orcanvas icon
+  (Explorer, taskbar, Alt+Tab), drawn sharp at every size. Runs from source show it in the
+  taskbar too.
+- The energy diagram dialog cut the y-axis title off the preview (exported images were fine).
+- Chinese text in plots showed as boxes on Linux with the usual Noto CJK fonts.
+
 ## 0.6.0 — first public preview (2026-12)
 
 The first public release. Tested with ORCA 6.1.1 on Windows 10/11 (native and WSL) and Linux.

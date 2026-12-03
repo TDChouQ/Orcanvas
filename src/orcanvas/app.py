@@ -79,6 +79,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _set_windows_app_id() -> None:
+    """Windows groups taskbar buttons by the process: without its own ID a run from source shows
+    Python's icon in the taskbar instead of Orcanvas's."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TDChouQ.Orcanvas")
+    except (AttributeError, OSError):
+        pass
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Launch the Orcanvas GUI application."""
     parser = build_arg_parser()
@@ -89,6 +102,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         Path(args.version_file).write_text(f"Orcanvas {__version__}\n", encoding="utf-8")
         return 0
 
+    _set_windows_app_id()
     app = QApplication.instance()
     created_app = app is None
     if app is None:

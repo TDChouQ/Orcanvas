@@ -11,6 +11,7 @@ PY=".venv/bin/python"
 "$PY" -m pip install -q pyinstaller
 "$PY" -m PyInstaller --noconfirm --clean --onedir --windowed \
     --name Orcanvas \
+    --icon packaging/orcanvas.png \
     --distpath "$OUT/dist" --workpath "$OUT/work" --specpath "$OUT" \
     --collect-submodules vtkmodules \
     --collect-data pyvista \
@@ -25,7 +26,7 @@ PY=".venv/bin/python"
 APP="$(cd "$OUT/dist/Orcanvas" && pwd)"
 # licences, documents and examples next to the program (Qt is LGPL: say what is inside and how to
 # replace it; ffmpeg is not shipped — MP4 export uses the system's)
-cp LICENSE packaging/THIRD_PARTY_LICENSES.md README.md README.zh-CN.md CHANGELOG.md "$APP/"
+cp LICENSE packaging/THIRD_PARTY_LICENSES.md README.md README.zh-CN.md CHANGELOG.md packaging/orcanvas.png "$APP/"
 "$PY" packaging/collect_licenses.py "$APP"
 "$PY" tools/make_examples.py
 cp -r examples "$APP/examples"
@@ -38,6 +39,7 @@ Type=Application
 Name=Orcanvas
 Comment=Viewer and input builder for ORCA 6
 Exec="$APP/Orcanvas" %f
+Icon=$APP/orcanvas.png
 Terminal=false
 Categories=Science;Chemistry;Education;
 MimeType=chemical/x-xyz;text/plain;

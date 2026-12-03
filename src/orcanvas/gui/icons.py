@@ -14,31 +14,39 @@ def _make_pixmap(size: int = 24) -> tuple[QPixmap, QPainter]:
     return pm, painter
 
 
-def make_app_icon() -> QIcon:
-    """Draw a minimal geometric molecular-ring icon for Orcanvas."""
-    pm, p = _make_pixmap(64)
-    # Soft dark teal circle background
+#: sizes of the application icon (window, taskbar, Alt+Tab, Explorer, the .ico of the package)
+APP_ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
+
+
+def app_icon_pixmap(size: int = 256) -> QPixmap:
+    """The Orcanvas icon drawn at ``size`` pixels: a teal rounded square with a small molecule
+    (three atoms bonded to a centre). Drawn as vectors, so every size is sharp."""
+    pm, p = _make_pixmap(size)
+    k = size / 64.0
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QBrush(QColor("#1d4e6b")))
-    p.drawRoundedRect(QRectF(4, 4, 56, 56), 14, 14)
-
-    # Bonds
-    p.setPen(QPen(QColor("#dce8f2"), 3.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-    c_center = QPointF(32, 32)
-    nodes = [QPointF(32, 16), QPointF(46, 40), QPointF(18, 40)]
+    p.drawRoundedRect(QRectF(2 * k, 2 * k, 60 * k, 60 * k), 14 * k, 14 * k)
+    c = QPointF(32 * k, 33 * k)
+    nodes = [QPointF(32 * k, 13 * k), QPointF(49.5 * k, 43 * k), QPointF(14.5 * k, 43 * k)]
+    p.setPen(QPen(QColor("#dce8f2"), max(1.6, 3.4 * k), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
     for pt in nodes:
-        p.drawLine(c_center, pt)
-
-    # Atoms
-    p.setPen(QPen(QColor("#0f2b3c"), 1.5))
+        p.drawLine(c, pt)
+    p.setPen(QPen(QColor("#0f2b3c"), max(0.8, 1.5 * k)))
     p.setBrush(QBrush(QColor("#4cc9f0")))
-    p.drawEllipse(c_center, 7.5, 7.5)
+    p.drawEllipse(c, 7.5 * k, 7.5 * k)
     p.setBrush(QBrush(QColor("#ffffff")))
     for pt in nodes:
-        p.drawEllipse(pt, 5.2, 5.2)
-
+        p.drawEllipse(pt, 5.4 * k, 5.4 * k)
     p.end()
-    return QIcon(pm)
+    return pm
+
+
+def make_app_icon() -> QIcon:
+    """The application icon with every size drawn separately (sharp in the taskbar and Explorer)."""
+    icon = QIcon()
+    for s in APP_ICON_SIZES:
+        icon.addPixmap(app_icon_pixmap(s))
+    return icon
 
 
 def make_icon(kind: str, size: int = 22) -> QIcon:

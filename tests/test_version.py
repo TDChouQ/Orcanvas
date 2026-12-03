@@ -95,3 +95,22 @@ def test_public_check_passes_on_code_and_docs():
                           "packaging", "tools", "pyproject.toml", "examples/README.md"],
                          capture_output=True, text=True, cwd=ROOT)
     assert out.returncode == 0, out.stdout
+
+
+def test_application_icon():
+    """The packages carry the Orcanvas icon (0.6.0 shipped with PyInstaller's default)."""
+    from PIL import Image
+
+    ico = ROOT / "packaging" / "orcanvas.ico"
+    sizes = Image.open(ico).info["sizes"]
+    assert {(16, 16), (32, 32), (48, 48), (256, 256)} <= set(sizes)
+    assert Image.open(ROOT / "packaging" / "orcanvas.png").size == (256, 256)
+    assert "--icon" in (ROOT / "packaging" / "build_windows.ps1").read_text(encoding="utf-8")
+    assert "--icon" in (ROOT / "packaging" / "build_linux.sh").read_text(encoding="utf-8")
+
+
+def test_app_icon_has_every_size(qapp):
+    from orcanvas.gui.icons import APP_ICON_SIZES, make_app_icon
+
+    have = {s.width() for s in make_app_icon().availableSizes()}
+    assert set(APP_ICON_SIZES) <= have
