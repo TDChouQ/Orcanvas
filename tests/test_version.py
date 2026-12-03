@@ -114,3 +114,47 @@ def test_app_icon_has_every_size(qapp):
 
     have = {s.width() for s in make_app_icon().availableSizes()}
     assert set(APP_ICON_SIZES) <= have
+
+
+def test_packaged_exe_keeps_its_own_taskbar_icon(monkeypatch):
+    """An explicit AppUserModelID made the taskbar show a blank icon for the frozen exe."""
+    import sys
+
+    from orcanvas import app as app_mod
+
+    calls = []
+    fake = type("W", (), {"shell32": type("S", (), {
+        "SetCurrentProcessExplicitAppUserModelID": staticmethod(lambda i: calls.append(i))})()})()
+    import ctypes
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", fake, raising=False)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    app_mod._set_windows_app_id()
+    assert calls == []
+    monkeypatch.delattr(sys, "frozen")
+    app_mod._set_windows_app_id()
+    assert calls == ["TDChouQ.Orcanvas"]
+
+
+def test_app_module_does_not_import_the_main_window_up_front():
+    """The heavy GUI modules load after the splash screen, so a double-click answers at once."""
+    import subprocess
+    import sys
+
+    code = ("import sys, orcanvas.app; "
+            "print(any(m in sys.modules for m in ('orcanvas.gui.main_window', 'pyvista', 'vtk')))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert out.stdout.strip() == "False", out.stderr
+
+
+def test_splash_screen(qapp):
+    from orcanvas import __version__
+    from orcanvas.app import _make_splash
+
+    splash = _make_splash(qapp)
+    try:
+        assert splash.pixmap().width() >= 420
+    finally:
+        splash.close()
+    assert __version__

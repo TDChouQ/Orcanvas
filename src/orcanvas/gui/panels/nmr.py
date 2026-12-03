@@ -174,8 +174,10 @@ class NmrPanel(QWidget):
         self._refs = dict(refs)
 
     def set_atom_index_base(self, base: int) -> None:
-        self._base = 1 if base == 1 else 0
-        self._replot()
+        base = 1 if base == 1 else 0
+        if base != self._base or self._shield:
+            self._base = base
+            self._replot()         # nothing to redraw at start-up (no data yet)
 
     def set_data(self, shieldings: list[NmrShielding], couplings: dict[tuple[int, int], float],
                  symbols: list[str]) -> None:

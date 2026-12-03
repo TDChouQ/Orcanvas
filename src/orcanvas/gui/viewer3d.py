@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from contextlib import contextmanager
 from pathlib import Path
+import sys
 from typing import Sequence
 
 import numpy as np
@@ -127,7 +128,12 @@ class Viewer3D(QWidget):
     def _configure_renderer(self) -> None:
         self.plotter.set_background(self._background_color)
         try:
-            self.plotter.enable_anti_aliasing("fxaa")
+            if sys.platform == "win32":
+                # what PyVista does for FXAA, without its EGL probe (it opens a throw-away render
+                # window: about 0.2 s at every start); Windows VTK never uses EGL / OSMesa
+                self.plotter.renderer.SetUseFXAA(True)
+            else:
+                self.plotter.enable_anti_aliasing("fxaa")
         except Exception:
             pass
         # Soft three-point light feel on top of default headlight

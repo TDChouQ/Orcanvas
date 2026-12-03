@@ -6,9 +6,20 @@ file is opened or a structure is built."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from orcanvas.gui.i18n import tr
+
+
+def _style(label: QLabel, points: float, color: str, *, bold: bool = False) -> None:
+    f = label.font()
+    f.setPointSizeF(points)
+    f.setBold(bold)
+    label.setFont(f)
+    pal = label.palette()
+    pal.setColor(QPalette.ColorRole.WindowText, QColor(color))
+    label.setPalette(pal)
 
 
 class StartPage(QFrame):
@@ -21,13 +32,11 @@ class StartPage(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("StartPage")
+        # palette and fonts instead of a style sheet: a style sheet here cost ~0.3 s at every start
         self.setAutoFillBackground(True)
-        self.setStyleSheet(
-            "#StartPage { background: #f8fafc; }"
-            "#StartPage QPushButton { padding: 14px 18px; font-size: 14px; min-width: 220px; text-align: left; }"
-            "#StartTitle { font-size: 22px; font-weight: 600; color: #0f172a; }"
-            "#StartSub { color: #475569; font-size: 13px; }"
-        )
+        pal = self.palette()
+        pal.setColor(QPalette.ColorRole.Window, QColor("#f8fafc"))
+        self.setPalette(pal)
         outer = QVBoxLayout(self)
         outer.addStretch(2)
         box = QWidget(self)
@@ -36,9 +45,9 @@ class StartPage(QFrame):
         lay = QVBoxLayout(box)
         lay.setSpacing(10)
         title = QLabel(tr("start.title"), box)
-        title.setObjectName("StartTitle")
+        _style(title, 22 * 0.75, "#0f172a", bold=True)
         sub = QLabel(tr("start.subtitle"), box)
-        sub.setObjectName("StartSub")
+        _style(sub, 13 * 0.75, "#475569")
         sub.setWordWrap(True)
         sub.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         lay.addWidget(title, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -50,10 +59,14 @@ class StartPage(QFrame):
         self.btn_examples = QPushButton(tr("start.examples"), box)
         self.btn_orca = QPushButton(tr("start.orca"), box)
         for k, b in enumerate((self.btn_open, self.btn_smiles, self.btn_examples, self.btn_orca)):
+            f = b.font()
+            f.setPointSizeF(14 * 0.75)
+            b.setFont(f)
+            b.setMinimumSize(240, 48)
             grid.addWidget(b, k // 2, k % 2)
         lay.addLayout(grid)
         self.lbl_orca = QLabel("", box)
-        self.lbl_orca.setObjectName("StartSub")
+        _style(self.lbl_orca, 13 * 0.75, "#475569")
         self.lbl_orca.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.lbl_orca.setWordWrap(True)
         lay.addWidget(self.lbl_orca)

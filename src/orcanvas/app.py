@@ -11,15 +11,77 @@ from typing import Sequence
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
-from orcanvas.gui.dialogs.settings import SettingsDialog
-from orcanvas.gui.i18n import set_language
 from orcanvas.gui.icons import make_app_icon
-from orcanvas.gui.main_window import MainWindow, default_log_path, default_settings_path
-from orcanvas.runtime.settings import Settings
+
+# The main window pulls in VTK, PyVista and Matplotlib (about 1.5 s): it is imported only after the
+# splash screen is up, so a double-click answers at once. These names are looked up on first use.
+_LAZY = {
+    "MainWindow": "orcanvas.gui.main_window",
+    "default_log_path": "orcanvas.gui.main_window",
+    "default_settings_path": "orcanvas.gui.main_window",
+    "SettingsDialog": "orcanvas.gui.dialogs.settings",
+    "set_language": "orcanvas.gui.i18n",
+    "Settings": "orcanvas.runtime.settings",
+}
+
+
+def __getattr__(name: str):
+    if name in _LAZY:
+        import importlib
+
+        value = getattr(importlib.import_module(_LAZY[name]), name)
+        globals()[name] = value
+        return value
+    raise AttributeError(name)
+
+
+def _g(name: str):
+    """A lazily imported name (a value set on the module, e.g. by a test, wins)."""
+    return globals()[name] if name in globals() else __getattr__(name)
+
+
+def _make_splash(app: QApplication):
+    """A small window with the icon and the version, shown while the main window is built."""
+    from PySide6.QtCore import QRect, QRectF, Qt
+    from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
+    from PySide6.QtWidgets import QSplashScreen
+
+    from orcanvas import __version__
+    from orcanvas.gui.icons import app_icon_pixmap
+
+    ratio = app.devicePixelRatio() if hasattr(app, "devicePixelRatio") else 1.0
+    w, h = 420, 200
+    pm = QPixmap(int(w * ratio), int(h * ratio))
+    pm.setDevicePixelRatio(ratio)
+    pm.fill(QColor("#f8fafc"))
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    p.setPen(QColor("#cbd5e1"))
+    p.drawRect(QRectF(0.5, 0.5, w - 1, h - 1))
+    p.drawPixmap(QRect(32, 52, 96, 96), app_icon_pixmap(int(round(96 * ratio))))
+    f = QFont()
+    f.setPointSize(22)
+    f.setBold(True)
+    p.setFont(f)
+    p.setPen(QColor("#0f172a"))
+    p.drawText(QRectF(150, 58, 260, 40), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "Orcanvas")
+    f.setPointSize(10)
+    f.setBold(False)
+    p.setFont(f)
+    p.setPen(QColor("#475569"))
+    p.drawText(QRectF(152, 100, 260, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+               f"{__version__} · GUI for ORCA")
+    p.drawText(QRectF(152, 124, 260, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+               "正在启动… / Starting…")
+    p.end()
+    splash = QSplashScreen(pm)
+    splash.show()
+    app.processEvents()
+    return splash
 
 
 def _configure_logging() -> None:
-    log_path = default_log_path()
+    log_path = _g("default_log_path")()
     try:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         handler = logging.FileHandler(log_path, encoding="utf-8")
@@ -82,7 +144,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def _set_windows_app_id() -> None:
     """Windows groups taskbar buttons by the process: without its own ID a run from source shows
     Python's icon in the taskbar instead of Orcanvas's."""
-    if sys.platform != "win32":
+    if sys.platform != "win32" or getattr(sys, "frozen", False):
+        # the packaged Orcanvas.exe has its own icon, which the taskbar uses without an ID; with an
+        # ID the taskbar took the icon of the first native window (a VTK one) and showed a blank one
         return
     try:
         import ctypes
@@ -113,15 +177,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     app.setApplicationName("Orcanvas")
     app.setStyle("Fusion")
     app.setWindowIcon(make_app_icon())
+    screenshot_mode = args.screenshot is not None
+    splash = _make_splash(app) if created_app and not screenshot_mode else None
 
     _configure_logging()
 
-    settings_path = default_settings_path()
-    settings = Settings.load(settings_path)
-    set_language(args.lang if args.lang is not None else settings.language)
+    settings_path = _g("default_settings_path")()
+    settings = _g("Settings").load(settings_path)
+    _g("set_language")(args.lang if args.lang is not None else settings.language)
 
-    screenshot_mode = args.screenshot is not None
-    win = MainWindow(
+    win = _g("MainWindow")(
         settings=settings,
         settings_path=settings_path,
         restore_state=not screenshot_mode,
@@ -170,6 +235,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_screenshot_mode(app, win, args)
 
     win.show()
+    if splash is not None:
+        splash.finish(win)
     if async_open:
         QTimer.singleShot(0, lambda: win.open_file_async(args.file))
     if args.settings:
@@ -179,7 +246,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     return int(app.exec()) if created_app else 0
 
 
-def _run_screenshot_mode(app: QApplication, win: MainWindow, args: argparse.Namespace) -> int:
+def _run_screenshot_mode(app: QApplication, win, args: argparse.Namespace) -> int:
     """Show the window (or settings dialog), wait for full VTK+Qt render, save PNG, exit."""
     out_path = Path(args.screenshot)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -194,7 +261,7 @@ def _run_screenshot_mode(app: QApplication, win: MainWindow, args: argparse.Name
             dlg.resize(1080, 720)
         else:
             tab_idx = 0 if args.settings_tab == "general" else 1
-            dlg = SettingsDialog(win._settings, initial_tab=tab_idx, parent=None)
+            dlg = _g("SettingsDialog")(win._settings, initial_tab=tab_idx, parent=None)
             dlg.resize(680, 680)
         dlg.show()
 

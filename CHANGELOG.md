@@ -3,6 +3,16 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## 0.6.2 (2026-12)
+
+### Changed
+- Faster start: a small splash window appears at once while the 3D viewer and plotting libraries
+  load, and the main window is built about 0.5 s faster (no throw-away OpenGL probe at start-up on
+  Windows, no style sheet on the start page, no empty NMR redraw).
+
+### Fixed
+- The packaged Windows program showed a blank icon in the taskbar; it now shows the Orcanvas icon.
+
 ## 0.6.1 (2026-12)
 
 ### Fixed
