@@ -1,0 +1,4 @@
+# Keep ORCA fixtures byte-exact on every platform
+tests/data/** -text
+*.gbw binary
+*.png binary

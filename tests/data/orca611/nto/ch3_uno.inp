@@ -1,0 +1,10 @@
+# methyl radical: UKS with UHF natural orbitals (written to ch3_uno.uno)
+! UKS B3LYP def2-SVP TightSCF UNO
+%pal nprocs 2 end
+%maxcore 1000
+* xyz 0 2
+C   0.000000   0.000000   0.000000
+H   0.000000   1.079000   0.000000
+H   0.934000  -0.539500   0.000000
+H  -0.934000  -0.539500   0.000000
+*

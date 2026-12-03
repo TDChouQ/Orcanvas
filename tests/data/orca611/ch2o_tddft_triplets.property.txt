@@ -1,0 +1,528 @@
+*************************************************
+******************* ORCA 6.1.1 ******************
+*************************************************
+$Calculation_Status
+   &GeometryIndex 1
+   &version [&Type "String"] "6.1.1"
+   &progName [&Type "String"] "ProgCIS"
+   &Status [&Type "String"] "NORMAL TERMINATION"
+$End
+$Geometry
+   &GeometryIndex 1
+   &NAtoms [&Type "Integer"] 4
+   &NCorelessECP [&Type "Integer"] 0
+   &NGhostAtoms [&Type "Integer"] 0
+   &CartesianCoordinates [&Type "Coordinates", &Dim(4,4), &Units "Bohr"] 
+              C      0.000000000000    0.000000000000   -0.997775398710
+              O      0.000000000000    0.000000000000    1.279344592665
+              H      0.000000000000    1.770673387484   -2.097596008653
+              H      0.000000000000   -1.770673387484   -2.097596008653
+$End
+$SCF_Mulliken_Population_Analysis
+   &GeometryIndex 1
+   &NAtoms [&Type "Integer"] 4
+   &ATNO [&Type "ArrayOfIntegers", &Dim (4,1)] 
+                                                         0
+
+0                                                        6
+1                                                        8
+2                                                        1
+3                                                        1
+   &AtomicCharges [&Type "ArrayOfDoubles", &Dim (4,1)] 
+                                                         0
+
+0                                      1.7696563196808590e-01
+1                                     -2.0955416598121879e-01
+2                                      1.6294265812858200e-02
+3                                      1.6294268200299999e-02
+   &Method [&Type "String"] "SCF"
+   &Level [&Type "String"] "Relaxed density"
+   &Mult [&Type "Integer"] 1
+   &State [&Type "Integer"] -1
+   &Irrep [&Type "Integer"] 0
+$End
+$SCF_Loewdin_Population_Analysis
+   &GeometryIndex 1
+   &NAtoms [&Type "Integer"] 4
+   &ATNO [&Type "ArrayOfIntegers", &Dim (4,1)] 
+                                                         0
+
+0                                                        6
+1                                                        8
+2                                                        1
+3                                                        1
+   &AtomicCharges [&Type "ArrayOfDoubles", &Dim (4,1)] 
+                                                         0
+
+0                                      1.3883080403977655e-01
+1                                     -1.1735823493755682e-01
+2                                     -1.0736283717594164e-02
+3                                     -1.0736285384574495e-02
+   &Method [&Type "String"] "SCF"
+   &Level [&Type "String"] "Relaxed density"
+   &Mult [&Type "Integer"] 1
+   &State [&Type "Integer"] -1
+   &Irrep [&Type "Integer"] 0
+$End
+$SCF_Mayer_Population_Analysis
+   &GeometryIndex 1
+   &NAtoms [&Type "Integer"] 4 "Total number of atoms"
+   &NBondOrdersPrint [&Type "Integer"] 3 "The number of bond orders larger than threshold"
+   &bondThresh [&Type "Double"]       1.0000000000000001e-01  "The threshold for printing"
+   &components [&Type "ArrayOfIntegers", &Dim (3,4)] "The indices and atomic numbers of the bonding atoms"
+                                                         0                           1                           2                           3
+
+0                                                        0                           6                           1                           8
+1                                                        0                           6                           2                           1
+2                                                        0                           6                           3                           1
+   &BondOrders [&Type "ArrayOfDoubles", &Dim (3,1)] "The bond orders"
+                                                         0
+
+0                                      2.1388047396153458e+00
+1                                      9.1871921179711691e-01
+2                                      9.1871920234842475e-01
+   &ATNO [&Type "ArrayOfIntegers", &Dim (4,1)] "Atomic number of the elements"
+                                                         0
+
+0                                                        6
+1                                                        8
+2                                                        1
+3                                                        1
+   &NA [&Type "ArrayOfDoubles", &Dim (4,1)] "Mulliken gross atomic population"
+                                                         0
+
+0                                      5.8230343680319123e+00
+1                                      8.2095541659812188e+00
+2                                      9.8370573418714180e-01
+3                                      9.8370573179969989e-01
+   &ZA [&Type "ArrayOfDoubles", &Dim (4,1)] "Total nuclear charge"
+                                                         0
+
+0                                      6.0000000000000000e+00
+1                                      8.0000000000000000e+00
+2                                      1.0000000000000000e+00
+3                                      1.0000000000000000e+00
+   &QA [&Type "ArrayOfDoubles", &Dim (4,1)] "Mulliken gross atomic charge"
+                                                         0
+
+0                                      1.7696563196808768e-01
+1                                     -2.0955416598121879e-01
+2                                      1.6294265812858200e-02
+3                                      1.6294268200300110e-02
+   &VA [&Type "ArrayOfDoubles", &Dim (4,1)] "Mayer's total valence"
+                                                         0
+
+0                                      3.9762431537608900e+00
+1                                      2.2189208582695894e+00
+2                                      9.5355747955062542e-01
+3                                      9.5355747419209502e-01
+   &BVA [&Type "ArrayOfDoubles", &Dim (4,1)] "Mayer's bonded valence"
+                                                         0
+
+0                                      3.9762431537608878e+00
+1                                      2.2189208582695503e+00
+2                                      9.5355747955062509e-01
+3                                      9.5355747419209058e-01
+   &FA [&Type "ArrayOfDoubles", &Dim (4,1)] "Mayer's free valence"
+                                                         0
+
+0                                      0.0000000000000000e+00
+1                                      0.0000000000000000e+00
+2                                      0.0000000000000000e+00
+3                                      0.0000000000000000e+00
+   &Method [&Type "String"] "SCF"
+   &Level [&Type "String"] "Relaxed density"
+   &Mult [&Type "Integer"] 1
+   &State [&Type "Integer"] -1
+   &Irrep [&Type "Integer"] 0
+$End
+$SCF_Energy
+   &GeometryIndex 1
+   &Method [&Type "String"] "SCF"
+   &totalEnergy [&Type "ArrayOfDoubles", &Dim (1,1)] "Total energy of each state"
+                                                         0
+
+0                                     -1.1435601256133408e+02
+   &Mult [&Type "ArrayOfIntegers", &Dim (1,1)] "Multiplicity of each state"
+                                                         0
+
+0                                                        1
+$End
+$DFT_Energy
+   &GeometryIndex 1
+   &nAlphaEl [&Type "Integer"] 8
+   &nBetaEl [&Type "Integer"] 8
+   &nTotalEl [&Type "Integer"] 16
+   &finalEn [&Type "Double"]      -1.1435601256133408e+02  "No Van der Waals correction"
+   &eExchange [&Type "Double"]      -1.1192433856373317e+01
+   &eCorr [&Type "Double"]      -6.3860718603905564e-01
+   &eXC [&Type "Double"]      -1.1831041042412373e+01
+   &eCNL [&Type "Double"]       0.0000000000000000e+00
+$End
+$SCF_Timings
+   &GeometryIndex 1
+   &TOTAL [&Type "Double"]       3.2067999999999997e-01
+   &PREP [&Type "Double"]       6.7713999999999996e-02
+   &FOCK [&Type "Double"]       2.5783500000000004e-01
+   &DENS [&Type "Double"]       3.5059999999999536e-03
+   &ETOT [&Type "Double"]       2.5949999999999446e-03
+   &POP [&Type "Double"]       2.3400000000000087e-03
+   &TRAFO [&Type "Double"]       3.3340000000000036e-03
+   &DIIS [&Type "Double"]       1.1927999999999994e-02
+   &SOSCF [&Type "Double"]       3.6640000000000561e-03
+   &XC [&Type "Double"]       6.4561000000000007e-02
+   &FOCKSTART [&Type "Double"]       7.3200000000001042e-04
+   &INT_PREP [&Type "Double"]       1.0000000000287557e-06
+   &INT_BF [&Type "Double"]       1.6782999999999854e-02
+   &INT_DENS [&Type "Double"]       6.9199999999994544e-03
+   &INT_DENSIO [&Type "Double"]       1.4950340199999999e+02
+   &INT_FUNC [&Type "Double"]       7.5690000000005059e-03
+   &INT_POT [&Type "Double"]       7.6909999999998924e-03
+   &INT_POTIO [&Type "Double"]       7.4900000000002742e-04
+   &INT_SUM [&Type "Double"]       2.1499999999997910e-04
+   &SPLITRIJ [&Type "Double"]       2.4444000000000035e-02
+   &COSX [&Type "Double"]       1.8526899999999993e-01
+   &FROZCORE [&Type "Double"]       5.2200000000002245e-04
+$End
+$CIS_Absorption_Spectrum
+   &GeometryIndex 1
+   &Method [&Type "Integer"] 20
+   &RelCorrection [&Type "Integer"] 1 "Type of relativistic treatment in QDPT. 0->Unknow, 1->None, 2->SOC, 3->SSC, 4->SOC/SSC"
+   &DensType [&Type "Integer"] 3 "Type of density (electron/spin ...). 0->Unknow, 1->Electronic, 2->Spin, 3->Trans/Electronic, 4->Tran/Spin"
+   &DeriType [&Type "Integer"] 0 "Type of derivative (w.r.t. to what perturbation). 0->Unknown, 1->No Derivative, 2->Electric/Dipole, 3->Electric/Quad, 4->Magnetic/Dipole, 5->Magnetic/Quad"
+   &DensLevel [&Type "Integer"] 0 "// Source of density: relaxed, unrelaxed, ... 0->Unknown, 1->Linearized, 2->Unrelaxed, 3->Relaxed"
+   &Density_name [&Type "String"] "Tdens-CIS"
+   &Representation [&Type "String"] "Length" "Possible values: Unknown,  Length, Velocity"
+   &PointGroup [&Type "String"] "C1"
+   &DoHigherMoments [&Type "Boolean"] false
+   &NTrans [&Type "Integer"] 8
+   &ExcitationEnergies [&Type "ArrayOfDoubles", &Dim (8,11)] 
+                                                         0                           1                           2                           3                           4                           5                           6                           7
+
+0                                      3.2938288692234758e+00         2.6566524244907829e+04         3.7641356121009176e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+1                                      4.0278760600703727e+00         3.2487014733880307e+04         3.0781529426189849e+02         0.0000000000000000e+00         0.0000000000000000e+00         7.6355172506969799e-08         0.0000000000000000e+00        -4.6200380979939301e-10
+2                                      5.8731125281326371e+00         4.7369852098142379e+04         2.1110473343428808e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+3                                      7.5899652624236662e+00         6.1217204708550380e+04         1.6335277064036333e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+4                                      7.8567441102434792e+00         6.3368921452202732e+04         1.5780606282754391e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+5                                      8.2529179592065294e+00         6.6564279371983372e+04         1.5023072576383902e+02         1.5314402319156215e-01         7.5741587722351722e-01         1.5084622482614958e-09         0.0000000000000000e+00        -8.7029643066228624e-01
+6                                      9.1651300168039622e+00         7.3921766572091830e+04         1.3527815234566330e+02         2.2694457464629194e-03         1.0107018372779719e-02         1.0053366785699040e-01         0.0000000000000000e+00         1.1170489071723506e-09
+7                                      9.7016667375638601e+00         7.8249227519907115e+04         1.2779678876006712e+02         4.9294706196242261e-03         2.0739381997672040e-02         1.3948715546199718e-08         0.0000000000000000e+00         1.2586647991317266e-07
+                                                         8                           9                          10
+
+0                                      0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+1                                      0.0000000000000000e+00        -1.7019240258820723e-08         0.0000000000000000e+00
+2                                      0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+3                                      0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+4                                      0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+5                                      0.0000000000000000e+00        -4.0864712159030227e-08         0.0000000000000000e+00
+6                                      0.0000000000000000e+00         7.2252825260129907e-09         0.0000000000000000e+00
+7                                      0.0000000000000000e+00         1.4401174256863919e-01         0.0000000000000000e+00
+   &States [&Type "ArrayOfIntegers", &Dim (8,4)] "The initial and Final states. Col1: Initial State  Col2: Initial Irrep Col3: Final State Col4: Final Irrep"
+                                                         0                           1                           2                           3
+
+0                                                        0                           0                           1                           0
+1                                                        0                           0                           1                           0
+2                                                        0                           0                           2                           0
+3                                                        0                           0                           3                           0
+4                                                        0                           0                           4                           0
+5                                                        0                           0                           2                           0
+6                                                        0                           0                           3                           0
+7                                                        0                           0                           4                           0
+   &Multiplicities [&Type "ArrayOfDoubles", &Dim (8,2)] "Col1: Multiplicity of the initial state  Col2: Multiplicity of the final state"
+                                                         0                           1
+
+0                                      1.0000000000000000e+00         3.0000000000000000e+00
+1                                      1.0000000000000000e+00         1.0000000000000000e+00
+2                                      1.0000000000000000e+00         3.0000000000000000e+00
+3                                      1.0000000000000000e+00         3.0000000000000000e+00
+4                                      1.0000000000000000e+00         3.0000000000000000e+00
+5                                      1.0000000000000000e+00         1.0000000000000000e+00
+6                                      1.0000000000000000e+00         1.0000000000000000e+00
+7                                      1.0000000000000000e+00         1.0000000000000000e+00
+   &Temperature [&Type "Double"]       2.9814999999999998e+02
+$End
+$CIS_Absorption_Spectrum
+   &GeometryIndex 1
+   &Method [&Type "Integer"] 20
+   &RelCorrection [&Type "Integer"] 1 "Type of relativistic treatment in QDPT. 0->Unknow, 1->None, 2->SOC, 3->SSC, 4->SOC/SSC"
+   &DensType [&Type "Integer"] 3 "Type of density (electron/spin ...). 0->Unknow, 1->Electronic, 2->Spin, 3->Trans/Electronic, 4->Tran/Spin"
+   &DeriType [&Type "Integer"] 0 "Type of derivative (w.r.t. to what perturbation). 0->Unknown, 1->No Derivative, 2->Electric/Dipole, 3->Electric/Quad, 4->Magnetic/Dipole, 5->Magnetic/Quad"
+   &DensLevel [&Type "Integer"] 0 "// Source of density: relaxed, unrelaxed, ... 0->Unknown, 1->Linearized, 2->Unrelaxed, 3->Relaxed"
+   &Density_name [&Type "String"] "Tdens-CIS"
+   &Representation [&Type "String"] "Velocity" "Possible values: Unknown,  Length, Velocity"
+   &PointGroup [&Type "String"] "C1"
+   &DoHigherMoments [&Type "Boolean"] false
+   &NTrans [&Type "Integer"] 8
+   &ExcitationEnergies [&Type "ArrayOfDoubles", &Dim (8,11)] 
+                                                         0                           1                           2                           3                           4                           5                           6                           7
+
+0                                      3.2938288692234758e+00         2.6566524244907829e+04         3.7641356121009176e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+1                                      4.0278760600703727e+00         3.2487014733880307e+04         3.0781529426189849e+02         0.0000000000000000e+00         0.0000000000000000e+00        -2.9638748977231299e-08         0.0000000000000000e+00         7.4832365143392241e-11
+2                                      5.8731125281326371e+00         4.7369852098142379e+04         2.1110473343428808e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+3                                      7.5899652624236662e+00         6.1217204708550380e+04         1.6335277064036333e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+4                                      7.8567441102434792e+00         6.3368921452202732e+04         1.5780606282754391e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+5                                      8.2529179592065294e+00         6.6564279371983372e+04         1.5023072576383902e+02         8.0976157263937629e-02         3.6838787616605514e-02        -7.6641247937593920e-10         0.0000000000000000e+00         1.9193433152150077e-01
+6                                      9.1651300168039622e+00         7.3921766572091830e+04         1.3527815234566330e+02         1.0714616052155791e-05         5.4132225338170027e-06        -2.3266333045431895e-03         0.0000000000000000e+00        -2.9775947044715464e-10
+7                                      9.7016667375638601e+00         7.8249227519907115e+04         1.2779678876006712e+02         5.1946726837424385e-02         2.7780827483616075e-02        -4.6459964237558335e-09         0.0000000000000000e+00        -4.2000081152326549e-08
+                                                         8                           9                          10
+
+0                                      0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+1                                      0.0000000000000000e+00         3.6097345745406537e-09         0.0000000000000000e+00
+2                                      0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+3                                      0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+4                                      0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+5                                      0.0000000000000000e+00         1.2415975811331103e-08         0.0000000000000000e+00
+6                                      0.0000000000000000e+00         2.7113125029444220e-09         0.0000000000000000e+00
+7                                      0.0000000000000000e+00        -1.6667581553307093e-01         0.0000000000000000e+00
+   &States [&Type "ArrayOfIntegers", &Dim (8,4)] "The initial and Final states. Col1: Initial State  Col2: Initial Irrep Col3: Final State Col4: Final Irrep"
+                                                         0                           1                           2                           3
+
+0                                                        0                           0                           1                           0
+1                                                        0                           0                           1                           0
+2                                                        0                           0                           2                           0
+3                                                        0                           0                           3                           0
+4                                                        0                           0                           4                           0
+5                                                        0                           0                           2                           0
+6                                                        0                           0                           3                           0
+7                                                        0                           0                           4                           0
+   &Multiplicities [&Type "ArrayOfDoubles", &Dim (8,2)] "Col1: Multiplicity of the initial state  Col2: Multiplicity of the final state"
+                                                         0                           1
+
+0                                      1.0000000000000000e+00         3.0000000000000000e+00
+1                                      1.0000000000000000e+00         1.0000000000000000e+00
+2                                      1.0000000000000000e+00         3.0000000000000000e+00
+3                                      1.0000000000000000e+00         3.0000000000000000e+00
+4                                      1.0000000000000000e+00         3.0000000000000000e+00
+5                                      1.0000000000000000e+00         1.0000000000000000e+00
+6                                      1.0000000000000000e+00         1.0000000000000000e+00
+7                                      1.0000000000000000e+00         1.0000000000000000e+00
+   &Temperature [&Type "Double"]       2.9814999999999998e+02
+$End
+$CIS_ECD_Spectrum
+   &GeometryIndex 1
+   &Method [&Type "Integer"] 20
+   &RelCorrection [&Type "Integer"] 1 "Type of relativistic treatment in QDPT. 0->Unknow, 1->None, 2->SOC, 3->SSC, 4->SOC/SSC"
+   &DensType [&Type "Integer"] 3 "Type of density (electron/spin ...). 0->Unknow, 1->Electronic, 2->Spin, 3->Trans/Electronic, 4->Tran/Spin"
+   &DeriType [&Type "Integer"] 0 "Type of derivative (w.r.t. to what perturbation). 0->Unknown, 1->No Derivative, 2->Electric/Dipole, 3->Electric/Quad, 4->Magnetic/Dipole, 5->Magnetic/Quad"
+   &DensLevel [&Type "Integer"] 0 "// Source of density: relaxed, unrelaxed, ... 0->Unknown, 1->Linearized, 2->Unrelaxed, 3->Relaxed"
+   &Density_name [&Type "String"] "Tdens-CIS"
+   &Representation [&Type "String"] "Length" "Possible values: Unknown,  Length, Velocity"
+   &PointGroup [&Type "String"] "C1"
+   &DoHigherMoments [&Type "Boolean"] false
+   &NTrans [&Type "Integer"] 8
+   &ExcitationEnergies [&Type "ArrayOfDoubles", &Dim (8,10)] 
+                                                         0                           1                           2                           3                           4                           5                           6                           7
+
+0                                      3.2938288692234758e+00         2.6566524244907829e+04         3.7641356121009176e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+1                                      4.0278760600703727e+00         3.2487014733880307e+04         3.0781529426189849e+02        -4.6871231916104833e-06         7.5960854861983806e-10         0.0000000000000000e+00         3.7567938740948790e-08         0.0000000000000000e+00
+2                                      5.8731125281326371e+00         4.7369852098142379e+04         2.1110473343428808e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+3                                      7.5899652624236662e+00         6.1217204708550380e+04         1.6335277064036333e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+4                                      7.8567441102434792e+00         6.3368921452202732e+04         1.5780606282754391e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+5                                      8.2529179592065294e+00         6.6564279371983372e+04         1.5023072576383902e+02        -3.2447087284917787e-08         3.6407318030414260e-01         0.0000000000000000e+00         5.5195760164739438e-10         0.0000000000000000e+00
+6                                      9.1651300168039622e+00         7.3921766572091830e+04         1.3527815234566330e+02         4.0908057996433451e-07        -5.7064024455665131e-10         0.0000000000000000e+00        -7.2542694612213465e-01         0.0000000000000000e+00
+7                                      9.7016667375638601e+00         7.8249227519907115e+04         1.2779678876006712e+02         2.2935799586510894e-07        -3.2688797157347845e-08         0.0000000000000000e+00        -1.1649069336251359e-08         0.0000000000000000e+00
+                                                         8                           9
+
+0                                      0.0000000000000000e+00         0.0000000000000000e+00
+1                                     -5.8415756137963726e-01         0.0000000000000000e+00
+2                                      0.0000000000000000e+00         0.0000000000000000e+00
+3                                      0.0000000000000000e+00         0.0000000000000000e+00
+4                                      0.0000000000000000e+00         0.0000000000000000e+00
+5                                     -5.1626961804428879e-10         0.0000000000000000e+00
+6                                     -2.7865929566597861e-08         0.0000000000000000e+00
+7                                     -3.3781433058330137e-09         0.0000000000000000e+00
+   &States [&Type "ArrayOfIntegers", &Dim (8,4)] "The initial and Final states. Col1: Initial State  Col2: Initial Irrep Col3: Final State Col4: Final Irrep"
+                                                         0                           1                           2                           3
+
+0                                                        0                           0                           1                           0
+1                                                        0                           0                           1                           0
+2                                                        0                           0                           2                           0
+3                                                        0                           0                           3                           0
+4                                                        0                           0                           4                           0
+5                                                        0                           0                           2                           0
+6                                                        0                           0                           3                           0
+7                                                        0                           0                           4                           0
+   &Multiplicities [&Type "ArrayOfDoubles", &Dim (8,2)] "Col1: Multiplicity of the initial state  Col2: Multiplicity of the final state"
+                                                         0                           1
+
+0                                      1.0000000000000000e+00         3.0000000000000000e+00
+1                                      1.0000000000000000e+00         1.0000000000000000e+00
+2                                      1.0000000000000000e+00         3.0000000000000000e+00
+3                                      1.0000000000000000e+00         3.0000000000000000e+00
+4                                      1.0000000000000000e+00         3.0000000000000000e+00
+5                                      1.0000000000000000e+00         1.0000000000000000e+00
+6                                      1.0000000000000000e+00         1.0000000000000000e+00
+7                                      1.0000000000000000e+00         1.0000000000000000e+00
+   &Temperature [&Type "Double"]       2.9814999999999998e+02
+$End
+$CIS_ECD_Spectrum
+   &GeometryIndex 1
+   &Method [&Type "Integer"] 20
+   &RelCorrection [&Type "Integer"] 1 "Type of relativistic treatment in QDPT. 0->Unknow, 1->None, 2->SOC, 3->SSC, 4->SOC/SSC"
+   &DensType [&Type "Integer"] 3 "Type of density (electron/spin ...). 0->Unknow, 1->Electronic, 2->Spin, 3->Trans/Electronic, 4->Tran/Spin"
+   &DeriType [&Type "Integer"] 0 "Type of derivative (w.r.t. to what perturbation). 0->Unknown, 1->No Derivative, 2->Electric/Dipole, 3->Electric/Quad, 4->Magnetic/Dipole, 5->Magnetic/Quad"
+   &DensLevel [&Type "Integer"] 0 "// Source of density: relaxed, unrelaxed, ... 0->Unknown, 1->Linearized, 2->Unrelaxed, 3->Relaxed"
+   &Density_name [&Type "String"] "Tdens-CIS"
+   &Representation [&Type "String"] "Velocity" "Possible values: Unknown,  Length, Velocity"
+   &PointGroup [&Type "String"] "C1"
+   &DoHigherMoments [&Type "Boolean"] false
+   &NTrans [&Type "Integer"] 8
+   &ExcitationEnergies [&Type "ArrayOfDoubles", &Dim (8,10)] 
+                                                         0                           1                           2                           3                           4                           5                           6                           7
+
+0                                      3.2938288692234758e+00         2.6566524244907829e+04         3.7641356121009176e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+1                                      4.0278760600703727e+00         3.2487014733880307e+04         3.0781529426189849e+02        -6.7160820512855113e-06         7.5960854861983806e-10         0.0000000000000000e+00         3.7567938740948790e-08         0.0000000000000000e+00
+2                                      5.8731125281326371e+00         4.7369852098142379e+04         2.1110473343428808e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+3                                      7.5899652624236662e+00         6.1217204708550380e+04         1.6335277064036333e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+4                                      7.8567441102434792e+00         6.3368921452202732e+04         1.5780606282754391e+02         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00         0.0000000000000000e+00
+5                                      8.2529179592065294e+00         6.6564279371983372e+04         1.5023072576383902e+02        -2.6906228524810456e-07         3.6407318030414260e-01         0.0000000000000000e+00         5.5195760164739438e-10         0.0000000000000000e+00
+6                                      9.1651300168039622e+00         7.3921766572091830e+04         1.3527815234566330e+02         3.0420653682825844e-07        -5.7064024455665131e-10         0.0000000000000000e+00        -7.2542694612213465e-01         0.0000000000000000e+00
+7                                      9.7016667375638601e+00         7.8249227519907115e+04         1.2779678876006712e+02         7.4454613983507761e-07        -3.2688797157347845e-08         0.0000000000000000e+00        -1.1649069336251359e-08         0.0000000000000000e+00
+                                                         8                           9
+
+0                                      0.0000000000000000e+00         0.0000000000000000e+00
+1                                     -5.8415756137963726e-01         0.0000000000000000e+00
+2                                      0.0000000000000000e+00         0.0000000000000000e+00
+3                                      0.0000000000000000e+00         0.0000000000000000e+00
+4                                      0.0000000000000000e+00         0.0000000000000000e+00
+5                                     -5.1626961804428879e-10         0.0000000000000000e+00
+6                                     -2.7865929566597861e-08         0.0000000000000000e+00
+7                                     -3.3781433058330137e-09         0.0000000000000000e+00
+   &States [&Type "ArrayOfIntegers", &Dim (8,4)] "The initial and Final states. Col1: Initial State  Col2: Initial Irrep Col3: Final State Col4: Final Irrep"
+                                                         0                           1                           2                           3
+
+0                                                        0                           0                           1                           0
+1                                                        0                           0                           1                           0
+2                                                        0                           0                           2                           0
+3                                                        0                           0                           3                           0
+4                                                        0                           0                           4                           0
+5                                                        0                           0                           2                           0
+6                                                        0                           0                           3                           0
+7                                                        0                           0                           4                           0
+   &Multiplicities [&Type "ArrayOfDoubles", &Dim (8,2)] "Col1: Multiplicity of the initial state  Col2: Multiplicity of the final state"
+                                                         0                           1
+
+0                                      1.0000000000000000e+00         3.0000000000000000e+00
+1                                      1.0000000000000000e+00         1.0000000000000000e+00
+2                                      1.0000000000000000e+00         3.0000000000000000e+00
+3                                      1.0000000000000000e+00         3.0000000000000000e+00
+4                                      1.0000000000000000e+00         3.0000000000000000e+00
+5                                      1.0000000000000000e+00         1.0000000000000000e+00
+6                                      1.0000000000000000e+00         1.0000000000000000e+00
+7                                      1.0000000000000000e+00         1.0000000000000000e+00
+   &Temperature [&Type "Double"]       2.9814999999999998e+02
+$End
+$CIS_Energies
+   &GeometryIndex 1
+   &e0 [&Type "Double"]      -1.1435601256133408e+02  "Ground state energy"
+   &multP1 [&Type "Boolean"] true "Do the higher multiplicity too?"
+   &mode [&Type "String"] "TDA" "CIS mode: CIS, RPA, TDA, TD-DFT, sTDA, sTD-DFT"
+   &dCorr [&Type "Integer"] 0 "(D) Correction algorithm"
+   &Method [&Type "String"] "TDA/CIS"
+   &totalEnergy [&Type "ArrayOfDoubles", &Dim (8,1)] "Total energy of each state"
+                                                         0
+
+0                                     -1.1420799083083763e+02
+1                                     -1.1405272338864151e+02
+2                                     -1.1401920021033821e+02
+3                                     -1.1399948284746574e+02
+4                                      0.0000000000000000e+00
+5                                      0.0000000000000000e+00
+6                                      0.0000000000000000e+00
+7                                      0.0000000000000000e+00
+   &Mult [&Type "ArrayOfIntegers", &Dim (8,1)] "Multiplicity of each state"
+                                                         0
+
+0                                                        1
+1                                                        1
+2                                                        1
+3                                                        1
+4                                                        0
+5                                                        0
+6                                                        0
+7                                                        0
+   &RelCorr [&Type "String"] "None" "Relativistic correction (SOC and/or SSC)"
+   &NBlocks [&Type "Integer"] 2 "Number of multiplicity blocks"
+   &NRoots [&Type "ArrayOfIntegers", &Dim (2,1)] "Number of roots in each block"
+                                                         0
+
+0                                                        4
+1                                                        4
+   &NTotalRoots [&Type "Integer"] 8 "Total number of roots"
+   &Block [&Type "ArrayOfIntegers", &Dim (8,1)] "Block index of each state"
+                                                         0
+
+0                                                        0
+1                                                        0
+2                                                        0
+3                                                        0
+4                                                        0
+5                                                        0
+6                                                        0
+7                                                        0
+   &Root [&Type "ArrayOfIntegers", &Dim (8,1)] "Root index within the block"
+                                                         0
+
+0                                                        0
+1                                                        1
+2                                                        2
+3                                                        3
+4                                                        0
+5                                                        0
+6                                                        0
+7                                                        0
+$End
+$Single_Point_Data
+   &GeometryIndex 1
+   &FinalEnergy [&Type "Double"]      -1.1420799083083763e+02  "Final single point energy"
+   &Converged [&Type "Boolean"] true
+$End
+$Calculation_Info
+   &GeometryIndex 1
+   &Mult [&Type "Integer"] 1
+   &Charge [&Type "Integer"] 0
+   &NumOfAtoms [&Type "Integer"] 4
+   &NumOfElectrons [&Type "Integer"] 16
+   &NumOfBasisFuncts [&Type "Integer"] 38
+   &NumOfAuxCBasisFuncts [&Type "Integer"] 0
+   &NumOfAuxJBasisFuncts [&Type "Integer"] 120
+   &NumOfAuxJKBasisFuncts [&Type "Integer"] 0
+   &NumOfCABSBasisFuncts [&Type "Integer"] 0
+$End
+$SCF_Dipole_Moment
+   &GeometryIndex 1
+   &dipoleMagnitude [&Type "Double", &Units "a.u."]       8.5167926536599015e-01
+   &dipoleElecContrib [&Type "ArrayOfDoubles", &Dim (3,1)] "Electronic contribution"
+                                                         0
+
+0                                     -4.1694851266920123e-10
+1                                      1.0414431192862922e-08
+2                                      1.3628834022515763e+00
+   &dipoleNucContrib [&Type "ArrayOfDoubles", &Dim (3,1)] "Nuclear contribution"
+                                                         0
+
+0                                      0.0000000000000000e+00
+1                                      0.0000000000000000e+00
+2                                     -2.2145626676175665e+00
+   &dipoleTotal [&Type "ArrayOfDoubles", &Dim (3,1)] "Total"
+                                                         0
+
+0                                     -4.1694851266920123e-10
+1                                      1.0414431192862922e-08
+2                                     -8.5167926536599015e-01
+   &doAtomicDipole [&Type "Boolean"] false
+   &Method [&Type "String"] "SCF"
+   &Level [&Type "String"] "Relaxed density"
+   &Mult [&Type "Integer"] 1
+   &State [&Type "Integer"] -1
+   &Irrep [&Type "Integer"] 0
+$End
+$Calculation_Timings
+   &GeometryIndex 1
+   &GTOINT [&Type "Double"]       2.4517999999999998e-01
+   &SCF [&Type "Double"]       7.1101499999999995e-01
+   &CIS [&Type "Double"]       4.3042200000000008e-01
+   &PROPINT [&Type "Double"]       1.6989800000000010e-01
+   &PROP [&Type "Double"]       1.6607900000000009e-01
+   &SUM [&Type "Double"]       1.7225940000000002e+00
+$End

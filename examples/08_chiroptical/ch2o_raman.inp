@@ -1,0 +1,12 @@
+# formaldehyde: IR + Raman (polarisability derivatives). Not B3LYP: analytic Raman needs the third
+# functional derivative, which ORCA 6.1 has natively only for functionals without B88 exchange
+! PBE0 def2-SVP Opt Freq
+%pal nprocs 2 end
+%maxcore 1000
+%elprop Polar 1 end
+* xyz 0 1
+C   0.000000   0.000000  -0.528000
+O   0.000000   0.000000   0.678000
+H   0.000000   0.937000  -1.115000
+H   0.000000  -0.937000  -1.115000
+*

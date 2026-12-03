@@ -1,0 +1,9 @@
+# opt=modredundant pbe1pbe/def2svp
+
+water with frozen flags and fragments
+
+-1 2 -1 2
+O(Fragment=1)  -1   0.000000   0.000000   0.117300
+H(Fragment=1)   0   0.000000   0.757200  -0.469200
+1               0   0.000000  -0.757200  -0.469200
+

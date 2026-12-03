@@ -1,0 +1,12 @@
+! XTB2 NEB
+%pal nprocs 1 end
+%neb
+  NEB_End_XYZFile "hnc.xyz"
+  NImages 8
+  PreOpt_Ends true
+end
+* xyz 0 1
+C 0.000 0.000 0.000
+N 0.000 0.000 1.160
+H 0.000 0.000 -1.070
+*

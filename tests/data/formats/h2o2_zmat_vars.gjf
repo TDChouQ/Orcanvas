@@ -1,0 +1,26 @@
+%chk=h2o2.chk
+%mem=1GB
+# opt b3lyp/6-31g(d)
+ geom=connectivity
+
+Hydrogen peroxide, Z-matrix with variables (Gaussian style)
+
+0 1
+O
+O  1  roo
+H  1  roh  2  aooh
+H  2  roh  1  aooh  3  dhooh
+
+Variables:
+roo=1.45
+roh 0.97
+aooh = 100.0
+
+Constants:
+dhooh 115.0
+
+ 1 2 1.0 3 1.0
+ 2 4 1.0
+ 3
+ 4
+

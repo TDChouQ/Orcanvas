@@ -1,0 +1,87 @@
+"""Check a built package before it is published (REVIEW_FABLE_4 B7).
+
+Usage:  python packaging/check_package.py <dist folder> [--run]
+Checks: the licence files are there; the third-party list names what is inside; no ffmpeg (GPL)
+is shipped; the examples are there; the program reports the expected version (--run starts it with
+``--version``).
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+#: components THIRD_PARTY_LICENSES.md must name, with a file that shows each is in the package
+MUST_NAME = {"PySide6": "PySide6", "VTK": "vtkmodules", "NumPy": "numpy", "Matplotlib": "matplotlib",
+             "Pillow": "PIL", "PyVista": "pyvista"}
+#: licence folders that must exist under licenses/ (prefix match)
+MUST_LICENSE = ("PySide6", "shiboken6", "vtk", "numpy", "matplotlib", "pillow", "pyvista", "Python")
+
+
+def main(argv: list[str]) -> int:
+    dist = Path(argv[0])
+    internal = dist / "_internal"
+    problems: list[str] = []
+    for f in ("LICENSE", "THIRD_PARTY_LICENSES.md", "licenses/INDEX.txt", "licenses/LGPL-3.0.txt",
+              "licenses/GPL-3.0.txt", "examples/README.md"):
+        if not (dist / f).is_file():
+            problems.append(f"missing {f}")
+    lic = dist / "licenses"
+    have = {p.name.lower() for p in lic.iterdir()} if lic.is_dir() else set()
+    for name in MUST_LICENSE:
+        ok = ("python" in have) if name == "Python" else any(h.startswith(name.lower() + "-") for h in have)
+        if not ok:
+            problems.append(f"no licence text for {name}")
+    third = (dist / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8") if (dist / "THIRD_PARTY_LICENSES.md").is_file() else ""
+    for comp, folder in MUST_NAME.items():
+        if (internal / folder).exists() and comp not in third:
+            problems.append(f"THIRD_PARTY_LICENSES.md does not name {comp}")
+    if (internal / "rdkit").exists() and "RDKit" not in third:
+        problems.append("THIRD_PARTY_LICENSES.md does not name RDKit")
+    for p in dist.rglob("*"):
+        if "ffmpeg" in p.name.lower() and p.is_file():
+            problems.append(f"ffmpeg is shipped: {p.relative_to(dist)}")
+    size = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file()) / 1e6
+    print(f"package: {size:.0f} MB")
+    if "--run" in argv:
+        exe = dist / ("Orcanvas.exe" if sys.platform == "win32" else "Orcanvas")
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+        import orcanvas
+
+        vfile = dist.parent / "orcanvas_version_check.txt"
+        try:
+            # the Windows program has no console: it writes its version to a file
+            subprocess.run([str(exe), "--version-file", str(vfile)], capture_output=True, timeout=180)
+            text = vfile.read_text(encoding="utf-8").strip()
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            text = str(exc)
+        finally:
+            if vfile.exists():
+                vfile.unlink()
+        # one real start: open an example and render it (catches modules left out by mistake)
+        shot = dist.parent / "orcanvas_smoke.png"
+        example = dist / "examples" / "02_benzene_optfreq" / "benzene_optfreq.out"
+        if example.is_file():
+            try:
+                subprocess.run([str(exe), str(example), "--screenshot", str(shot), "--tab", "spectra"],
+                               capture_output=True, timeout=300)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            if not shot.is_file() or shot.stat().st_size < 10000:
+                problems.append("the program did not open the benzene example and save a screenshot")
+            else:
+                print(f"smoke test: {shot.name} {shot.stat().st_size // 1000} kB")
+        if orcanvas.__version__ not in text:
+            problems.append(f"--version printed {text[:80]!r}, expected {orcanvas.__version__}")
+        else:
+            print(f"version: {text}")
+    for p in problems:
+        print("PROBLEM:", p)
+    print("ok" if not problems else f"{len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

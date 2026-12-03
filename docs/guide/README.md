@@ -1,0 +1,92 @@
+# Getting started with Orcanvas
+
+[中文](README.zh-CN.md) · [Back to the README](../../README.md)
+
+This guide follows the program from the first start to a finished reaction profile. Every file named
+here is in the examples folder (**Help → Open the Examples Folder**, or `examples/` in the source tree).
+
+## 1. First start
+
+![The start page](../screenshots/start.png)
+
+An empty window shows the start page: open a file (or drop it on the window), build a molecule from
+SMILES, open an example, or set up ORCA. The line under the buttons says whether ORCA is set up.
+Looking at results needs no setup at all; ORCA is only needed to run inputs.
+
+**Setting up ORCA** (Tools → Settings → External programs): choose how ORCA runs —
+
+| Where ORCA is | Settings |
+|---|---|
+| Windows | *Windows native*, the full path of `orca.exe` |
+| WSL | *WSL*, the distribution (e.g. `Ubuntu`), the Linux path (e.g. `/home/me/orca_6_1_1/orca`) and, if ORCA needs it, an environment line such as `source ~/env/orca.sh` (Open MPI paths, `XTBEXE` for xtb) |
+| Linux | *Linux native*, the full path and the environment line |
+
+The **Test** button runs ORCA once and shows its version. `orca_plot`, `orca_vpot` and `orca_2mkl` are set
+the same way (they are next to `orca`); they make orbital and density cubes.
+
+## 2. Reading a result
+
+Open `02_benzene_optfreq/benzene_optfreq.out`.
+
+![Benzene with its IR spectrum](../screenshots/overview.png)
+
+- **Info**: final energy, HOMO/LUMO, thermochemistry, charges, dipole; for a failed run, the reason
+  (SCF not converged, a wrong keyword, a missing program …).
+- **Trajectory**: the optimisation steps with their energies and convergence criteria.
+- **Vibrations**: every mode; click one to animate it, export a GIF or MP4.
+- **Spectra**: IR, Raman, VCD, UV-Vis, ECD and NMR as the output has them; line shape, width, scaling;
+  export as PNG, SVG or CSV.
+- **Orbitals**: the orbital list and an energy-level diagram; *Make and show the selected orbital* runs `orca_plot` and shows the
+  isosurface. Cubes can also be opened directly:
+
+![An orbital isosurface](../screenshots/orbital.png)
+
+Reaction paths (`06_hcn_isomerisation/hcn_irc.out`, NEB outputs) and scans (`04_h2o2_scan`,
+`05_water_scan2d`) open with their energy curves:
+
+![IRC of HCN → HNC](../screenshots/irc.png)
+
+## 3. Writing and running an input
+
+**File → New Structure from SMILES** (or open any structure), then **Calculate → Calculation Setup**
+(Ctrl+G).
+
+![Calculation setup](../screenshots/job_setup.png)
+
+Choose the task, method, basis, dispersion and solvent; the right side shows the input as it will be
+written, and the list under it what would go wrong (an odd electron count, too much memory for the
+machine, a missing xtb …). **Save and Run** starts ORCA at low priority; the Jobs tab shows the live
+output, and the result opens when it finishes. **Save and Submit to Remote** sends it to a cluster
+(Calculate → Remote Servers sets them up: SSH host, user, ORCA path, scheduler, and optionally your own
+job script as a template).
+
+Things worth knowing:
+
+- Atom numbers in the dialog are the ones on screen (Settings → General chooses whether they start at 0,
+  as ORCA counts, or at 1). The multiscale section repeats the chosen atoms as `O3 H4 H5` so you can check
+  them.
+- *Follow-up single point* writes a second input (`name_sp.inp`) that runs on the optimised structure
+  once the first job has finished normally and converged.
+- An existing `.inp` can be opened and edited in the dialog; whatever the form does not cover is kept as
+  written.
+
+## 4. Comparing many results
+
+**Tools → Energy Table** collects outputs (files or whole folders).
+
+![Energy table](../screenshots/energy_table.png)
+
+- *Compare* picks E, H, G, or G from a single point plus the thermal correction of a frequency run of the
+  same structure (found automatically, shown in blue).
+- *Use Selection as Reference*: one row or several (A + B).
+- Rows computed with another method are greyed; rows whose atoms differ from the reference are marked
+  red with ⚠, and thermochemistry at mixed temperatures is reported above the table.
+- *Thermochemistry…* recomputes every frequency run under one set of conditions (temperature, pressure,
+  1 mol/L standard state, quasi-RRHO); *Energy diagram…* draws the profile:
+
+![Energy diagram](../screenshots/energy_diagram.png)
+
+## 5. Where to go next
+
+- Examples and what each shows: [examples/README.md](../../examples/README.md)
+- Problems and ideas: [Issues](https://github.com/TDChouQ/Orcanvas/issues)

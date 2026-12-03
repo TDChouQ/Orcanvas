@@ -1,0 +1,789 @@
+
+                                 *****************
+                                 * O   R   C   A *
+                                 *****************
+
+                                            #,                                       
+                                            ###                                      
+                                            ####                                     
+                                            #####                                    
+                                            ######                                   
+                                           ########,                                 
+                                     ,,################,,,,,                         
+                               ,,#################################,,                 
+                          ,,##########################################,,             
+                       ,#########################################, ''#####,          
+                    ,#############################################,,   '####,        
+                  ,##################################################,,,,####,       
+                ,###########''''           ''''###############################       
+              ,#####''   ,,,,##########,,,,          '''####'''          '####       
+            ,##' ,,,,###########################,,,                        '##       
+           ' ,,###''''                  '''############,,,                           
+         ,,##''                                '''############,,,,        ,,,,,,###''
+      ,#''                                            '''#######################'''  
+     '                                                          ''''####''''         
+             ,#######,   #######,   ,#######,      ##                                
+            ,#'     '#,  ##    ##  ,#'     '#,    #''#        ,####,    ,#,          
+            ##       ##  ##   ,#'  ##            #'  '#       #'       ,# #          
+            ##       ##  #######   ##           ,######,      #####,      #          
+            '#,     ,#'  ##    ##  '#,     ,#' ,#      #,     #,   #      #          
+             '#######'   ##     ##  '#######'  #'      '#     '####' #    #          
+
+
+
+                #########################################################
+                #                        -***-                          #
+                #          Department of theory and spectroscopy        #
+                #                                                       #
+                #                      Frank Neese                      #
+                #                                                       #
+                #     Directorship, Architecture, Infrastructure        #
+                #                    SHARK, DRIVERS                     #
+                #        Core code/Algorithms in most modules           #
+                #                                                       #
+                #        Max Planck Institute fuer Kohlenforschung      #
+                #                Kaiser Wilhelm Platz 1                 #
+                #                 D-45470 Muelheim/Ruhr                 #
+                #                      Germany                          #
+                #                                                       #
+                #                  All rights reserved                  #
+                #                        -***-                          #
+                #########################################################
+
+
+                         Program Version 6.1.1  -  RELEASE   -
+                                (GIT: $487d211c$)
+                          ($2025-11-21 10:33:24 +0100$)
+                                                                         
+                                  - NO-DMRG VERSION -                    
+                                                                         
+
+
+ With contributions from (in alphabetic order):
+[Max-Planck-Institut fuer Kohlenforschung]                               
+  Daniel Aravena         : Magnetic Suceptibility                        
+  Michael Atanasov       : Ab Initio Ligand Field Theory (pilot matlab implementation)
+  Alexander A. Auer      : GIAO ZORA, VPT2 properties, NMR spectrum      
+  Ute Becker             : All parallelization in ORCA, NUMFREQ, NUMCALC 
+  Giovanni Bistoni       : ED, misc. LED, open-shell LED, HFLD           
+  Dmytro Bykov           : pre 5.0 version of the SCF Hessian            
+  Marcos Casanova-Páez   : Triplet and SCS-CIS(D). UHF-(DLPNO)-IP/EA/STEOM-CCSD. UHF-CVS-IP/STEOM-CCSD   
+  Vijay G. Chilkuri      : MRCI spin determinant printing, contributions to CSF-ICE 
+  Pauline Colinet        : FMM embedding                                 
+  Dipayan Datta          : RHF DLPNO-CCSD density                        
+  Achintya Kumar Dutta   : EOM-CC, STEOM-CC                              
+  Nicolas Foglia         : Exact transition moments, OPA infrastructure, MCD improvements    
+  Dmitry Ganyushin       : Spin-Orbit,Spin-Spin,Magnetic field MRCI      
+  Miquel Garcia-Rates    : C-PCM and meta-GGA Hessian, CCSD/C-PCM, Gaussian charge scheme 
+  Tiago L. C. Gouveia    : GS-ROHF, GS-ROCIS                             
+  Yang Guo               : DLPNO-NEVPT2, F12-NEVPT2, CIM, IAO-localization        
+  Andreas Hansen         : Spin unrestricted coupled pair/coupled cluster methods 
+  Ingolf Harden          : AUTO-CI MPn and infrastructure                
+  Benjamin Helmich-Paris : MC-RPA, TRAH-(SCF,CASSCF), AVAS, COSX integrals, SCF dyn. polar., MC-PDFT, srDFT 
+  Lee Huntington         : MR-EOM, pCC                                   
+  Robert Izsak           : Overlap fitted RIJCOSX, COSX-SCS-MP3, EOM     
+  Riya Kayal             : Wick's Theorem for AUTO-CI, AUTO-CI UHF-CCSDT 
+  Emily Kempfer          : AUTO-CI RHF CISDT and CCSDT, approximate NEVPT4
+  Christian Kollmar      : KDIIS, OOCD, Brueckner-CCSD(T), CCSD density, CASPT2, CASPT2-K, improved NEVPT2 
+  Axel Koslowski         : Symmetry handling                             
+  Simone Kossmann        : meta-GGA functionals, TD-DFT gradient, OOMP2, (MP2 Hessian; deprecated post 5.0) 
+  Lucas Lang             : DCDCAS, Hyperfine gauge corrections, ICE-SOC+SSC
+  Marvin Lechner         : AUTO-CI (C++ implementation), FIC-MRCC        
+  Spencer Leger          : CASSCF response                               
+  Dagmar Lenk            : GEPOL surface, SMD, ORCA-2-JSON               
+  Dimitrios Liakos       : Extrapolation schemes; Compound Job, Property file
+  Dimitrios Manganas     : Further ROCIS development; embedding schemes. LFT, Crystal Embedding 
+  Dimitrios Pantazis     : SARC Basis sets                               
+  Anastasios Papadopoulos: AUTO-CI, single reference methods and gradients 
+  Taras Petrenko         : pre 6.0 DFT Hessian and TD-DFT gradient,  ECA, NRVS 
+  Petra Pikulova         : Analytic Raman intensities                    
+  Peter Pinski           : DLPNO-MP2, DLPNO-MP2 Gradient                 
+  Shashank Vittal Rao    : ES-AILFT, MagRelax                            
+  Christoph Reimann      : Effective Core Potentials                     
+  Marius Retegan         : Local ZFS, SOC                                
+  Christoph Riplinger    : Optimizer, TS searches, QM/MM, DLPNO-CCSD(T), (RO)-DLPNO pert. Triples 
+  Michael Roemelt        : Original ROCIS implementation, recursive CI coupling coefficients
+  Masaaki Saitow         : Open-shell DLPNO-CCSD energy and density      
+  Barbara Sandhoefer     : DKH picture change effects                    
+  Yorick L. A. Schmerwitz: GMF and freeze-and-release deltaSCF, NEB S-IDPP initial path                    
+  Kantharuban Sivalingam : CASSCF convergence/infrastructure, NEVPT2, NEVPT3, NEVPT4(SD), FIC-MRCI and CEPA variants
+  Bernardo de Souza      : ESD, SOC TD-DFT                               
+  Georgi L. Stoychev     : AutoAux, RI-MP2 NMR, DLPNO-MP2 response, X2C  
+  Van Anh Tran           : RI-MP2 g-tensors                              
+  Willem Van den Heuvel  : Paramagnetic NMR                              
+  Zikuan Wang            : NOTCH, Electric field optimization            
+  Frank Wennmohs         : Technical directorship and infrastructure     
+  Hang Xu                : AUTO-CI-Response properties                   
+                                                                         
+[FACCTs GmbH]                                                            
+  Markus Bursch, Nicolas Foglia, Miquel Garcia-Rates, Ingolf Harden, Hagen Neugebauer, Anastasios Papadopoulos, 
+  Christoph Riplinger, Bernardo de Souza, Georgi L. Stoychev                                                    
+                                                                 
+  APM, various basis sets, CI-OPT, improved COSX, DLPNO-Multilevel,           
+  DOCKER, DRACO, updates on ESD, Fragmentator, GOAT, IRC, LR-CPCM, L-BFGS, MBIS, meta-GGA TD-DFT gradient, ML-optimized integration grids, 
+  MM, NACMEs, nearIR, NEB, NEB-TS, NL-DFT gradient (VV10), 2- and 3-layer-ONIOM, interface openCOSMO-RS, QMMM,   
+  Crystal-QMMM, RESP, rigid body optimization, SF, symmetry and pop. for TD-DFT, various functionals, SOLVATOR                                   
+                                                                         
+[Other institutions]                                                     
+  V. Asgeirsson          : NEB                                           
+  Christoph Bannwarth    : sTDA-DFT, sTD-DFT, PBEh-3c, B97-3c, D3        
+  Giovanni Bistoni       : ETS/NOCV, ADLD/ADEX, COVALED                  
+  Martin Brehm           : Molecular dynamics                            
+  Ronald Cardenas        : ETS/NOCV                                      
+  Martina Colucci        : COVALED                                       
+  Sebastian Ehlert       : rSCAN, r2SCAN, r2SCAN-3c, D4, dhf basis sets  
+  Marvin Friede          : D4 for Fr, Ra, Ac-Lr                          
+  Lars Goerigk           : TD-DFT with DH, B97 family of functionals     
+  Stefan Grimme          : VdW corrections, initial TS optimization, DFT functionals, gCP, sTDA/sTD-DF 
+  Waldemar Hujo          : DFT-NL                                        
+  H. Jonsson             : NEB                                           
+  Holger Kruse           : gCP                                           
+  Marcel Mueller         : wB97X-3c, vDZP basis set                      
+  Hagen Neugebauer       : wr2SCAN, Native XTB                           
+  Gianluca Regni         : ADLD/ADEX                                     
+  Tobias Risthaus        : pre 6.0 range-separated hybrid DFT and stability analysis
+  Lukas Wittmann         : regularized MP2, r2SCAN double-hybrids, wr2SCAN        
+                                                                         
+We gratefully acknowledge several colleagues who have allowed us to      
+interface, adapt or use parts of their codes:                            
+  Ed Valeev, F. Pavosevic, A. Kumar             : LibInt (2-el integral package), F12 methods 
+  Garnet Chan, S. Sharma, J. Yang, R. Olivares  : DMRG                   
+  Ulf Ekstrom                                   : XCFun DFT Library      
+  Mihaly Kallay                                 : mrcc  (arbitrary order and MRCC methods)
+  Frank Weinhold                                : gennbo (NPA and NBO analysis)           
+  Simon Mueller                                 : openCOSMO-RS                            
+  Christopher J. Cramer and Donald G. Truhlar   : smd solvation model                     
+  S Lehtola, MJT Oliveira, MAL Marques          : LibXC Library                           
+  Liviu Ungur et al                             : ANISO software                          
+
+
+ Your calculation uses the libint2 library for the computation of 2-el integrals
+ For citations please refer to: http://libint.valeyev.net
+
+ Your ORCA version has been built with support for libXC version: 7.0.0
+ For citations please refer to: https://libxc.gitlab.io
+
+ This ORCA versions uses:
+   CBLAS   interface :  Fast vector & matrix operations
+   LAPACKE interface :  Fast linear algebra routines
+   SCALAPACK package :  Parallel linear algebra routines
+   Shared memory     :  Shared parallel matrices
+   BLAS/LAPACK       :  OpenBLAS 0.3.29  USE64BITINT DYNAMIC_ARCH NO_AFFINITY Haswell SINGLE_THREADED
+        Core in use  :  Haswell
+   Copyright (c) 2011-2014, The OpenBLAS Project
+
+
+  ***********************************
+  * Starting time: Tue Dec  1 18:42:41 2026
+  * Host name:     localhost
+  * Process ID:    627
+  * Working dir.:  /home/user/orcanvas_fix/md
+  ***********************************
+
+Your calculation utilizes the semiempirical GFN2-xTB method
+Please cite in your paper:
+Bannwarth, C.; Ehlert S.; Grimme, S. J. Chem. Theory Comput. 2019, 15, 1652.
+   
+
+================================================================================
+
+================================================================================
+                                        WARNINGS
+                       Please study these warnings very carefully!
+================================================================================
+
+
+WARNING: Gradients are needed
+  ===> : At least TightSCF should be used for SCF convergence
+
+WARNING: Found dipole moment calculation with XTB calculation
+  ===> : Switching off dipole moment calculation
+
+Environment variable XTBEXE for xtb has been set!
+
+================================================================================
+                                       INPUT FILE
+================================================================================
+NAME = zundel_md.inp
+|  1> ! XTB2 MD
+|  2> %pal nprocs 1 end
+|  3> %md
+|  4>   Initvel 350_K
+|  5>   Timestep 0.5_fs
+|  6>   Thermostat CSVR 350_K Timecon 20.0_fs
+|  7>   Dump Position Stride 2 Filename "zundel_md_traj.xyz"
+|  8>   Run 60
+|  9> end
+| 10> * xyz 1 1
+| 11> O   -1.200   0.000   0.000
+| 12> H    0.000   0.050   0.000
+| 13> O    1.200   0.000   0.000
+| 14> H   -1.750   0.780   0.000
+| 15> H   -1.750  -0.780   0.000
+| 16> H    1.750   0.000   0.780
+| 17> H    1.750   0.000  -0.780
+| 18> *
+| 19> 
+| 20>                          ****END OF INPUT****
+================================================================================
+
+-------------------------------------------------------------------------------------------
+
+MD module early startup:
+  Installed signal handlers.
+  Extracted executable name.
+  Initialized library credit list.
+  Parsed command line without errors.
+  Initialized console color.
+Done.
+
+Will write log file to "zundel_md.md.log".
+
+Command line:  /home/user/apps/orca.6.1.1/orca_md -orca zundel_md
+
+-------------------------------------------------------------------------------------------
+
+
+     _____    ___    _   _       _                  ______ ______  _____   ___  
+    /  ___|  / _ \  | \ | |     | |           _    /  __  \| ___ \/  __ \ / _ \ 
+    \ `--.  / /_\ \ |  \| |   __| | _   _   _| |_  | |  | || |_/ /| /  \// /_\ \
+     `--. \ |  _  | | . ` |  / _` || | | | |_   _| | |  | ||    / | |    |  _  |
+    /\__/ / | | | | | |\  | | (_| || |_| |   |_|   | \__/ || |\ \ | \__/\| | | |
+    \____/  \_| |_/ \_| \_/  \__,_| \__, |          \____/ \_| \_| \____/\_| |_/
+                                     __/ |                                      
+                                    |___/                                       
+
+
+    ####################################################################
+    ########     Scriptable Nuclear Dynamics (SANdy) + ORCA     ########
+    ########           (c) Martin Brehm, 2016 - 2025            ########
+    ########           Paderborn University, Germany            ########
+    ########           https://sanscript.org/orcamd             ########
+    ####################################################################
+
+
+  * Compiled as ORCA module. Called from ORCA.
+  * ORCA base name: "zundel_md"
+  * Source code version: Jun 07 2025, compiled at Dec  4 2025 04:51:18.
+  * Enabled features: SAN_MD, SAN_INTERPRETER
+  * Libraries: KISS_FFT, LBFGSBC
+  * Executable name: "/home/user/apps/orca.6.1.1/orca_md"
+  * Messages are redirected, Errors are redirected, Output is redirected, Input is redirected
+  * Running on localhost at Tue Dec  1 18:42:41 2026 (PID 688)
+  * Running in /home/user/orcanvas_fix/md
+
+    -----------------------------------------------
+
+    Technical information:
+
+  * Compiler:      LLVM, CLANG 20.1.6, "Clang 20.1.6 (/home/frankw/CompEnv/src/llvm2016/llvm-project/clang 47addd4540b4c393e478ba92bea2589e330c57fb)", Linux, __cplusplus=201103L
+  * Compile host:  x86_64, Little Endian, char=8bits, int=4b, long=8b, ll=8b, addr=8b, 0x01020304=4,3,2,1.
+  * Class sizes:   InputElem=248, ValuePair=112, Type=96, Value=8, VMToken=8, VMInst=8
+  * Compile flags: MMX, SSE, SSE2
+  * Local machine: Intel(R) Core(TM) i7-14650HX (GenuineIntel), Family 6, Model 183, Stepping 1
+                   1 CPU, 8 cores, 16 threads,  Uptime 3s
+                   MMX, SSE, SSE2, SSE3, SSSE3, SSE4.1, SSE4.2, POPCNT, AES, FMA3, AVX, AVX2, SHA
+                   Caches: 8x L1d (384 KiB), 8x L1i (256 KiB), 8x L2 (16 MiB), 1x L3 (30 MiB)
+  * Op. System:    Ubuntu 24.04.4 LTS, Linux version 6.18.58.1-microsoft-standard-WSL2 
+  * Phys. Memory:  23.47 GiB total,  20.92 GiB free
+  * Stack size:    8.00 MiB
+
+
+The following libraries are included:
+
+  * KISS FFT,   Version 131.1.0 (02/2021), License: BSD 3-clause
+      (c) 2003-2010 Mark Borgerding, see https://github.com/mborgerding/kissfft
+
+  * L-BFGS-B-C, Version 3.0 (04/2011),     License: BSD 3-clause
+      (c) Stephen Becker, see https://github.com/stephenbeckr/L-BFGS-B-C
+
+  * MT19937 Pseudo Random Number Gen.,     License: Custom (permissive)
+      (c) 1997-2005 Makoto Matsumoto, Takuji Nishimura, Mutsuo Saito, see https://github.com/clibs/mt19937ar
+
+
+Initializing SAN engine...
+  24 physical quantities and 49 units added.
+  Initialized SAN language:
+    97 operators, 57 keywords, 4 namespaces, 35 types, 183 flags
+Done.
+
+
+>>> Reading Input File >>>
+
+Reading input file "zundel_md.mdinput" ...
+  138 bytes read.
+  5 lines.
+Tokenizing input...
+Found 21 tokens in file.
+  ( 14 identifiers,  6 numeric literals,  1 string literals )
+Line endings are uniform: 5 x \n
+
+<<< Finished Reading Input File (took 0.008 seconds) <<<
+
+
+Using the following settings:
+  Interpret:              true
+  Execution:              SAN-VM
+  Parser verbose level:   1
+  Execute verbose level:  2
+  Syntax highlighting:    0
+  Static vars:            false
+  Dynamic types:          true
+  Max. recursion depth:   200
+  Max. nesting depth:     1000
+  Max. argument count:    100
+  Only parse:             false
+
+
+>>> Parsing Input Script >>>
+
+Handled 4 underscore identifiers.
+Handling module imports...
+  Importing module "Math" to global namespace.
+  Importing module "MD" to global namespace.
+Handled 2 module imports.
+Handled 7 variable occurrences.
+Assigned 6 identifiers.
+Handling functions,      iteration  1...
+                         iteration  2...
+                         iteration  3...
+Handling "FOR" loops...
+Handling AutoDecl,       iteration  1...
+No auto declarations.
+Assigned 4 flags, re-doing function handling...
+Handling functions ( 2), iteration  1...
+                         iteration  2...
+Handling "FOR" loops...
+Handling AutoDecl,       iteration  1...
+No auto declarations.
+Handling functions, final pass...
+  Moving "Void" argument 5 ("Dump") of function "Thermostat" up 1 levels to "ROOT".
+Function handling done (2 macro-iterations, 0.005 seconds).
+Handling keywords,       iteration  1...
+Prepared 5 argument lists.
+Assigned 12 read-only flags.
+Assigned 19 simple VP flags.
+Assigned 18 tree IDs.
+
+<<< Finished Parsing Input Script (took 0.026 seconds) <<<
+
+
+SAN-VM: Compiling...
+  Optimization level: Not specified. Using default ("-O2").
+Done (took 0.001 seconds).
+
+
+  Part              # Tokens    # Registers    # Shortcuts    # Optimizations
+  ---------------------------------------------------------------------------
+  Main Program            44              0              0                  0
+
+
+-------------------------------------------------------------------------------------------
+
+>>> Initializing MD engine with interface "ORCA" >>>
+
+
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>   Output of System Information (from ORCA)   >>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+---------------------------------
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O     -1.200000    0.000000    0.000000
+  H      0.000000    0.050000    0.000000
+  O      1.200000    0.000000    0.000000
+  H     -1.750000    0.780000    0.000000
+  H     -1.750000   -0.780000    0.000000
+  H      1.750000    0.000000    0.780000
+  H      1.750000    0.000000   -0.780000
+
+----------------------------
+CARTESIAN COORDINATES (A.U.)
+----------------------------
+  NO LB      ZA    FRAG     MASS         X           Y           Z
+   0 O     8.0000    0    15.999   -2.267671    0.000000    0.000000
+   1 H     1.0000    0     1.008    0.000000    0.094486    0.000000
+   2 O     8.0000    0    15.999    2.267671    0.000000    0.000000
+   3 H     1.0000    0     1.008   -3.307021    1.473986    0.000000
+   4 H     1.0000    0     1.008   -3.307021   -1.473986    0.000000
+   5 H     1.0000    0     1.008    3.307021    0.000000    1.473986
+   6 H     1.0000    0     1.008    3.307021    0.000000   -1.473986
+
+Doing XTB calculation. Basis set is not printed.
+
+############################################
+   Total Atom Count:               7
+   Total System Mass:         37.038 a.m.u.
+   Total Basis Dimension:          0
+   Total Electron Number:          0
+   Total Charge:                   1
+   Total Multiplicity:             1
+  ------------------------------------------
+   ReducePrint:                 true
+   Print Mulliken Pop:             1
+   Print Loewdin Pop:              1
+   Print Mayer Pop:                1
+   Print Orbital Energies:         1
+############################################
+
+<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+<<<          End of System Information           <<<
+<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+
+
+Initializing regions...
+
+Defined regions:
+         All:     7 atoms,     37.038 a.m.u.
+          QM:   All
+      Active:   All
+
+
+
+### System Geometry ###
+
+  * Region "All" = "Active" = "QM":
+      Bounding box: from (   -1.750 |   -0.780 |   -0.780 )
+                      to (    1.750 |    0.780 |    0.780 ) Angstrom
+      System extent:     (    3.500 |    1.560 |    1.560 ) Angstrom
+      Center of mass:    (    0.000 |    0.001 |    0.000 ) Angstrom
+      Total mass:            37.038 a.m.u.
+
+      Moment of inertia: (         2.46 |        -0.00 |         0.00 )
+                         (        -0.00 |        59.65 |         0.00 ) a.m.u. Angstrom^2
+                         (         0.00 |         0.00 |        59.65 )
+      Singular values:   (         2.46 |        59.65 |        59.65 ) a.m.u. Angstrom^2
+
+
+
+Smallest interatomic distance from active region: 0.954411 Angstrom (atoms 0 - 3).
+
+
+<<< MD engine initialization done (took 0.811 seconds) <<<
+
+
+###############################################################
+########        Executing Input Script (SAN-VM)        ########
+###############################################################
+
+Execution verbose level is 2.
+
+-------------------------------------------------------------------------------------------
+
+
+
+>>>>>> Initvel( 350_K )
+
+Old temperature of the total system is     0.000 K.
+
+Initializing atom velocities for region "all" to 350.000 K:
+  Creating Maxwell-Boltzmann distribution...
+  Temperature after random initialization is 673.082 K.
+  Rescaling velocities to match desired initial temperature (factor 0.721108)...
+  Removing initial center of mass movement...
+  Temperature after center of mass movement removal is 310.561 K.
+  Removing initial angular velocity...
+    Angular momentum before:  (   0.00044909 |   0.05104337 |  -0.01188988 ) a.m.u. Angstrom^2 fs^-1
+    Angular velocity before:  (   0.00018289 |   0.00085569 |  -0.00019931 ) fs^-1
+    Angular momentum after:   (   0.00000000 |   0.00000000 |   0.00000000 ) a.m.u. Angstrom^2 fs^-1
+    Angular velocity after:   (   0.00000000 |   0.00000000 |   0.00000000 ) fs^-1
+  Temperature after angular velocity removal is 307.919 K.
+  Rescaling velocities to match desired initial temperature (factor 1.066144)...
+Done.
+
+New temperature of the total system is   350.000 K.
+
+
+>>>>>> Timestep( 0.5_fs )
+
+Setting integration time step to 0.50 fs.
+
+The lightest element in the active region has an atomic mass of 1.008 a.m.u.
+Recommending time step not larger than 0.50 .. 1.00 fs.
+  --> choice seems reasonable
+
+
+>>>>>> Thermostat( CSVR, 350_K, Timecon, 20_fs )
+
+Switching on thermostat for region "All": Type CSVR, temperature 350.00 K, time constant 20.00 fs, global.
+
+
+>>>>>> Dump( Position, Stride, 2, Filename, "zundel_md_traj.xyz" )
+
+Modified writing position trajectory for region "all": Format XYZ, stride 2, filename "zundel_md_traj.xyz", append.
+
+
+>>>>>> Run( 60 )
+
+
+***************************************************
+****    Starting MD loop for       60 steps    ****
+***************************************************
+
+
+Defined regions:
+         All:     7 atoms,     37.038 a.m.u.
+          QM:   All
+      Active:   All
+
+
+Dump: Will write Position data of region "All" in XYZ format with stride 2 to "zundel_md_traj.xyz" (append).
+
+Hint: To compute properties (dipole, etc.) in each step, specify "dump properties" before run.
+
+Active Thermostats:
+  (*) Region "All": Type CSVR, temperature 350.00 K, time constant 20.00 fs, global.
+
+
+Will write restart file to "zundel_md.mdrestart" after each step.
+Will write energy statistics to "zundel_md-md-ener.csv" after each step.
+
+The system contains 21 active degrees of freedom (7 active atoms * 3).
+
+Smallest interatomic distance from active region: 0.954411 Angstrom (atoms 0 - 3).
+
+
+
+       Step |  Sim. Time | Iter |  t_Ener |  t_Grad |     Temp |     E_Kin |         E_Pot |         E_Tot |      Cons.Qty | E.Drift
+            |       [fs] |      |     [s] |     [s] |      [K] | [Hartree] |     [Hartree] |     [Hartree] |     [Hartree] |     [K]
+------------|------------|------|---------|---------|----------|-----------|---------------|---------------|---------------|-----------
+          0          0.0             0.11               350.00    0.011638      -10.203523      -10.191885                          
+          1          0.5             0.11      0.02     359.59    0.011957      -10.202511      -10.190554      -10.191544      0.00
+          2          1.0             0.09      0.02     319.75    0.010632      -10.201022      -10.190390      -10.191509      0.53
+          3          1.5             0.12      0.02     253.71    0.008436      -10.199619      -10.191183      -10.191478      1.00
+          4          2.0             0.11      0.02     208.06    0.006918      -10.198848      -10.191930      -10.191474      1.06
+          5          2.5             0.11      0.02     192.93    0.006415      -10.198768      -10.192353      -10.191498      0.70
+          6          3.0             0.11      0.02     179.97    0.005984      -10.199015      -10.193031      -10.191530      0.21
+          7          3.5             0.10      0.02     191.11    0.006355      -10.199119      -10.192764      -10.191551     -0.10
+          8          4.0             0.09      0.02     164.78    0.005479      -10.198763      -10.193284      -10.191552     -0.12
+          9          4.5             0.09      0.02     160.59    0.005340      -10.197943      -10.192603      -10.191539      0.08
+         10          5.0             0.10      0.02     118.71    0.003947      -10.196745      -10.192798      -10.191517      0.41
+         11          5.5             0.09      0.02      94.53    0.003143      -10.195565      -10.192422      -10.191497      0.71
+         12          6.0             0.10      0.02      84.80    0.002820      -10.194612      -10.191793      -10.191482      0.94
+         13          6.5             0.10      0.02      75.43    0.002508      -10.194064      -10.191556      -10.191473      1.07
+         14          7.0             0.11      0.02      95.41    0.003173      -10.194120      -10.190947      -10.191472      1.09
+         15          7.5             0.09      0.02     134.27    0.004465      -10.194830      -10.190365      -10.191479      0.98
+         16          8.0             0.11      0.02     173.53    0.005770      -10.196074      -10.190304      -10.191495      0.74
+         17          8.5             0.09      0.02     178.53    0.005937      -10.197522      -10.191585      -10.191517      0.42
+         18          9.0             0.11      0.02     213.58    0.007102      -10.198754      -10.191652      -10.191536      0.12
+         19          9.5             0.12      0.02     241.41    0.008027      -10.199650      -10.191623      -10.191549     -0.07
+         20         10.0             0.09      0.02     239.56    0.007966      -10.200040      -10.192074      -10.191546     -0.03
+         21         10.5             0.11      0.02     261.27    0.008688      -10.200005      -10.191317      -10.191526      0.27
+         22         11.0             0.09      0.02     247.01    0.008213      -10.199857      -10.191644      -10.191498      0.69
+         23         11.5             0.11      0.01     249.62    0.008300      -10.200013      -10.191713      -10.191483      0.92
+         24         12.0             0.09      0.01     266.66    0.008867      -10.200705      -10.191838      -10.191494      0.76
+         25         12.5             0.10      0.02     280.74    0.009335      -10.201771      -10.192436      -10.191524      0.31
+         26         13.0             0.12      0.02     321.90    0.010704      -10.202756      -10.192052      -10.191551     -0.10
+         27         13.5             0.09      0.01     337.27    0.011215      -10.203275      -10.192060      -10.191563     -0.28
+         28         14.0             0.10      0.02     311.69    0.010364      -10.203097      -10.192733      -10.191556     -0.18
+         29         14.5             0.08      0.02     285.02    0.009477      -10.202338      -10.192860      -10.191540      0.06
+         30         15.0             0.09      0.02     243.01    0.008081      -10.201254      -10.193173      -10.191523      0.33
+         31         15.5             0.10      0.02     237.14    0.007885      -10.200147      -10.192261      -10.191508      0.54
+         32         16.0             0.09      0.02     185.14    0.006156      -10.199144      -10.192988      -10.191499      0.68
+         33         16.5             0.09      0.02     156.07    0.005190      -10.198506      -10.193316      -10.191495      0.73
+         34         17.0             0.09      0.02     135.26    0.004498      -10.198276      -10.193779      -10.191499      0.68
+         35         17.5             0.09      0.02     133.92    0.004453      -10.198408      -10.193955      -10.191509      0.53
+         36         18.0             0.09      0.02     135.65    0.004511      -10.198750      -10.194240      -10.191525      0.29
+         37         18.5             0.09      0.02     125.47    0.004172      -10.199072      -10.194900      -10.191541      0.05
+         38         19.0             0.09      0.01     137.35    0.004567      -10.199175      -10.194608      -10.191550     -0.08
+         39         19.5             0.11      0.01     147.89    0.004918      -10.198964      -10.194046      -10.191546     -0.03
+         40         20.0             0.09      0.02     143.29    0.004765      -10.198439      -10.193674      -10.191525      0.28
+         41         20.5             0.09      0.02     130.04    0.004324      -10.197876      -10.193552      -10.191495      0.74
+         42         21.0             0.10      0.02     103.82    0.003452      -10.197734      -10.194282      -10.191475      1.04
+         43         21.5             0.09      0.02     111.33    0.003702      -10.198305      -10.194603      -10.191481      0.95
+         44         22.0             0.09      0.02     167.93    0.005584      -10.199495      -10.193911      -10.191508      0.54
+         45         22.5             0.09      0.02     222.89    0.007411      -10.201010      -10.193599      -10.191538      0.09
+         46         23.0             0.08      0.01     262.19    0.008718      -10.202277      -10.193559      -10.191553     -0.13
+         47         23.5             0.09      0.02     273.64    0.009099      -10.202993      -10.193894      -10.191550     -0.09
+         48         24.0             0.09      0.02     298.72    0.009933      -10.203174      -10.193241      -10.191538      0.10
+         49         24.5             0.08      0.01     306.27    0.010184      -10.203006      -10.192822      -10.191522      0.34
+         50         25.0             0.08      0.02     286.80    0.009537      -10.202698      -10.193162      -10.191508      0.55
+         51         25.5             0.11      0.02     272.35    0.009056      -10.202483      -10.193427      -10.191498      0.69
+         52         26.0             0.10      0.02     268.31    0.008922      -10.202522      -10.193600      -10.191495      0.75
+         53         26.5             0.10      0.02     260.38    0.008658      -10.202876      -10.194218      -10.191498      0.69
+         54         27.0             0.08      0.02     285.35    0.009488      -10.203487      -10.193998      -10.191509      0.53
+         55         27.5             0.09      0.02     282.90    0.009407      -10.204211      -10.194804      -10.191527      0.27
+         56         28.0             0.10      0.01     322.53    0.010725      -10.204761      -10.194036      -10.191545     -0.01
+         57         28.5             0.11      0.01     385.78    0.012828      -10.204893      -10.192065      -10.191558     -0.20
+         58         29.0             0.10      0.02     351.89    0.011701      -10.204292      -10.192592      -10.191555     -0.16
+         59         29.5             0.11      0.01     323.13    0.010744      -10.203016      -10.192272      -10.191530      0.22
+         60         30.0             0.10      0.02     311.16    0.010346      -10.201440      -10.191094      -10.191490      0.81
+------------|------------|------|---------|---------|----------|-----------|---------------|---------------|---------------|-----------
+       Step |  Sim. Time | Iter |  t_Ener |  t_Grad |     Temp |     E_Kin |         E_Pot |         E_Tot |      Cons.Qty | E.Drift
+            |       [fs] |      |     [s] |     [s] |      [K] | [Hartree] |     [Hartree] |     [Hartree] |     [Hartree] |     [K]
+
+
+Finished MD run of 60 steps.
+
+
+The average temperature during this run was 222.93508 K.
+
+
+Smallest interatomic distance from active region: 0.929764 Angstrom (atoms 0 - 3).
+
+
+>>> Invariance Statistics >>>
+
+    The maximal deviation of the gradient from translational invariance was 7.876e-12 kJ mol^-1 Angstrom^-1.
+    This would introduce a center of mass drift of 0.000 Kelvin within 1.0 ps.
+
+    The maximal deviation of the gradient from rotational invariance (torque) was 3.931e-03 kJ mol^-1 rad^-1.
+    This would introduce an overall rotation of 0.000 Kelvin within 1.0 ps.
+
+<<< Invariance Statistics <<<
+
+
+### System Geometry ###
+
+  * Region "All" = "Active" = "QM":
+      Bounding box: from (   -1.785 |   -0.764 |   -0.839 )
+                      to (    1.673 |    0.632 |    0.600 ) Angstrom
+      System extent:     (    3.458 |    1.396 |    1.439 ) Angstrom
+      Center of mass:    (    0.000 |    0.001 |    0.000 ) Angstrom
+
+      Angular momentum:  (  -0.00000011 |  -0.00000064 |  -0.00000048 ) a.m.u. Angstrom^2 fs^-1
+      Angular velocity:  (  -0.00000004 |  -0.00000001 |  -0.00000001 ) fs^-1
+      Moment of inertia: (         2.74 |        -0.17 |        -0.11 )
+                         (        -0.17 |        59.77 |        -0.78 ) a.m.u. Angstrom^2
+                         (        -0.11 |        -0.78 |        59.74 )
+      Singular values:   (         2.74 |        58.98 |        60.53 ) a.m.u. Angstrom^2
+
+
+
+Thermostat Summary:
+  (*) Region "All": Injected 1.04 kJ mol^-1 of energy into the system (equivalent to 11.93 K).
+
+
+>>> Timing data >>>
+    MD loop was running for 8.064 seconds
+    Performance: 0.134 seconds/step, 13392.689 fs/hour.
+    Time spent within the MD module (overhead): 1.098 seconds (13.6100 % of total time).
+<<< Timing data <<<
+
+
+Finished MD loop.
+
+-------------------------------------------------------------------------------------------
+
+#######################################################################
+########        Finished Executing Input Script (SAN-VM)       ########
+#######################################################################
+
+    Total execution time: 8.095 seconds
+
+            22 instructions executed
+             5 function calls
+
+
+Timings for individual modules during the MD run:
+
+XTB module                        ...        4.931 sec (=   0.082 min)  71.7 %
+ORCA initialization               ...        0.761 sec (=   0.013 min)  11.1 %
+Self time inside of MD module     ...        1.186 sec (=   0.020 min)  17.2 %
+------------------------------------------------------------------------------
+Sum of individual times           ...        6.879 sec (=   0.115 min) 100.0 %
+
+Total wall time of MD module      ...        8.909 sec (=   0.148 min)
+             --> "dark time"      ...        2.030 sec (=   0.034 min)  22.8 %
+
+( The "dark time" is spent in the ORCA-internal routines for energy and gradient calculation,
+  but not inside of the sub-programs which do so. It contains operating system overhead for
+  spawning new processes in each MD step and some file I/O time. )
+
+
+
+    ###########################################################
+    ####     ORCA ab initio Molecular Dynamics leaving     ####
+    ####     Scriptable Nuclear Dynamics (SANdy) + ORCA    ####
+    ####           (c) Martin Brehm, 2016 - 2025           ####
+    ####           https://sanscript.org/orcamd            ####
+    ###########################################################
+
+
+-------------------------------------------------------------------------------------------
+
+
+--------------------------------
+SUGGESTED CITATIONS FOR THIS RUN
+--------------------------------
+
+Below you find a list of papers that are relevant to this ORCA run
+We neither can nor want to force you to cite these papers, but we appreciate if you do
+You receive ORCA, which is the product of decades of hard work by many enthusiastic individuals, for free
+The only thing we kindly ask in return is that you cite our papers,
+We deeply appreciate it, if you show your appreciation for ORCA by not just citing the generic ORCA reference.
+
+Please note that relegating all ORCA citations to the supporting information does *not* help us.
+SI sections are not indexed - citations you put there will not count into any citation statistics
+But we need these citations in order to attract the funding resources that allow us to do what we are doing
+
+Therefore, if you are a happy ORCA user, please consider citing a few of the papers listed below in the main body of your paper
+
+In addition to the list printed below, the program has created the file zundel_md.bibtex that contains the list in bibtex format
+You can import this file easily into all common literature databanks and citation aid programs
+
+It goes without saying that in many instances, there are alternative algorithms to achieve similar
+results as the ones you have gotten from ORCA. It is, of course, also the case that in some instances
+ORCA just re-implements algorithms worked out by others. We are fully aware of that and we are also
+fully appreciative of our colleagues work. Hence this citation list should not be read as indicating
+that the listed papers, which are focused on our own work, are the only ones worth citing. It simply
+meant to make it easier for users to cite ORCA specific papers. It is not a substitute for doing your
+own literature research and citing the relevant literature in a scientifically appropriate manner.
+
+List of essential papers. We consider these as the minimum necessary citations
+
+  1. Bannwarth, C.; Ehlert, S.; Grimme, S.
+     GFN2-xTB—An Accurate and Broadly Parametrized Self-Consistent Tight-Binding Quantum Chemical Method with Multipole Electrostatics and Density-Dependent Dispersion Contributions
+     J. Chem. Theory Comput. 2019 15(3), 1652-1671
+     doi.org/10.1021/acs.jctc.8b01176
+  2. Neese, F.
+     Software update: the ORCA program system, version 6.0
+     WIRES Comput. Molec. Sci. 2025 15(1), e70019
+     doi.org/10.1002/wcms.70019
+
+List of papers to cite with high priority. The work reported in these papers was absolutely
+necessary for this run to complete.
+Our perspective: the developers of density functionals and basis sets usually get cited in chemistry papers
+Good! But without the algorithms to do something with them, the functionals or basis sets would not do anything.
+Hence, in our opinion, the algorithm design and method developments papers are equally worthy of getting cited
+
+  1. Bannwarth, C.; Caldeweyher, E.; Ehlert, S.; Hansen, A.; Pracht, P.; Seibert, J.; Spicher, S.; Grimme, S.
+     Extended tight-binding quantum chemistry methods
+     WIRES Comput. Molec. Sci. 2020 11(2), e1493
+     doi.org/10.1002/wcms.1493
+
+List of suggested additional citations. These are papers that are important in the 'surrounding' of 
+of this run, or papers that preceded the highly important papers. If you like your results we are grateful for a citation.
+
+  1. Neese, F.
+     The ORCA program system
+     WIRES Comput. Molec. Sci. 2012 2(1), 73-78
+     doi.org/10.1002/wcms.81
+  2. Neese, F.
+     Software update: the ORCA program system, version 4.0
+     WIRES Comput. Molec. Sci. 2018 8(1), 1-6
+     doi.org/10.1002/wcms.1327
+  3. Neese, F.; Wennmohs, F.; Becker, U.; Riplinger, C.
+     The ORCA quantum chemistry program package
+     J. Chem. Phys. 2020 152(22), 224108
+     doi.org/10.1063/5.0004608
+  4. Neese, F.
+     Software update: The ORCA program system—Version 5.0
+     WIRES Comput. Molec. Sci. 2022 12(1), e1606
+     doi.org/10.1002/wcms.1606
+
+List of optional additional citations
+
+  1. Neese, F.
+     Approximate second-order SCF convergence for spin unrestricted wavefunctions
+     Chem. Phys. Lett. 2000 325(1-3), 93-98
+     doi.org/10.1016/s0009-2614(00)00662-x
+
+Timings for individual modules:
+
+Sum of individual times          ...        9.168 sec (=   0.153 min)
+Molecular Dynamics run           ...        9.168 sec (=   0.153 min) 100.0 %
+                             ****ORCA TERMINATED NORMALLY****
+TOTAL RUN TIME: 0 days 0 hours 0 minutes 10 seconds 90 msec

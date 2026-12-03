@@ -1,0 +1,535 @@
+"""Build ORCA 6.1 input files from a :class:`JobSpec` (pure Python, no Qt)."""
+
+from __future__ import annotations
+
+import re
+
+from dataclasses import dataclass, field
+
+from orcanvas.core.molecule import Molecule
+from orcanvas.inputgen.blocks import Block, split_blocks
+from orcanvas.inputgen.catalog import (
+    CONSTRAINT_TASKS,
+    IRC_DIRECTIONS,
+    MAX_NROOTS,
+    MD_THERMOSTATS,
+    METHOD_BY_KEYWORD,
+    OPT_CONVERGENCE,
+    OPT_CONVERGENCE_TASKS,
+    TASKS,
+)
+
+
+@dataclass
+class ScanCoordinate:
+    """One relaxed-scan coordinate. ``atoms`` are 0-based ORCA indices (2 = bond, 3 = angle, 4 = dihedral)."""
+
+    atoms: tuple[int, ...]
+    start: float
+    end: float
+    steps: int
+
+    @property
+    def kind(self) -> str:
+        return {2: "B", 3: "A", 4: "D"}.get(len(self.atoms), "?")
+
+
+@dataclass
+class Constraint:
+    """Fix a bond/angle/dihedral (2/3/4 atoms) or a Cartesian position (1 atom) during optimisation."""
+
+    atoms: tuple[int, ...]
+
+
+@dataclass
+class JobSpec:
+    """Everything the generator needs to write an ORCA 6.1 input."""
+
+    task: str = "opt_freq"
+    method: str = "r2SCAN-3c"
+    basis: str = "def2-TZVP"
+    dispersion: str = "auto"  # auto | none | D3BJ | D3ZERO | D4
+    solvation: str = "none"  # none | CPCM | SMD
+    solvent: str = "water"
+    charge: int = 0
+    multiplicity: int = 1
+    scf: str = "default"  # default | TightSCF | VeryTightSCF
+    grid: str = "default"  # default | DefGrid3
+    opt_convergence: str = "default"  # default | LooseOpt | TightOpt | VeryTightOpt
+    nprocs: int = 4
+    maxcore_mb: int = 2000
+    nroots: int = 10
+    triplets: bool = False
+    tda: bool = True
+    scans: list[ScanCoordinate] = field(default_factory=list)
+    constraints: list[Constraint] = field(default_factory=list)
+    extra_keywords: str = ""
+    #: free-form % blocks typed by the user, written after the generated blocks (so their
+    #: settings win) — %eprnmr goes after the coordinates, where ORCA requires it
+    extra_blocks: str = ""
+    title: str = ""
+    # --- IRC
+    irc_direction: str = "both"          # both | forward | backward
+    irc_maxiter: int = 100
+    #: initial Hessian: "" = compute it, else the path of a .hess file (e.g. from the OptTS run)
+    irc_hess_file: str = ""
+    # --- NEB-TS / NEB-CI (the start is the structure on screen)
+    neb_product: Molecule | None = None
+    neb_ts_guess: Molecule | None = None
+    neb_images: int = 8
+    neb_preopt_ends: bool = True
+    # --- molecular dynamics
+    md_temperature_k: float = 300.0
+    md_timestep_fs: float = 0.5
+    md_steps: int = 2000
+    md_thermostat: str = "CSVR"          # CSVR | Berendsen | none
+    md_timecon_fs: float = 20.0
+    md_dump_stride: int = 1
+    # --- thermochemistry of frequency runs (written only when not ORCA's defaults)
+    freq_temperature: float = 298.15
+    freq_pressure: float = 1.0
+    #: keywords of a single point run on the optimised structure afterwards ($new_job); ""= none
+    followup: str = ""
+    #: anything after the first job the form does not understand (kept verbatim at the end)
+    trailing: str = ""
+    # --- multiscale (see inputgen/multiscale.py): "" | "qm2" | "qmmm"
+    multiscale: str = ""
+    qm2_method: str = "XTB"
+    qm2_custom_method: str = ""
+    qm2_custom_basis: str = ""
+    qm_atoms: list[int] = field(default_factory=list)       # 0-based
+    qm2_atoms: list[int] = field(default_factory=list)      # QM/QM2/MM: the middle layer
+    active_atoms: list[int] = field(default_factory=list)   # 0-based; empty = ORCA's default
+    #: charge / multiplicity of the whole system (``charge`` / ``multiplicity`` are then the QM part's)
+    charge_total: int | None = None
+    mult_total: int | None = None
+    ff_file: str = ""                     # ORCAFF.prms for QM/MM and QM/QM2/MM
+    embedding: str = ""                   # "" (electrostatic, ORCA's default) | mechanical
+
+
+@dataclass
+class Issue:
+    """A validation problem: ``level`` is ``"error"`` (input would fail) or ``"warning"``."""
+
+    level: str
+    code: str
+    params: dict = field(default_factory=dict)
+
+
+def _electron_count(mol: Molecule, charge: int) -> int:
+    from orcanvas.core.elements import atomic_number
+
+    return sum(atomic_number(s) for s in mol.symbols) - charge
+
+
+#: warn when ORCA would ask for more than this share of the machine's memory
+MEMORY_WARN_FRACTION = 0.6
+
+
+def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
+             memory_mb: int | None = None, index_base: int = 0) -> list[Issue]:
+    """Check a spec before writing it. Errors would make ORCA stop; warnings are advice.
+
+    ``cores`` / ``memory_mb`` describe the machine that will run ORCA; with them the
+    parallel settings are checked (ORCA's %maxcore is per process, so the total is
+    nprocs × maxcore, and ORCA may briefly exceed it).
+    """
+    issues: list[Issue] = []
+    if memory_mb:
+        total = spec.nprocs * spec.maxcore_mb
+        if total > MEMORY_WARN_FRACTION * memory_mb:
+            issues.append(Issue("warning", "memory_high", {
+                "total_gb": round(total / 1024, 1), "machine_gb": round(memory_mb / 1024, 1),
+                "suggest": max(500, int(MEMORY_WARN_FRACTION * memory_mb / max(1, spec.nprocs) // 100 * 100))}))
+    if cores and spec.nprocs > cores:
+        issues.append(Issue("warning", "too_many_cores", {"n": spec.nprocs, "cores": cores}))
+    info = METHOD_BY_KEYWORD.get(spec.method.upper())
+    if spec.task not in TASKS:
+        issues.append(Issue("error", "unknown_task", {"task": spec.task}))
+    if not spec.method.strip():
+        issues.append(Issue("warning", "no_method"))
+    elif info is None:
+        issues.append(Issue("warning", "unknown_method", {"method": spec.method}))
+    elif not info.composite and not spec.basis.strip():
+        issues.append(Issue("warning", "no_basis"))
+    if spec.opt_convergence not in OPT_CONVERGENCE:
+        issues.append(Issue("error", "bad_opt_convergence", {"value": spec.opt_convergence}))
+    if mol is None or mol.natoms == 0:
+        issues.append(Issue("error", "no_structure"))
+    else:
+        # with a multiscale model the * xyz line holds the QM part's charge; check the whole system
+        whole_q = spec.charge if not spec.multiscale else (spec.charge_total if spec.charge_total is not None
+                                                           else spec.charge)
+        whole_m = spec.multiplicity if not spec.multiscale else (spec.mult_total if spec.mult_total is not None
+                                                                 else spec.multiplicity)
+        n_el = _electron_count(mol, whole_q)
+        if spec.multiplicity < 1 or whole_m < 1:
+            issues.append(Issue("error", "bad_multiplicity", {"mult": min(spec.multiplicity, whole_m)}))
+        elif (n_el % 2) == (whole_m % 2):
+            # odd electrons need even multiplicity and vice versa
+            issues.append(Issue("error", "charge_mult_mismatch",
+                                {"electrons": n_el, "mult": whole_m}))
+        for sc in spec.scans:
+            if len(sc.atoms) not in (2, 3, 4) or any(a < 0 or a >= mol.natoms for a in sc.atoms):
+                issues.append(Issue("error", "bad_scan_atoms", {"atoms": tuple(a + index_base for a in sc.atoms)}))
+            if sc.steps < 2:
+                issues.append(Issue("error", "bad_scan_steps", {"steps": sc.steps}))
+        for c in spec.constraints:
+            if len(c.atoms) not in (1, 2, 3, 4) or any(a < 0 or a >= mol.natoms for a in c.atoms):
+                issues.append(Issue("error", "bad_constraint_atoms",
+                                    {"atoms": tuple(a + index_base for a in c.atoms)}))
+    if spec.task == "scan" and not spec.scans:
+        issues.append(Issue("error", "scan_without_coordinate"))
+    if len(spec.scans) > 3:
+        issues.append(Issue("error", "too_many_scan_coordinates"))
+    if spec.task == "tddft":
+        if info is not None and not info.excited_states:
+            issues.append(Issue("error", "method_no_excited_states", {"method": spec.method}))
+        if not 1 <= spec.nroots <= MAX_NROOTS:
+            issues.append(Issue("error", "bad_nroots", {"nroots": spec.nroots}))
+    if spec.task == "goat" or spec.method.upper() == "XTB":
+        issues.append(Issue("warning", "needs_xtb"))
+    if spec.task in ("neb_ts", "neb_ci") and mol is not None and mol.natoms:
+        if spec.neb_product is None:
+            issues.append(Issue("error", "neb_no_product"))
+        else:
+            for which, other in (("product", spec.neb_product), ("ts_guess", spec.neb_ts_guess)):
+                if other is not None and [s.lower() for s in other.symbols] != [s.lower() for s in mol.symbols]:
+                    issues.append(Issue("error", "neb_atoms_differ", {"which": which}))
+        if not 3 <= spec.neb_images <= 50:
+            issues.append(Issue("error", "bad_neb_images", {"n": spec.neb_images}))
+    if spec.task == "irc":
+        if spec.irc_direction not in IRC_DIRECTIONS:
+            issues.append(Issue("error", "bad_irc_direction", {"d": spec.irc_direction}))
+        if not spec.irc_hess_file:
+            issues.append(Issue("warning", "irc_hessian_computed"))
+    if spec.task in FREQ_TASKS and (spec.freq_temperature <= 0 or spec.freq_pressure <= 0):
+        issues.append(Issue("error", "bad_thermo", {"t": spec.freq_temperature, "p": spec.freq_pressure}))
+    if spec.followup.strip() and spec.task not in FOLLOWUP_TASKS:
+        issues.append(Issue("error", "followup_needs_opt"))
+    elif spec.followup.strip():
+        issues.append(Issue("info", "followup_separate"))
+    if spec.task == "md":
+        if spec.md_steps < 1 or spec.md_timestep_fs <= 0 or spec.md_dump_stride < 1:
+            issues.append(Issue("error", "bad_md_settings"))
+        elif spec.md_timestep_fs > 2.0:
+            issues.append(Issue("warning", "md_timestep_large", {"dt": spec.md_timestep_fs}))
+        if spec.md_thermostat not in MD_THERMOSTATS:
+            issues.append(Issue("error", "bad_md_settings"))
+    from orcanvas.inputgen.multiscale import cut_bonds as _cut_bonds
+    from orcanvas.inputgen.multiscale import issues as _ms_issues
+
+    ms_kw: dict = {}
+    if spec.multiscale and mol is not None and mol.natoms and spec.qm_atoms \
+            and all(0 <= i < mol.natoms for i in spec.qm_atoms):
+        ms_kw = {"symbols": mol.symbols, "cut_bonds": _cut_bonds(mol.copy().ensure_bonds(), spec.qm_atoms)}
+    issues.extend(Issue(lv, code, params) for lv, code, params in
+                  _ms_issues(spec, mol.natoms if mol is not None else None, base=index_base, **ms_kw))
+    issues.extend(_block_issues(spec))
+    if spec.nprocs < 1:
+        issues.append(Issue("error", "bad_nprocs", {"nprocs": spec.nprocs}))
+    if spec.maxcore_mb < 100:
+        issues.append(Issue("warning", "small_maxcore", {"maxcore": spec.maxcore_mb}))
+    return issues
+
+
+#: tasks with a frequency calculation (thermochemistry settings apply)
+FREQ_TASKS = ("freq", "opt_freq", "optts_freq")
+#: tasks that leave an optimised <stem>.xyz for a follow-up single point
+FOLLOWUP_TASKS = ("opt", "opt_freq", "optts_freq")
+DEFAULT_TEMPERATURE = 298.15
+DEFAULT_PRESSURE = 1.0
+
+
+def _freq_block(spec: JobSpec) -> list[str]:
+    if spec.task not in FREQ_TASKS:
+        return []
+    lines = []
+    if abs(spec.freq_temperature - DEFAULT_TEMPERATURE) > 1e-6:
+        lines.append(f"  Temp {_num(spec.freq_temperature)}")
+    if abs(spec.freq_pressure - DEFAULT_PRESSURE) > 1e-9:
+        lines.append(f"  Pressure {_num(spec.freq_pressure)}")
+    return ["%freq", *lines, "end"] if lines else []
+
+
+#: the follow-up single point is a second input next to the first: ``<stem>_sp.inp``.
+#: ORCA 6.1 ``$new_job`` jobs inherit the first job's settings (gCP, D3, RI choices,
+#: XTB), so after r2SCAN-3c / HF-3c / XTB a ``$new_job`` either stops with an input
+#: error or silently runs the old method again; a separate input starts clean.
+FOLLOWUP_SUFFIX = "_sp"
+FOLLOWUP_MARK = "# Orcanvas follow-up of"
+FOLLOWUP_LINK = "# Orcanvas follow-up:"
+
+
+def followup_name(stem: str) -> str:
+    return f"{stem}{FOLLOWUP_SUFFIX}.inp"
+
+
+def followup_keywords(spec: JobSpec) -> str:
+    """Keywords of the follow-up single point ('' = none), with the solvent model of the
+    first job unless the keywords name one."""
+    words = spec.followup.strip().lstrip("!").strip()
+    if not words or spec.task not in FOLLOWUP_TASKS:
+        return ""
+    if spec.solvation in ("CPCM", "SMD") and not re.search(r"\b(CPCM|SMD|CPCMC|ALPB|DDCOSMO)\b", words, re.I):
+        words += f" {spec.solvation}({spec.solvent})"
+    return words
+
+
+def followup_input(spec: JobSpec, stem: str) -> str:
+    """Text of ``<stem>_sp.inp``: a single point on ``<stem>.xyz`` (the optimised structure)
+    with the same charge, multiplicity and resources; '' when there is no follow-up."""
+    words = followup_keywords(spec)
+    if not words:
+        return ""
+    from orcanvas.inputgen.multiscale import keyword as _ms_keyword
+    from orcanvas.inputgen.multiscale import qmmm_block
+
+    # a multiscale job's follow-up keeps the same layers (REVIEW_FABLE_4 S1), unless its keywords
+    # name a multiscale model themselves
+    ms_word = _ms_keyword(spec)
+    ms_lines: list[str] = []
+    if ms_word:
+        if not re.search(r"(^|\s)(QM/\S+|QMMM)(\s|$)", words, re.I):
+            words = f"{ms_word} {words}"
+        ms_lines = [ln for ln in qmmm_block(spec) if not ln.strip().startswith("ActiveAtoms")]
+    lines = [f"{FOLLOWUP_MARK} {stem}.inp: runs after it, on its optimised structure",
+             f"! {words}", f"%pal nprocs {max(1, spec.nprocs)} end", f"%maxcore {max(100, spec.maxcore_mb)}"]
+    lines += ms_lines
+    # a custom solvent (%cpcm: epsilon, refrac …) belongs to the follow-up too, unless it names its own model
+    if spec.extra_blocks.strip() and not re.search(r"\b(CPCM|SMD|CPCMC|ALPB|DDCOSMO)\(", spec.followup, re.I):
+        blocks, _ = split_blocks(spec.extra_blocks)
+        lines += [b.text for b in blocks if b.name == "cpcm"]
+    lines += [f"* xyzfile {spec.charge} {spec.multiplicity} {stem}.xyz", ""]
+    return "\n".join(lines)
+
+
+#: blocks the form writes itself, by task (name -> tasks; None = always)
+_GENERATED_BLOCKS: dict[str, tuple[str, ...] | None] = {
+    "pal": None, "maxcore": None, "tddft": ("tddft",), "irc": ("irc",), "neb": ("neb_ts", "neb_ci"),
+    "md": ("md",), "geom": ("scan", "optts_freq", *CONSTRAINT_TASKS), "freq": FREQ_TASKS,
+}
+_GENERATED_MULTISCALE = ("qmmm",)
+
+
+def _block_issues(spec: JobSpec) -> list[Issue]:
+    issues: list[Issue] = []
+    if not spec.extra_blocks.strip():
+        return issues
+    blocks, stray = split_blocks(spec.extra_blocks)
+    if stray:
+        issues.append(Issue("error", "blocks_stray_text", {"line": stray[0].strip()}))
+    for b in blocks:
+        if not b.name:
+            issues.append(Issue("error", "blocks_no_name"))
+        elif not b.closed:
+            issues.append(Issue("error", "blocks_unclosed", {"name": b.name}))
+        tasks = _GENERATED_BLOCKS.get(b.name, ())
+        if b.name in _GENERATED_MULTISCALE and spec.multiscale:
+            issues.append(Issue("info", "blocks_merged", {"name": b.name}))
+            continue
+        if b.name in ("pal", "maxcore"):
+            issues.append(Issue("warning", "blocks_overrides_form", {"name": b.name}))
+        elif tasks and spec.task in tasks:
+            issues.append(Issue("info", "blocks_merged", {"name": b.name}))
+    return issues
+
+
+def keyword_line(spec: JobSpec) -> str:
+    """The ``!`` line for ``spec``."""
+    info = METHOD_BY_KEYWORD.get(spec.method.upper())
+    composite = info.composite if info is not None else False
+    # ORCA switches to UHF/UKS by itself when the multiplicity is not 1.
+    from orcanvas.inputgen.multiscale import keyword as _ms_keyword
+
+    words: list[str] = [w for w in (_ms_keyword(spec),) if w]
+    words += [spec.method] if spec.method.strip() else []
+    if not composite and spec.basis.strip():
+        words.append(spec.basis)
+        if info is not None and info.family in ("wavefunction", "dft_double_hybrid"):
+            words.append(_aux_c_basis(spec.basis))
+        disp = spec.dispersion
+        if disp == "auto":
+            disp = info.default_dispersion if info is not None else ""
+        if disp and disp != "none":
+            words.append(disp)
+    if spec.solvation in ("CPCM", "SMD"):
+        words.append(f"{spec.solvation}({spec.solvent})")
+    task_words = list(TASKS.get(spec.task, ()))
+    if spec.opt_convergence != "default" and spec.task in OPT_CONVERGENCE_TASKS:
+        task_words = [spec.opt_convergence if w == "Opt" else w for w in task_words]
+    words.extend(task_words)
+    if spec.scf != "default":
+        words.append(spec.scf)
+    if spec.grid != "default":
+        words.append(spec.grid)
+    extra = spec.extra_keywords.strip().lstrip("!").strip()
+    if extra:
+        words.append(extra)
+    return "! " + " ".join(words)
+
+
+def _aux_c_basis(basis: str) -> str:
+    """Correlation-fitting basis for RI-MP2 / DLPNO methods."""
+    low = basis.lower()
+    if low.startswith(("def2-", "ma-def2-")):
+        core = basis.split("-", 1)[1] if low.startswith("ma-") else basis
+        return f"{core}/C"
+    if "cc-p" in low:
+        return f"{basis}/C"
+    return "AutoAux"
+
+
+def _geom_block(spec: JobSpec) -> list[str]:
+    lines: list[str] = []
+    if spec.task == "scan" and spec.scans:
+        lines.append("  Scan")
+        for sc in spec.scans:
+            atoms = " ".join(str(a) for a in sc.atoms)
+            lines.append(f"    {sc.kind} {atoms} = {sc.start:g}, {sc.end:g}, {sc.steps}")
+        lines.append("  end")
+    if spec.constraints and spec.task in CONSTRAINT_TASKS:
+        lines.append("  Constraints")
+        for c in spec.constraints:
+            kind = {1: "C", 2: "B", 3: "A", 4: "D"}[len(c.atoms)]
+            lines.append(f"    {{ {kind} {' '.join(str(a) for a in c.atoms)} C }}")
+        lines.append("  end")
+    if spec.task == "optts_freq":
+        if spec.irc_hess_file:           # start from a Hessian file next to the input
+            name = spec.irc_hess_file.replace("\\", "/").rsplit("/", 1)[-1]
+            lines += ["  InHess Read", f'  InHessName "{name}"']
+        else:
+            lines.append("  Calc_Hess true")
+    if not lines:
+        return []
+    return ["%geom", *lines, "end"]
+
+
+def _num(v: float) -> str:
+    """A number as ORCA input: no trailing zeros, up to 10 significant digits (298.1234 stays)."""
+    return f"{v:.10g}"
+
+
+def _initial_hessian(spec: JobSpec) -> str:
+    """IRC without a Hessian file: analytic for SCF methods, numerical for xtb (no analytic one)."""
+    info = METHOD_BY_KEYWORD.get(spec.method.upper())
+    return "calc_numfreq" if info is not None and info.family == "semiempirical" else "calc_anfreq"
+
+
+def aux_file_names(stem: str) -> dict[str, str]:
+    """Names of the extra files an input refers to (written next to the ``.inp``)."""
+    return {"product": f"{stem}_product.xyz", "ts_guess": f"{stem}_ts_guess.xyz",
+            "md_traj": f"{stem}_traj.xyz"}
+
+
+def _xyz_text(mol: Molecule, comment: str) -> str:
+    rows = [f"{mol.natoms}", comment]
+    rows += [f"  {s:<3s} {x:14.8f} {y:14.8f} {z:14.8f}" for s, (x, y, z) in zip(mol.symbols, mol.coords)]
+    return "\n".join(rows) + "\n"
+
+
+def auxiliary_files(spec: JobSpec, stem: str) -> dict[str, str]:
+    """``{file name: text}`` of the files written next to the input: NEB structures and the
+    follow-up single point (``<stem>_sp.inp``)."""
+    names = aux_file_names(stem)
+    out: dict[str, str] = {}
+    fu = followup_input(spec, stem)
+    if fu:
+        out[followup_name(stem)] = fu
+    if spec.task in ("neb_ts", "neb_ci"):
+        if spec.neb_product is not None:
+            out[names["product"]] = _xyz_text(spec.neb_product, "NEB end point (product), written by Orcanvas")
+        if spec.neb_ts_guess is not None:
+            out[names["ts_guess"]] = _xyz_text(spec.neb_ts_guess, "NEB TS guess, written by Orcanvas")
+    return out
+
+
+def _task_blocks(spec: JobSpec, stem: str) -> list[str]:
+    names = aux_file_names(stem)
+    if spec.task == "irc":
+        hess_name = spec.irc_hess_file.replace("\\", "/").rsplit("/", 1)[-1]  # Windows or POSIX path
+        hess = (["  InitHess read", f'  Hess_Filename "{hess_name}"'] if spec.irc_hess_file
+                else [f"  InitHess {_initial_hessian(spec)}"])
+        return ["%irc", f"  MaxIter {max(1, spec.irc_maxiter)}", f"  Direction {spec.irc_direction}", *hess, "end"]
+    if spec.task in ("neb_ts", "neb_ci"):
+        lines = ["%neb", f'  NEB_End_XYZFile "{names["product"]}"']
+        if spec.neb_ts_guess is not None:
+            lines.append(f'  NEB_TS_XYZFile "{names["ts_guess"]}"')
+        lines += [f"  NImages {spec.neb_images}", f"  PreOpt_Ends {'true' if spec.neb_preopt_ends else 'false'}",
+                  "end"]
+        return lines
+    if spec.task == "md":
+        lines = ["%md", f"  Initvel {_num(spec.md_temperature_k)}_K", f"  Timestep {_num(spec.md_timestep_fs)}_fs"]
+        if spec.md_thermostat != "none":
+            lines.append(f"  Thermostat {spec.md_thermostat} {_num(spec.md_temperature_k)}_K "
+                         f"Timecon {_num(spec.md_timecon_fs)}_fs")
+        lines += [f'  Dump Position Stride {spec.md_dump_stride} Filename "{names["md_traj"]}"',
+                  f"  Run {spec.md_steps}", "end"]
+        return lines
+    return []
+
+
+def block_body(b: Block) -> list[str]:
+    """Lines inside a block: what follows ``%name`` on its first line, then the rest, without
+    the closing ``end`` (indented by two spaces when not indented already)."""
+    first = b.lines[0].strip()
+    rest_of_first = first[1 + len(first[1:].split()[0]):].strip() if len(first) > 1 else ""
+    body = ([rest_of_first] if rest_of_first else []) + list(b.lines[1:])
+    if body and body[-1].strip().lower() == "end":
+        body = body[:-1]
+    elif body and body[-1].strip().lower().endswith(" end"):
+        last = body[-1].rstrip()
+        body[-1] = last[: len(last) - 3].rstrip()
+    return [ln if ln.startswith((" ", "\t")) else "  " + ln for ln in body if ln.strip()]
+
+
+def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
+    """Return the full text of an ORCA 6.1 input file for ``spec`` and ``mol``.
+
+    ``stem`` is the name of the input file without ``.inp``: files the input refers to (NEB
+    product, MD trajectory, …) are named after it; see :func:`auxiliary_files`.
+    """
+    out: list[str] = []
+    if spec.title.strip():
+        out.extend(f"# {line}" for line in spec.title.strip().splitlines())
+    if followup_keywords(spec):
+        out.append(f"{FOLLOWUP_LINK} {followup_name(stem)} runs when this job ends normally")
+    out.append(keyword_line(spec))
+    user_blocks, _stray = split_blocks(spec.extra_blocks) if spec.extra_blocks.strip() else ([], [])
+    user_names = {b.name for b in user_blocks}
+    # a %pal / %maxcore typed by the user replaces the form's (two would only confuse)
+    if "pal" not in user_names:
+        out.append(f"%pal nprocs {max(1, spec.nprocs)} end")
+    if "maxcore" not in user_names:
+        out.append(f"%maxcore {max(100, spec.maxcore_mb)}")
+    generated: list[list[str]] = []
+    if spec.task == "tddft":
+        generated.append([
+            "%tddft",
+            f"  nroots {spec.nroots}",
+            f"  tda {'true' if spec.tda else 'false'}",
+            *(["  triplets true"] if spec.triplets else []),
+            "end",
+        ])
+    from orcanvas.inputgen.multiscale import qmmm_block
+
+    for lines in (_geom_block(spec), _freq_block(spec), _task_blocks(spec, stem), qmmm_block(spec)):
+        if lines:
+            generated.append(lines)
+    users = {b.name: b for b in user_blocks if b.name not in ("pal", "maxcore")}
+    merged: set[str] = set()
+    for lines in generated:
+        name = lines[0][1:].split()[0].lower()
+        if name in users:            # the user's lines go inside the form's block, after its own
+            lines = [*lines[:-1], *block_body(users[name]), "end"]
+            merged.add(name)
+        out.extend(lines)
+    out.extend(b.text for b in user_blocks if not b.after_coords and b.name not in merged)
+    out.append(f"* xyz {spec.charge} {spec.multiplicity}")
+    for sym, (x, y, z) in zip(mol.symbols, mol.coords):
+        out.append(f"  {sym:<3s} {x:14.8f} {y:14.8f} {z:14.8f}")
+    out.append("*")
+    out.extend(b.text for b in user_blocks if b.after_coords)
+    if spec.trailing.strip():
+        out += ["", spec.trailing.strip("\n")]
+    return "\n".join(out) + "\n"

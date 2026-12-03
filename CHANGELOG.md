@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
+`src/orcanvas/__init__.py` only.
+
+## 0.6.0 — first public preview (2026-12)
+
+The first public release. Tested with ORCA 6.1.1 on Windows 10/11 (native and WSL) and Linux.
+
+### Added
+- Multiscale inputs and outputs: QM/QM2 (ONIOM with xtb, HF-3c, PBEh-3c, r²SCAN-3c, PM3/AM1 or a custom
+  method), three-layer QM/QM2/MM and QM/MM with an `orca_mm` force field; whole-system energies and
+  structures from the outputs.
+- Periodic structures read and written (CIF with symmetry expansion, POSCAR/CONTCAR, Gaussian `Tv`,
+  extended XYZ), with the unit cell drawn. No periodic calculations: ORCA is a molecular program.
+- Thermochemistry recomputed at any temperature, pressure, frequency scaling, quasi-RRHO treatment,
+  low-mode raising and 1 mol/L standard state; temperature scans; isotope masses from the input.
+- Energy table across many outputs (summed references, single point + thermal correction pairing,
+  checks for method, atom balance and temperature) and reaction energy diagrams (PNG/TIFF/SVG).
+- Remote computing over SSH: Slurm, PBS Pro/OpenPBS, Torque, LSF, Tianhe `yhbatch` or no queue; batch
+  submission, status, cancel, fetch, remote folder browser, user job-script templates.
+- UTF-16 outputs saved by Windows PowerShell 5.1 and inputs with a BOM are read; inputs ORCA cannot read
+  are stopped before running.
+- Start page for an empty window; Help menu with the guide, examples, issue page and licences.
+- Example set (`examples/`) and getting-started guide (`docs/guide/`).
+
+### Fixed (pre-release audit, REVIEW_FABLE_4)
+- Multiscale atom fields counted from 1 while the screen counted from 0; now they follow the screen.
+- QM/HF-3C optimisations showed the starting structure; the optimised one now comes from `_trj.xyz` / `.xyz`.
+- Thermochemistry ignored isotope masses (D₂O was off by 0.67 kcal/mol in G).
+- Editing a periodic structure dropped its cell, and saving then wrote a made-up box.
+- Closing the main window while the remote browser was busy aborted the program.
+- The About box pointed to a wrong project page; the Windows package lacked the licence texts.
+
+## 0.5.0 (private release candidate)
+- Calculation setup for all common ORCA tasks, checked against ORCA 6.1.1; input templates; reading
+  settings back from `.inp`.
+- Running ORCA on Windows, in WSL and on Linux with a job list, live output and reliable cancel.
+- Orbitals, densities, difference and transition densities, NTOs, cube arithmetic, 2-D slices.
+- Building: element changes, hydrogens, fragment library, bond orders, point groups, symmetrisation.
+- Reaction paths (IRC, NEB), MD trajectories, NMR, Raman, VCD, ECD, GOAT, structure overlay.
+
+## 0.1.0 (private release candidate)
+- Viewing ORCA 6.1 outputs: structures, optimisation, scans, vibrations, IR and UV-Vis spectra,
+  energies and failure reasons; Windows package.

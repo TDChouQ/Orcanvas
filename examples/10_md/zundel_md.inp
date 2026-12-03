@@ -1,0 +1,18 @@
+! XTB2 MD
+%pal nprocs 1 end
+%md
+  Initvel 350_K
+  Timestep 0.5_fs
+  Thermostat CSVR 350_K Timecon 20.0_fs
+  Dump Position Stride 2 Filename "zundel_md_traj.xyz"
+  Run 60
+end
+* xyz 1 1
+O   -1.200   0.000   0.000
+H    0.000   0.050   0.000
+O    1.200   0.000   0.000
+H   -1.750   0.780   0.000
+H   -1.750  -0.780   0.000
+H    1.750   0.000   0.780
+H    1.750   0.000  -0.780
+*

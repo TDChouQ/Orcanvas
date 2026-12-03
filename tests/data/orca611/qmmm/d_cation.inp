@@ -1,0 +1,16 @@
+! QM/XTB HF-3c
+%pal nprocs 1 end
+%qmmm
+  QMAtoms {0:3} end
+  Charge_Total 1
+  Mult_Total 1
+end
+* xyz 1 1
+O  -1.40  0.00  0.00
+H  -1.75  0.92  0.00
+H  -1.75 -0.46  0.80
+H  -0.40  0.00  0.00
+O   1.10  0.00  0.00
+H   1.45  0.55  0.75
+H   1.45  0.55 -0.75
+*

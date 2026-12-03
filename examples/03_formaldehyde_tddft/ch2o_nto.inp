@@ -1,0 +1,15 @@
+# formaldehyde: TD-DFT with natural transition orbitals for the first three states
+! B3LYP def2-SVP TightSCF KeepDens
+%pal nprocs 2 end
+%maxcore 1000
+%tddft
+  nroots 4
+  DoNTO true
+  NTOStates 1,2,3
+end
+* xyz 0 1
+C   0.000000   0.000000  -0.528000
+O   0.000000   0.000000   0.677000
+H   0.000000   0.937000  -1.110000
+H   0.000000  -0.937000  -1.110000
+*

@@ -1,0 +1,130 @@
+"""Catalogue of ORCA 6.1 choices offered by the input generator.
+
+Kept as data (not code) so it can be reviewed against the ORCA 6.1 manual and extended
+without touching the generator. Every entry here is written to the ``!`` line verbatim.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class MethodInfo:
+    keyword: str
+    #: "dft_hybrid", "dft_gga", "dft_meta", "dft_rsh", "dft_double_hybrid", "composite",
+    #: "hf", "wavefunction", "semiempirical"
+    family: str
+    #: Composite methods bring their own basis set and dispersion correction.
+    composite: bool = False
+    #: Dispersion keyword recommended when the user picks "auto".
+    default_dispersion: str = ""
+    #: Supports analytic TD-DFT / CIS excited states.
+    excited_states: bool = True
+
+
+METHODS: tuple[MethodInfo, ...] = (
+    # composite "3c" methods: fast, robust defaults for organic chemistry
+    MethodInfo("r2SCAN-3c", "composite", composite=True),
+    MethodInfo("B97-3c", "composite", composite=True),
+    MethodInfo("PBEh-3c", "composite", composite=True),
+    MethodInfo("HF-3c", "composite", composite=True, excited_states=False),
+    MethodInfo("wB97X-3c", "composite", composite=True),
+    # hybrid / range-separated / meta-GGA DFT
+    MethodInfo("B3LYP", "dft_hybrid", default_dispersion="D3BJ"),
+    MethodInfo("PBE0", "dft_hybrid", default_dispersion="D3BJ"),
+    MethodInfo("TPSSh", "dft_hybrid", default_dispersion="D3BJ"),
+    MethodInfo("M062X", "dft_meta", default_dispersion="D3ZERO"),  # ORCA spells it M062X
+    MethodInfo("wB97X-D4", "dft_rsh"),
+    MethodInfo("wB97M-V", "dft_rsh"),
+    MethodInfo("CAM-B3LYP", "dft_rsh", default_dispersion="D3BJ"),
+    MethodInfo("r2SCAN", "dft_meta", default_dispersion="D4"),
+    MethodInfo("TPSS", "dft_meta", default_dispersion="D3BJ"),
+    MethodInfo("PBE", "dft_gga", default_dispersion="D3BJ"),
+    MethodInfo("BP86", "dft_gga", default_dispersion="D3BJ"),
+    MethodInfo("B2PLYP", "dft_double_hybrid", default_dispersion="D3BJ"),
+    # wavefunction
+    MethodInfo("HF", "hf", default_dispersion=""),
+    MethodInfo("RI-MP2", "wavefunction", excited_states=False),
+    MethodInfo("DLPNO-CCSD(T)", "wavefunction", excited_states=False),
+    # semiempirical tight binding (needs xtb, see manual)
+    MethodInfo("XTB", "semiempirical", composite=True, excited_states=False),
+)
+
+METHOD_BY_KEYWORD: dict[str, MethodInfo] = {m.keyword.upper(): m for m in METHODS}
+
+BASIS_SETS: tuple[str, ...] = (
+    "def2-SVP",
+    "def2-TZVP",
+    "def2-TZVPP",
+    "def2-QZVP",
+    "ma-def2-SVP",
+    "ma-def2-TZVP",
+    "def2-TZVPD",
+    "cc-pVDZ",
+    "cc-pVTZ",
+    "aug-cc-pVDZ",
+    "aug-cc-pVTZ",
+    "6-31G(d)",
+    "6-31+G(d,p)",
+    "6-311+G(d,p)",
+)
+
+DISPERSION: tuple[str, ...] = ("auto", "none", "D3BJ", "D3ZERO", "D4")
+
+#: Implicit solvents accepted by ORCA's CPCM/SMD (subset; names as ORCA spells them).
+SOLVENTS: tuple[str, ...] = (
+    "water",
+    "methanol",
+    "ethanol",
+    "acetonitrile",
+    "acetone",
+    "dmso",
+    "dmf",
+    "thf",
+    "dichloromethane",
+    "chloroform",
+    "toluene",
+    "benzene",
+    "hexane",
+    "diethylether",
+    "ethylacetate",
+    "pyridine",
+    "octanol",
+)
+
+SOLVATION_MODELS: tuple[str, ...] = ("none", "CPCM", "SMD")
+
+SCF_CONVERGENCE: tuple[str, ...] = ("default", "TightSCF", "VeryTightSCF")
+INTEGRATION_GRIDS: tuple[str, ...] = ("default", "DefGrid3")
+#: geometry-optimisation convergence: the keyword replaces "Opt" (ORCA: LooseOpt/TightOpt/VeryTightOpt)
+OPT_CONVERGENCE: tuple[str, ...] = ("default", "LooseOpt", "TightOpt", "VeryTightOpt")
+#: tasks whose "Opt" keyword takes the convergence level
+OPT_CONVERGENCE_TASKS = ("opt", "opt_freq", "scan")
+
+#: Task types the generator knows. Each maps to the job keywords it adds.
+TASKS: dict[str, tuple[str, ...]] = {
+    "sp": (),
+    "opt": ("Opt",),
+    "opt_freq": ("Opt", "Freq"),
+    "freq": ("Freq",),
+    "optts_freq": ("OptTS", "Freq"),
+    "scan": ("Opt",),
+    "tddft": (),
+    "nmr": ("NMR",),
+    "goat": ("GOAT",),
+    "irc": ("IRC",),
+    "neb_ts": ("NEB-TS",),
+    "neb_ci": ("NEB-CI",),
+    "md": ("MD",),
+}
+
+#: tasks whose geometry optimiser honours %geom Constraints
+CONSTRAINT_TASKS = ("opt", "opt_freq", "optts_freq", "scan")
+
+#: IRC: which way(s) to follow the path from the transition state
+IRC_DIRECTIONS: tuple[str, ...] = ("both", "forward", "backward")
+#: MD thermostats offered ("none" = NVE)
+MD_THERMOSTATS: tuple[str, ...] = ("CSVR", "Berendsen", "none")
+
+MAX_NROOTS = 100

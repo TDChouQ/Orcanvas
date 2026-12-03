@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use Orcanvas in your work, please cite it as below, and cite ORCA as its manual asks."
+title: "Orcanvas: a graphical interface for the ORCA quantum chemistry program"
+type: software
+authors:
+  - alias: "TDChouQ"
+version: "0.6.0"
+date-released: "2026-12-03"
+license: MIT
+repository-code: "https://github.com/TDChouQ/Orcanvas"
+url: "https://github.com/TDChouQ/Orcanvas"
+keywords:
+  - quantum chemistry
+  - ORCA
+  - graphical user interface
+  - visualization
+  - computational chemistry

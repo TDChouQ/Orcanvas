@@ -1,0 +1,15 @@
+! B3LYP def2-SVP
+%pal nprocs 2 end
+%maxcore 1000
+* xyz 0 1
+C   0.000000   0.000000   0.000000
+F   0.000000   0.000000   1.383000
+H   1.031000   0.000000  -0.363000
+H  -0.515500   0.892873  -0.363000
+H  -0.515500  -0.892873  -0.363000
+*
+%eprnmr
+  Nuclei = all C { ssall }
+  Nuclei = all F { ssall }
+  Nuclei = all H { ssall }
+end
