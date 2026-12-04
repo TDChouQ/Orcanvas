@@ -26,6 +26,25 @@ the same way (they are next to `orca`); they make orbital and density cubes.
 
 ## 2. Reading a result
 
+### Opening files
+
+Three ways, all with the same result:
+
+- **Drop on the window**: with the program open, drag files from Explorer anywhere onto the window
+  (start page, 3-D view or the panel) and let go; they are read and opened. Several files at once each
+  get their own tab.
+- **File → Open** (Ctrl+O), or *Open file…* on the start page; **File → Recent Files** lists the last ones.
+- **Drop on the program icon**: drag a file onto `Orcanvas.exe` (or its shortcut), or right-click the
+  file → *Open with* → Orcanvas; the program starts with that file open.
+
+Files it opens: ORCA outputs (`.out`, `.log`), Hessians (`.hess`), inputs (`.inp`), trajectories and
+structures (`.xyz`, `.allxyz`), cubes (`.cube`, `.cub`), and Gaussian inputs (`.gjf`, `.com`), `.mol`,
+`.sdf`, `.mol2`, `.pdb`, `.cif`, POSCAR/CONTCAR (`.vasp`). Large files (long trajectories, big outputs)
+are read in the background, so the window never freezes. Opening a file that is already open switches
+to its tab and reads it again — handy for following a calculation that is still running.
+
+### Reading an output
+
 Open `02_benzene_optfreq/benzene_optfreq.out`.
 
 ![Benzene with its IR spectrum](../screenshots/overview.png)
