@@ -237,6 +237,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     win.show()
     if splash is not None:
         splash.finish(win)
+    if created_app:
+        from orcanvas.gui.tray import install_tray
+
+        win.tray = install_tray(win)   # icon at the bottom right; closing the window still quits
     if async_open:
         QTimer.singleShot(0, lambda: win.open_file_async(args.file))
     if args.settings:

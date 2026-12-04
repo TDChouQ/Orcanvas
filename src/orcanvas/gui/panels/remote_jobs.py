@@ -75,6 +75,8 @@ class RemoteJobsPanel(QWidget):
     #: a job ended and its results arrived (the main window decides whether to open it)
     result_fetched = Signal(str)
     status_message = Signal(str)
+    #: a job ended on the server: input file name, state ("finished", "failed", "cancelled")
+    job_done = Signal(str, str)
 
     def __init__(self, profiles: Callable[[], list[RemoteProfile]], store: str | Path,
                  parent: QWidget | None = None, runner=None) -> None:
@@ -309,6 +311,8 @@ class RemoteJobsPanel(QWidget):
         for i, j in enumerate(self.jobs):
             u = by_key.get(j.key)
             if u is not None:
+                if u.final and not j.final and u.state in ("finished", "failed", "cancelled"):
+                    self.job_done.emit(Path(u.local_input).name, u.state)
                 if u.final and not j.final and self.chk_auto.isChecked() and u.state in ("finished", "failed") \
                         and not u.fetched and u.key not in self._fetch_queue:
                     self._fetch_queue.append(u.key)

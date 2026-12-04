@@ -88,6 +88,10 @@ Things worth knowing:
   once the first job has finished normally and converged.
 - An existing `.inp` can be opened and edited in the dialog; whatever the form does not cover is kept as
   written.
+- While Orcanvas runs, its icon sits in the notification area (bottom right on Windows): hovering shows
+  how many calculations are running, a click brings the window back, and its menu opens a file, shows
+  the jobs or quits. When a local or remote calculation ends while the window is in the background, a
+  notification pops up. Closing the window still quits the program.
 
 ## 4. Comparing many results
 

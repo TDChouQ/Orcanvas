@@ -3,6 +3,17 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## 0.6.3 (2026-12)
+
+### Added
+- An icon in the notification area (bottom right on Windows) while Orcanvas runs: its tooltip says how
+  many calculations are running, a click brings the window back, its menu opens a file, shows the jobs
+  or quits, and a notification pops up when a local or remote calculation ends while the window is in
+  the background. Closing the window still quits the program.
+
+### Docs
+- The guide explains the ways to open files (drop on the window, File → Open, drop on the program icon).
+
 ## 0.6.2 (2026-12)
 
 ### Changed

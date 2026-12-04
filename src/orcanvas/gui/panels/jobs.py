@@ -47,6 +47,8 @@ class JobsPanel(QWidget):
     open_result = Signal(str)
     status_message = Signal(str)
     jobs_changed = Signal()
+    #: a calculation ended: input file name, state ("finished", "failed", "cancelled")
+    job_done = Signal(str, str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -283,6 +285,7 @@ class JobsPanel(QWidget):
         self._rebuild_table()
         for job in finished:
             self.status_message.emit(tr("jobs.done", name=job.inp_path.name, state=tr(f"jobs.state.{job.state}")))
+            self.job_done.emit(job.inp_path.name, job.state)
             if self.chk_auto_open.isChecked() and job.state in ("finished", "failed") and job.out_path.exists():
                 self.open_result.emit(str(job.out_path))
         for job in [j for j in self._jobs if j.id in self._chain and j.state != "running"]:
