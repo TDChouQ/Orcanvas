@@ -665,10 +665,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
 def _merge_extra() -> None:
     from orcanvas.gui import (strings_build, strings_export, strings_extra, strings_jobs, strings_orbitals,
                               strings_struct, strings_symmetry, strings_cube,
-                              strings_library, strings_remote, strings_thermo)
+                              strings_library, strings_methods, strings_remote, strings_thermo)
 
     for module in (strings_extra, strings_jobs, strings_struct, strings_orbitals, strings_build, strings_export,
-                   strings_symmetry, strings_cube, strings_library, strings_remote, strings_thermo):
+                   strings_symmetry, strings_cube, strings_library, strings_remote, strings_thermo, strings_methods):
         for lang, table in module.EXTRA.items():
             TRANSLATIONS.setdefault(lang, {}).update(table)
 

@@ -16,3 +16,6 @@ Thumbs.db
 
 # ORCA scratch produced when running tests outside tests/data
 *.tmp
+
+# Crossref downloads of tools/make_refdata.py
+tools/.crossref_cache.json

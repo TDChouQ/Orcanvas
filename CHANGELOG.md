@@ -3,6 +3,18 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## 0.6.4 (2026-12)
+
+### Added
+- **Tools → Methods Section for a Paper**: the computational details of one or more ORCA outputs in English
+  and Chinese, ready for a manuscript. It reads the version, functional, dispersion, basis set, RI / RIJCOSX
+  and auxiliary basis, solvation, tasks, convergence settings and thermochemistry from the outputs, can
+  describe several levels together (e.g. optimization at one level, single points at another), and cites
+  by number with an ACS (English) or GB/T 7714-2015 (Chinese) reference list, exportable as BibTeX or RIS.
+  The 79 references were taken from their Crossref records; ORCA 6.1's own list of suggested citations is
+  used as well, with three levels of how much of it to cite. What cannot be described or cited is listed
+  for the user to check instead of being guessed.
+
 ## 0.6.3 (2026-12)
 
 ### Added

@@ -83,7 +83,19 @@
 
 ![能量图](../screenshots/energy_diagram.png)
 
-## 5. 接下来
+## 5. 写论文的计算方法
+
+**工具 → 生成论文计算方法** 根据打开的输出写出中英文两段"计算方法"（Computational Details），可以直接放进论文。
+
+![论文计算方法](../screenshots/methods.png)
+
+- 从输出里读出 ORCA 版本、泛函、色散校正、基组、RI/RIJCOSX 及辅助基组、溶剂模型和溶剂、任务类型（优化、频率、过渡态、扫描、IRC、NEB、GOAT、MD、TD-DFT、NMR……）、收敛标准，以及热化学的温度、压力和准 RRHO。只写输出里能确认的内容。
+- 勾选多个输出可以合在一起写，例如"在 A 水平下优化和算频率，在 B 水平下算单点"，并补一句 Gibbs 自由能的组合方式（这一句会在下方提示里请你核对）。
+- 正文带编号引用；参考文献中文用 GB/T 7714-2015，英文用 ACS 格式，也可以导出 BibTeX 或 RIS（EndNote、Zotero、NoteExpress 都能导入）。文献都按 DOI 与 Crossref 核对过，其中一部分直接取自 ORCA 6.1 在输出末尾列出的"建议引用"。
+- *引用范围*：精简只引用方法本身需要的文献（程序、泛函、基组、色散、溶剂模型等）；标准再加上 ORCA 认为高优先级的算法论文；完整再加上 ORCA 建议的补充引用。
+- 下方"请核对"列出需要你手动补充或确认的地方，例如文献库里没有的方法、没加色散校正、过渡态的虚频数不对。
+
+## 6. 接下来
 
 - 每个示例展示什么：[examples/README.md](../../examples/README.md)
 - 问题和建议：[Issues](https://github.com/TDChouQ/Orcanvas/issues)

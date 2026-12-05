@@ -109,7 +109,29 @@ Things worth knowing:
 
 ![Energy diagram](../screenshots/energy_diagram.png)
 
-## 5. Where to go next
+## 5. The methods section of a paper
+
+**Tools → Methods Section for a Paper** writes the computational details of the open outputs, in English
+and in Chinese, ready to paste into a manuscript.
+
+![Methods section](../screenshots/methods.png)
+
+- It reads the ORCA version, functional, dispersion correction, basis set, RI / RIJCOSX and the auxiliary
+  basis, solvation model and solvent, the tasks (optimization, frequencies, transition state, scan, IRC,
+  NEB, GOAT, MD, TD-DFT, NMR …), convergence settings, and the temperature, pressure and quasi-RRHO
+  treatment of the thermochemistry. It writes only what the outputs confirm.
+- Tick several outputs to describe them together, e.g. optimization and frequencies at level A and single
+  points at level B, with a sentence on how the Gibbs energies were combined (flagged for you to check).
+- The text cites by number; the reference list is in ACS style (English) and GB/T 7714-2015 (Chinese), and
+  can be exported as BibTeX or RIS. Every reference was checked against Crossref by its DOI; some come
+  straight from the list of suggested citations ORCA 6.1 prints at the end of each output.
+- *References*: Concise cites what the methods need (program, functional, basis set, dispersion,
+  solvation …); Standard adds the algorithm papers ORCA marks as high priority; Full adds ORCA's suggested
+  additional citations.
+- *Please check* lists what to complete or confirm by hand: a method missing from the reference library,
+  no dispersion correction, a transition state with the wrong number of imaginary frequencies.
+
+## 6. Where to go next
 
 - Examples and what each shows: [examples/README.md](../../examples/README.md)
 - Problems and ideas: [Issues](https://github.com/TDChouQ/Orcanvas/issues)

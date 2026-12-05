@@ -23,6 +23,8 @@
   low-level frequencies", unit switching and checks that rows are comparable), reaction energy diagrams,
   structure overlays with RMSD, thermochemistry recomputed at any temperature, pressure, concentration or
   quasi-RRHO treatment.
+- **Write the methods section.** Computational details of the outputs in English and Chinese, with
+  numbered citations and a reference list (ACS / GB/T 7714, BibTeX and RIS export) checked by DOI.
 - **Write inputs.** A setup dialog for single points, optimisations, frequencies, TS searches, scans, IRC,
   NEB, TD-DFT, MD and multiscale models (QM/QM2, QM/QM2/MM, QM/MM), with a live preview and checks;
   templates; reading settings back from an existing `.inp`.

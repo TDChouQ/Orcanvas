@@ -26,6 +26,7 @@ carry the script that made them (`make_*.sh`, reading `ORCA` and `XTBEXE` from t
 | `orca611/md/` | Zundel cation MD | MD trajectories and energies |
 | `orca611/qmmm/` | water dimer and H₃O⁺·H₂O with QM/XTB, QM/XTB/MM, QM/MM, active atoms, and QM/HF-3C where ORCA prints only the QM part | multiscale outputs |
 | `orca611/thermo/` | propyl radical, water dimer, D₂O (isotope masses), H₂O at three temperatures | thermochemistry recalculation |
+| `orca611/methods/` | H₂O with CPCM and SMD, r2SCAN-3c, ωB97X-D4 TDA, DLPNO-CCSD(T), M06-2X/ma-def2-SVP, PBE frequencies | methods-section generator |
 | `orca611/ext/` | `ExtOpt` with a stand-in program | energies from an external program |
 | `formats/` | `.gjf`/`.com`, `.mol`/`.sdf` (V2000, V3000), `.mol2`, `.pdb` | other structure formats |
 | `periodic/` | rutile CIF (symmetry), POSCAR, Gaussian `Tv` | periodic structures |

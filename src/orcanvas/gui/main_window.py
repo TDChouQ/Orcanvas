@@ -190,6 +190,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._symmetry = None
         self._energy_table = None
         self._thermo = None
+        self._methods = None
         self._last_remote = ""
         self.jobs_panel = JobsPanel(self)
         self.tabs.addTab(self.jobs_panel, tr("tab.jobs"))
@@ -1170,6 +1171,24 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._energy_table.show()
         self._energy_table.raise_()
         return self._energy_table
+
+    def open_methods(self, paths=None):
+        """Tools → Methods Section for a Paper: computational details from the open outputs."""
+        from orcanvas.gui.dialogs.methods import MethodsDialog
+
+        if self._methods is None:
+            self._methods = MethodsDialog(self)
+            self._methods.tabs_provider = self._open_tab_outputs
+            self._methods.btn_tabs.setVisible(True)
+            self._methods.add_paths(self._open_tab_outputs())
+        elif self._doc is not None and self._doc.kind != "edited" and \
+                self._doc.path.suffix.lower() in (".out", ".log"):
+            self._methods.add_paths([self._doc.path])
+        if paths:
+            self._methods.add_paths(paths)
+        self._methods.show()
+        self._methods.raise_()
+        return self._methods
 
     def open_thermo(self):
         """Tools → Thermochemistry: recompute ZPE, H, S and G of the current output."""

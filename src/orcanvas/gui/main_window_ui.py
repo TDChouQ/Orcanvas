@@ -158,6 +158,8 @@ class MainWindowUiMixin:
         self.act_thermo.triggered.connect(lambda: self.open_thermo())
         self.act_energy_table = QAction(tr("menu.tools.energy_table"), self)
         self.act_energy_table.triggered.connect(lambda: self.open_energy_table())
+        self.act_methods = QAction(tr("menu.tools.methods"), self)
+        self.act_methods.triggered.connect(lambda: self.open_methods())
         self.act_settings = QAction(make_icon("settings"), tr("menu.tools.settings"), self)
         self.act_settings.triggered.connect(lambda: self.open_settings_dialog(initial_tab=0))
 
@@ -282,6 +284,7 @@ class MainWindowUiMixin:
         tools_menu.addAction(self.act_energy_table)
         tools_menu.addAction(self.act_thermo)
         tools_menu.addAction(self.act_overlay)
+        tools_menu.addAction(self.act_methods)
         tools_menu.addSeparator()
         tools_menu.addAction(self.act_settings)
 
