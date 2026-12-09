@@ -43,6 +43,7 @@ def read_orca_input(path: str | Path) -> tuple[Molecule | None, OrcaInputInfo]:
     Supports:
     - ``* xyz <charge> <mult>`` inline Cartesian coordinates
     - ``* xyzfile <charge> <mult> <filename>`` (resolved relative to the input folder)
+    - ``* MolFile`` / ``* SDFFile <charge> <mult> <filename>`` (ORCA 7; loads relative file or notes external)
     - ``* int`` / ``* gzmt`` / ``* zmat`` (returns ``None`` with an explanatory note)
     - ``%coords ... end`` block (Cartesian ``CTyp xyz``, Angstrom or Bohr)
     - ``!`` keyword lines, ``%pal nprocs``, ``! PALn``, and ``%maxcore``
@@ -160,6 +161,28 @@ def read_orca_input(path: str | Path) -> tuple[Molecule | None, OrcaInputInfo]:
                         info.notes.append(f"Referenced xyzfile not found: {xyz_path}")
                 else:
                     info.notes.append("Malformed * xyzfile directive (missing filename).")
+
+            elif ctype in ("molfile", "sdffile"):
+                if len(rest) >= 3:
+                    fname = " ".join(rest[2:]).strip().strip('"').strip("'")
+                    ext_path = Path(fname)
+                    if not ext_path.is_absolute():
+                        ext_path = p.parent / ext_path
+                    if ext_path.is_file():
+                        from orcanvas.io.structure_formats import read_mol
+
+                        try:
+                            frames, _ = read_mol(ext_path)
+                            mol = frames[0].molecule.copy()
+                            mol.charge = info.charge if info.charge is not None else 0
+                            mol.multiplicity = info.multiplicity if info.multiplicity is not None else 1
+                            molecule = mol
+                        except Exception as exc:  # noqa: BLE001 - reported via note, never raises
+                            info.notes.append(f"Structure is in an external file (* {ctype} {fname}): {exc}")
+                    else:
+                        info.notes.append(f"Structure is in an external file (* {ctype}): {ext_path} not found.")
+                else:
+                    info.notes.append(f"Malformed * {ctype} directive (missing filename).")
 
             elif ctype in ("int", "gzmt", "zmat", "internal"):
                 block: list[list[str]] = []

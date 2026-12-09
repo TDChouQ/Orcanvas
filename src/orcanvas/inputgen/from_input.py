@@ -41,6 +41,7 @@ from orcanvas.inputgen.catalog import (
     SCF_CONVERGENCE,
     TASKS,
 )
+from orcanvas.inputgen.versions import FEATURE_SIMPLE_KEYWORDS
 from orcanvas.io.textenc import read_text
 
 _BASIS_RE = re.compile(
@@ -302,7 +303,7 @@ _NOT_METHOD = frozenset(w.upper() for w in (
     "PMODEL", "HUECKEL", "PATOM", "NOITER", "CHELPG", "HIRSHFELD", "MBIS", "LOEWDIN", "MULLIKEN", "NBO",
     "PRINTBASIS", "PRINTMOS", "UCO", "UNO", "SMALLPRINT", "TIGHTOPT", "LOOSEOPT", "VERYTIGHTOPT", "COPT",
     "ZOPT", "GDIIS-OPT", "D2", "NL", "SCNL", "ABC", "GCP", "FROZENCORE", "NOFROZENCORE", "CPCMC",
-))
+)) | FEATURE_SIMPLE_KEYWORDS
 _OPT_LEVELS = {"LOOSEOPT": "LooseOpt", "TIGHTOPT": "TightOpt", "VERYTIGHTOPT": "VeryTightOpt", "NORMALOPT": "default"}
 _SPLIT = re.compile(r"[\s,=]+")
 
@@ -347,7 +348,9 @@ def _subtract(original: list[str], generated: list[str]) -> list[str] | None:
         try:
             i = keys.index(k)
         except ValueError:
-            if k in _ORCA_DEFAULTS:      # the form spells out a default the input left implicit
+            # skip an implicit ORCA default only when the input did not set that same key
+            # to another value (e.g. ORCA 7's %irc Direction down)
+            if k in _ORCA_DEFAULTS and not any(x and x[0] == k[0] for x in keys):
                 continue
             return None
         del left[i], keys[i]
@@ -408,6 +411,9 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
                     pass
             if parts and parts[0].lower() in ("xyz", "int", "gzmt", "internal", "zmat"):
                 in_coords = True
+            elif parts and parts[0].lower() in ("molfile", "sdffile"):
+                fname = " ".join(parts[3:]).strip().strip("\"'") if len(parts) >= 4 else ""
+                notes.append(("rb.external_coords", {"format": parts[0], "file": fname or "?"}))
             seen_coords = True
             continue
         (after if seen_coords else block_lines).append(line)
@@ -422,7 +428,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
     ms_word = ""
     for w in words:
         up = w.upper()
-        if not ms_word and (up == "QMMM" or up.startswith("QM/")):
+        if not ms_word and (up == "QMMM" or (up.startswith("QM/") and up != "QM/SURFF")):
             ms_word = w
             if up == "QMMM":
                 spec.multiscale = "qmmm"

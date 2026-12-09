@@ -1,4 +1,4 @@
-"""Build ORCA 6.1 input files from a :class:`JobSpec` (pure Python, no Qt)."""
+"""Build ORCA input files from a :class:`JobSpec` (pure Python, no Qt)."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from orcanvas.inputgen.catalog import (
     OPT_CONVERGENCE_TASKS,
     TASKS,
 )
+from orcanvas.inputgen.versions import has_pal_groups
 
 
 @dataclass
@@ -376,6 +377,9 @@ def _aux_c_basis(basis: str) -> str:
     low = basis.lower()
     if low.startswith(("def2-", "ma-def2-")):
         core = basis.split("-", 1)[1] if low.startswith("ma-") else basis
+        # ORCA 6 and 7 reject def2-QZVP/C; def2-QZVPP/C is accepted on both.
+        if core.lower() == "def2-qzvp":
+            return "def2-QZVPP/C"
         return f"{core}/C"
     if "cc-p" in low:
         return f"{basis}/C"
@@ -486,7 +490,7 @@ def block_body(b: Block) -> list[str]:
 
 
 def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
-    """Return the full text of an ORCA 6.1 input file for ``spec`` and ``mol``.
+    """Return the full text of an ORCA input file for ``spec`` and ``mol``.
 
     ``stem`` is the name of the input file without ``.inp``: files the input refers to (NEB
     product, MD trajectory, …) are named after it; see :func:`auxiliary_files`.
@@ -499,8 +503,8 @@ def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
     out.append(keyword_line(spec))
     user_blocks, _stray = split_blocks(spec.extra_blocks) if spec.extra_blocks.strip() else ([], [])
     user_names = {b.name for b in user_blocks}
-    # a %pal / %maxcore typed by the user replaces the form's (two would only confuse)
-    if "pal" not in user_names:
+    # a %pal / %maxcore typed by the user (or ORCA 7 PAL<n>(<i>x<j>)) replaces the form's
+    if "pal" not in user_names and not has_pal_groups(spec.extra_keywords):
         out.append(f"%pal nprocs {max(1, spec.nprocs)} end")
     if "maxcore" not in user_names:
         out.append(f"%maxcore {max(100, spec.maxcore_mb)}")

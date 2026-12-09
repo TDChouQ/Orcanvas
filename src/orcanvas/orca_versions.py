@@ -2,9 +2,9 @@
 
 Outputs of ORCA 6 and 7 are both read by text markers, so an output from another version usually
 loads too; it gets a note asking to check the numbers when its major version is not listed here.
-Input generation is still ORCA 6 syntax until a later task.  Adding a version means: rerun
-``tests/integration`` with it, add sample outputs under ``tests/data``, fix what differs, then
-list it here.
+Inputs are written for the chosen ORCA version through ``orcanvas.inputgen.versions``
+(``inputgen/versions.py``).  Adding a version means: rerun ``tests/integration`` with it, add
+sample outputs under ``tests/data``, fix what differs, then list it here.
 """
 
 from __future__ import annotations
