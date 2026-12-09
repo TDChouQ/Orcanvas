@@ -1,4 +1,4 @@
-"""Reaction paths from ORCA 6.1: IRC (``IRC PATH SUMMARY`` + ``_IRC_Full_trj.xyz``) and
+"""Reaction paths from ORCA 6.1 and 7.0: IRC (``IRC PATH SUMMARY`` + ``_IRC_Full_trj.xyz``) and
 NEB / NEB-CI / NEB-TS (``PATH SUMMARY`` + ``_MEP_trj.xyz`` + ``.final.interp`` / ``.interp``).
 
 A path is a list of *points* (x, E) — every IRC step or NEB image — plus the frames that have a
@@ -21,8 +21,10 @@ from orcanvas.core.units import BOHR_TO_ANGSTROM
 from orcanvas.io.textenc import read_text
 from orcanvas.io.xyz import read_xyz_ex
 
-_FLOAT = r"-?\d+\.\d+(?:[eE][-+]?\d+)?"
-_IRC_ROW = re.compile(rf"^\s*(\d+)\s+({_FLOAT})\s+({_FLOAT})\s+({_FLOAT})\s+({_FLOAT})\s*(<=\s*TS)?\s*$")
+_FLOAT = r"[+-]?\d+\.\d+(?:[eE][-+]?\d+)?"
+_IRC_ROW = re.compile(
+    rf"^\s*(\d+)\s+({_FLOAT})\s+({_FLOAT})\s+({_FLOAT})\s+({_FLOAT})(?:\s+({_FLOAT}))?\s*(<=\s*TS)?\s*$"
+)
 _NEB_ROW_DIST = re.compile(
     rf"^\s*(\d+)\s+({_FLOAT})\s+({_FLOAT})\s+({_FLOAT})\s+({_FLOAT})\s+({_FLOAT})\s*(<=\s*(?:CI|HEI))?\s*$")
 # plain NEB marks the highest-energy image "<= HEI", NEB-CI the climbing image "<= CI"
@@ -35,7 +37,8 @@ class ReactionPath:
 
     #: ``"irc"`` or ``"neb"``
     kind: str
-    #: x of every point: signed IRC step (TS = 0, backward < 0) or NEB path length in Å
+    #: x of every point: signed IRC step or cumulative displacement (TS = 0, backward < 0),
+    #: or NEB path length in Å
     x: np.ndarray
     #: absolute energy (Eh) of every point
     energies: np.ndarray
@@ -58,10 +61,13 @@ class ReactionPath:
     #: IRC: the first steps next to the TS that still lie *above* it — ORCA's initial
     #: displacement along the imaginary mode, before the descent starts (large gradient)
     overshoot: list[int] = field(default_factory=list)
+    #: unit of ``x``: ``"step"`` (ORCA 6 IRC), ``"bohr"`` (ORCA 7 ``SDispl.``),
+    #: ``"bohr_mw"`` (ORCA 7 ``SMW-Displ.``), or ``"angstrom"`` (NEB)
+    x_unit: str = ""
 
-    @property
-    def x_unit(self) -> str:
-        return "step" if self.kind == "irc" else "angstrom"
+    def __post_init__(self) -> None:
+        if not self.x_unit:
+            self.x_unit = "step" if self.kind == "irc" else "angstrom"
 
     def ts_energy(self) -> float | None:
         if self.ts_refined is not None:
@@ -106,25 +112,57 @@ def _energies_match(frames: list[Frame], energies: np.ndarray, tol: float = 2e-5
 
 
 # ---------------------------------------------------------------------------- IRC
-def parse_irc_summary(text: str) -> tuple[np.ndarray, int | None]:
-    """``(energies Eh, ts row)`` from the last ``IRC PATH SUMMARY`` table of an output."""
+@dataclass
+class IrcSummary:
+    """Parsed ``IRC PATH SUMMARY`` table (ORCA 6 and ORCA 7)."""
+
+    #: absolute energy (Eh) of each row
+    energies: np.ndarray
+    #: 0-based index of the ``<= TS`` row, or ``None`` when no row is marked
+    ts: int | None
+    #: signed cumulative displacement (ORCA 7 ``SDispl.`` / ``SMW-Displ.``), or ``None``
+    displacement: np.ndarray | None = None
+    #: displacement column header (``"SDispl."`` or ``"SMW-Displ."``), or ``None``
+    disp_kind: str | None = None
+
+
+def parse_irc_summary_ex(text: str) -> IrcSummary:
+    """Parse the last ``IRC PATH SUMMARY`` table, including ORCA 7's cumulative displacement."""
     lines = text.splitlines()
     start = _last_block(lines, "IRC PATH SUMMARY")
     if start is None:
-        return np.zeros(0), None
+        return IrcSummary(np.zeros(0), None)
     energies: list[float] = []
-    ts = None
+    disps: list[float] = []
+    ts: int | None = None
+    disp_kind: str | None = None
     started = False
     for line in lines[start + 1:]:
         m = _IRC_ROW.match(line)
         if m:
             started = True
             energies.append(float(m.group(2)))
-            if m.group(6):
+            if m.group(6) is not None:
+                disps.append(float(m.group(6)))
+            if m.group(7):
                 ts = len(energies) - 1
         elif started and line.strip():
             break
-    return np.asarray(energies, dtype=float), ts
+        elif not started:
+            if "SMW-Displ." in line:
+                disp_kind = "SMW-Displ."
+            elif "SDispl." in line:
+                disp_kind = "SDispl."
+    arr_e = np.asarray(energies, dtype=float)
+    if len(energies) > 0 and len(disps) == len(energies):
+        return IrcSummary(arr_e, ts, np.asarray(disps, dtype=float), disp_kind or "SDispl.")
+    return IrcSummary(arr_e, ts)
+
+
+def parse_irc_summary(text: str) -> tuple[np.ndarray, int | None]:
+    """``(energies Eh, ts row)`` from the last ``IRC PATH SUMMARY`` table of an output."""
+    summary = parse_irc_summary_ex(text)
+    return summary.energies, summary.ts
 
 
 def _overshoot(energies: np.ndarray, ts: int) -> list[int]:
@@ -139,14 +177,38 @@ def _overshoot(energies: np.ndarray, ts: int) -> list[int]:
 
 
 def build_irc_path(out_path: Path, text: str, ts_geometry: Molecule | None) -> tuple[ReactionPath, list[Frame]] | None:
-    energies, ts = parse_irc_summary(text)
+    summary = parse_irc_summary_ex(text)
+    energies = summary.energies
     if len(energies) == 0:
         return None
     n = len(energies)
-    if ts is None:
-        ts = int(np.argmax(energies))
-    over = _overshoot(energies, ts)
-    x = np.arange(n, dtype=float) - ts
+    # ORCA 7 "Direction down" starts from a non-TS geometry and goes downhill only:
+    # there is no "<= TS" row and energies fall monotonically from the first row.
+    # Only ORCA 7 tables (with the displacement column) are read this way; 6.1 keeps argmax.
+    downhill = (
+        summary.displacement is not None
+        and summary.ts is None
+        and n >= 2
+        and bool(np.all(np.diff(energies) <= 1e-7))
+        and float(energies[-1]) < float(energies[0])
+    )
+    if downhill:
+        ref = 0
+        ts_point: int | None = None
+        ref_label = "start"
+        over: list[int] = []
+    else:
+        ref = summary.ts if summary.ts is not None else int(np.argmax(energies))
+        ts_point = ref
+        ref_label = "TS"
+        over = _overshoot(energies, ref)
+    step_x = np.arange(n, dtype=int) - ref
+    if summary.displacement is not None:
+        x = summary.displacement.copy()
+        x_unit = "bohr_mw" if summary.disp_kind == "SMW-Displ." else "bohr"
+    else:
+        x = step_x.astype(float)
+        x_unit = "step"
     base = out_path.with_suffix("")
     full = base.with_name(f"{base.name}_IRC_Full_trj.xyz")
     sources = [out_path.name]
@@ -157,13 +219,18 @@ def build_irc_path(out_path: Path, text: str, ts_geometry: Molecule | None) -> t
             frames = []
         if len(frames) == n and _energies_match(frames, energies, tol=5e-6):
             sources.append(full.name)
-            labels = {0: "IRC-B", ts: "TS", n - 1: "IRC-F"}
+            labels: dict[int, str] = {}
+            if ref > 0:
+                labels[0] = "IRC-B"
+            if ref < n - 1:
+                labels[n - 1] = "IRC-F"
+            labels[ref] = ref_label
             for k, f in enumerate(frames):
-                f.comment = f"IRC step {int(x[k]):+d}"
-            return ReactionPath("irc", x, energies, x.copy(), ts_point=ts, frame_labels=labels,
-                                sources=sources, overshoot=over), frames
+                f.comment = f"IRC step {int(step_x[k]):+d}"
+            return ReactionPath("irc", x, energies, x.copy(), ts_point=ts_point, frame_labels=labels,
+                                sources=sources, overshoot=over, x_unit=x_unit), frames
     # no _IRC_Full_trj.xyz (single-direction runs never write one): backward steps (reversed),
-    # the TS, then the forward steps — ORCA's _IRC_B/_IRC_F_trj.xyz do not contain the TS
+    # the TS / start, then the forward steps — ORCA's _IRC_B/_IRC_F_trj.xyz do not contain it
     halves = []
     for tag in ("B", "F"):
         f = base.with_name(f"{base.name}_IRC_{tag}_trj.xyz")
@@ -173,22 +240,24 @@ def build_irc_path(out_path: Path, text: str, ts_geometry: Molecule | None) -> t
             halves.append([])
     back, fwd = halves
     if ts_geometry is not None and (back or fwd) and len(back) + 1 + len(fwd) == n:
-        frames = list(reversed(back)) + [Frame(molecule=ts_geometry, energy=float(energies[ts]), comment="TS")] + fwd
-        if ts == len(back) and _energies_match(frames, energies, tol=5e-6):
+        frames = (list(reversed(back))
+                  + [Frame(molecule=ts_geometry, energy=float(energies[ref]), comment=ref_label)]
+                  + fwd)
+        if ref == len(back) and _energies_match(frames, energies, tol=5e-6):
             for k, f in enumerate(frames):
-                f.comment = f"IRC step {int(x[k]):+d}"
-            labels = {ts: "TS"}
+                f.comment = f"IRC step {int(step_x[k]):+d}"
+            labels = {ref: ref_label}
             if back:
                 labels[0] = "IRC-B"
             if fwd:
                 labels[n - 1] = "IRC-F"
             sources += [f"{base.name}_IRC_{t}_trj.xyz" for t, h in (("B", back), ("F", fwd)) if h]
-            return ReactionPath("irc", x, energies, x.copy(), ts_point=ts, frame_labels=labels,
-                                sources=sources, overshoot=over), frames
-    # sparse: TS + whichever end points still exist
+            return ReactionPath("irc", x, energies, x.copy(), ts_point=ts_point, frame_labels=labels,
+                                sources=sources, overshoot=over, x_unit=x_unit), frames
+    # sparse: TS / start + whichever end points still exist
     frames: list[Frame] = []
     fx: list[float] = []
-    labels: dict[int, str] = {}
+    labels = {}
     end_b = _single(base.with_name(f"{base.name}_IRC_B.xyz"))
     end_f = _single(base.with_name(f"{base.name}_IRC_F.xyz"))
     if end_b is not None:
@@ -197,16 +266,16 @@ def build_irc_path(out_path: Path, text: str, ts_geometry: Molecule | None) -> t
         fx.append(float(x[0]))
         sources.append(f"{base.name}_IRC_B.xyz")
     if ts_geometry is not None:
-        labels[len(frames)] = "TS"
-        frames.append(Frame(molecule=ts_geometry, energy=float(energies[ts]), comment="TS"))
-        fx.append(0.0)
+        labels[len(frames)] = ref_label
+        frames.append(Frame(molecule=ts_geometry, energy=float(energies[ref]), comment=ref_label))
+        fx.append(float(x[ref]))
     if end_f is not None:
         labels[len(frames)] = "IRC-F"
         frames.append(Frame(molecule=end_f.molecule, energy=float(energies[-1]), comment="IRC-F"))
         fx.append(float(x[-1]))
         sources.append(f"{base.name}_IRC_F.xyz")
-    path = ReactionPath("irc", x, energies, np.asarray(fx, dtype=float), ts_point=ts,
-                        frame_labels=labels, sources=sources, sparse=True, overshoot=over)
+    path = ReactionPath("irc", x, energies, np.asarray(fx, dtype=float), ts_point=ts_point,
+                        frame_labels=labels, sources=sources, sparse=True, overshoot=over, x_unit=x_unit)
     return path, frames
 
 

@@ -598,6 +598,18 @@ class TrajectoryPanel(QWidget):
         order = np.argsort(px)
         return float(np.interp(rp.frame_x[index], px[order], py[order]))
 
+    @staticmethod
+    def _path_x_label(rp) -> str:
+        key = {
+            "step": "traj.xlabel_irc",
+            "bohr": "traj.xlabel_irc_bohr",
+            "bohr_mw": "traj.xlabel_irc_bohr_mw",
+            "angstrom": "traj.xlabel_neb",
+        }.get(rp.x_unit)
+        if key is None:
+            key = "traj.xlabel_irc" if rp.kind == "irc" else "traj.xlabel_neb"
+        return tr(key)
+
     def _plot_path(self) -> None:
         """Reaction-energy profile of an IRC or NEB: points, smooth NEB curve, TS star, labels."""
         rp = self._path
@@ -650,8 +662,7 @@ class TrajectoryPanel(QWidget):
             if cy is not None and np.isfinite(cy):
                 ax.axvline(cx, color="#ef4444", linestyle=":", linewidth=1.1, alpha=0.75, zorder=2)
                 ax.scatter([cx], [cy], color="#ef4444", s=64, zorder=6, edgecolors="#ffffff", linewidths=1.2)
-        ax.set_xlabel(tr("traj.xlabel_irc" if rp.kind == "irc" else "traj.xlabel_neb"), fontsize=9.5,
-                      color="#0f172a")
+        ax.set_xlabel(self._path_x_label(rp), fontsize=9.5, color="#0f172a")
         ax.set_ylabel(self._y_axis_label(unit), fontsize=9.5, color="#0f172a")
         if unit.lower() == "eh":
             ax.ticklabel_format(axis="y", useOffset=False, style="plain")
@@ -943,7 +954,7 @@ class TrajectoryPanel(QWidget):
                 unit = self.current_unit()
                 rp = self._path
                 y_vals = self._path_y(rp.energies)
-                xlab = tr("traj.xlabel_irc" if rp.kind == "irc" else "traj.xlabel_neb")
+                xlab = self._path_x_label(rp)
                 with open(path, "w", encoding="utf-8", newline="") as fh:
                     writer = csv.writer(fh)
                     writer.writerow(["point", xlab, "energy_Eh", self._y_axis_label(unit)])
