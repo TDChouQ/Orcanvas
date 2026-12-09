@@ -48,6 +48,9 @@ from orcanvas.inputgen.builder import (
     FOLLOWUP_TASKS,
     FREQ_TASKS,
     gpu_errors,
+    is_dlpno_method,
+    is_pno2026_preset,
+    pno2026_errors,
 )
 from orcanvas.inputgen.catalog import (
     BASIS_SETS,
@@ -61,6 +64,7 @@ from orcanvas.inputgen.catalog import (
     METHODS,
     OPT_CONVERGENCE,
     OPT_CONVERGENCE_TASKS,
+    PNO_PRESETS,
     SCF_CONVERGENCE,
     SCF_SOLVERS,
     SOLVATION_MODELS,
@@ -227,6 +231,11 @@ class JobSetupDialog(QDialog):
         for m in METHODS:
             self.combo_method.addItem(m.keyword)
         f.addRow(tr("job.method"), self.combo_method)
+        self.lbl_pno_preset = QLabel(tr("job.pno_preset"))
+        self.combo_pno_preset = QComboBox()
+        for p in PNO_PRESETS:
+            self.combo_pno_preset.addItem(tr("job.pno_preset.default") if not p else p, p)
+        f.addRow(self.lbl_pno_preset, self.combo_pno_preset)
         self.combo_basis = QComboBox()
         self.combo_basis.setEditable(True)
         self.combo_basis.addItems(BASIS_SETS)
@@ -604,8 +613,9 @@ class JobSetupDialog(QDialog):
         self._constraints: list[Constraint] = list(spec.constraints)
         self._load_spec(spec)
 
-        for w in (self.combo_task, self.combo_disp, self.combo_solv, self.combo_scf, self.combo_scf_solver,
-                  self.combo_integral, self.combo_grid, self.combo_optconv, self.combo_orca, self.combo_target_version):
+        for w in (self.combo_task, self.combo_pno_preset, self.combo_disp, self.combo_solv, self.combo_scf,
+                  self.combo_scf_solver, self.combo_integral, self.combo_grid, self.combo_optconv, self.combo_orca,
+                  self.combo_target_version):
             w.currentIndexChanged.connect(self._refresh)
         self.edit_blocks.textChanged.connect(self._refresh)
         self.chk_edit_text.toggled.connect(self._on_edit_text)
@@ -764,6 +774,7 @@ class JobSetupDialog(QDialog):
         try:
             self.combo_task.setCurrentIndex(max(0, self.combo_task.findData(spec.task)))
             self.combo_method.setCurrentText(spec.method)
+            self.combo_pno_preset.setCurrentIndex(max(0, self.combo_pno_preset.findData(spec.pno_preset)))
             self.combo_basis.setCurrentText(spec.basis)
             self.combo_disp.setCurrentIndex(max(0, self.combo_disp.findData(spec.dispersion)))
             self.combo_solv.setCurrentIndex(max(0, self.combo_solv.findData(spec.solvation)))
@@ -840,6 +851,7 @@ class JobSetupDialog(QDialog):
             scf=str(self.combo_scf.currentData()),
             scf_solver=str(self.combo_scf_solver.currentData() or "") if self.combo_scf_solver.isEnabled() else "",
             integral=str(self.combo_integral.currentData() or ""),
+            pno_preset=str(self.combo_pno_preset.currentData() or "") if self.combo_pno_preset.isEnabled() else "",
             grid=str(self.combo_grid.currentData()),
             opt_convergence=str(self.combo_optconv.currentData()),
             nprocs=self.spin_nprocs.value(),
@@ -1088,6 +1100,33 @@ class JobSetupDialog(QDialog):
         rijk_on = gpu_on or str(self.combo_integral.currentData() or "") == "RI-JK"
         self.combo_auxjk.setEnabled(rijk_on)
         self.lbl_gpu_warn.setVisible(gpu_on)
+        dlpno_on = is_dlpno_method(self.combo_method.currentText().strip())
+        self.lbl_pno_preset.setVisible(dlpno_on)
+        self.combo_pno_preset.setVisible(dlpno_on)
+        self.combo_pno_preset.setEnabled(dlpno_on)
+        ms_mode = str(self.combo_ms.currentData() or "")
+        mult_total = self.spin_mult_total.value() if (ms_mode and self.chk_total.isChecked()) else None
+        pno_errs = pno2026_errors(
+            self._resolved_orca_version,
+            self.spin_mult.value(),
+            multiscale=ms_mode,
+            mult_total=mult_total,
+        )
+        pno2026_allowed = not pno_errs
+        pno2026_tip = "\n".join(tr("iss." + code, **params) for code, params in pno_errs)
+        pno_model = self.combo_pno_preset.model()
+        for idx in range(self.combo_pno_preset.count()):
+            val = str(self.combo_pno_preset.itemData(idx) or "")
+            if is_pno2026_preset(val):
+                item = pno_model.item(idx) if hasattr(pno_model, "item") else None
+                if item is not None:
+                    item.setEnabled(pno2026_allowed)
+                    item.setToolTip("" if pno2026_allowed else pno2026_tip)
+        self.combo_pno_preset.setToolTip("" if pno2026_allowed else pno2026_tip)
+        if not pno2026_allowed and is_pno2026_preset(str(self.combo_pno_preset.currentData() or "")):
+            self.combo_pno_preset.blockSignals(True)
+            self.combo_pno_preset.setCurrentIndex(0)
+            self.combo_pno_preset.blockSignals(False)
         spec = self.spec()
         info = METHOD_BY_KEYWORD.get(spec.method.upper())
         composite = info.composite if info is not None else False
@@ -1271,6 +1310,7 @@ class JobSetupDialog(QDialog):
         merged.integral = rb.spec.integral
         merged.auxjk = rb.spec.auxjk
         merged.scf_solver = rb.spec.scf_solver
+        merged.pno_preset = rb.spec.pno_preset
         self._load_spec(merged)
         self.combo_tpl.setCurrentIndex(0)
         self._refresh()

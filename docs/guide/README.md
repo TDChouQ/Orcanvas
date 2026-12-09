@@ -171,6 +171,9 @@ the default.
 - **Integral approximation (`RI-JK`)**: **Calculation Setup** offers **Integral approximation**
   (`Default`, `RI-JK`) together with **AuxJK basis** on CPU as well as GPU; analytic frequencies with
   `RI-JK` require ORCA 7 (blocked on ORCA 6).
+- **DLPNO accuracy**: for DLPNO methods, **Calculation Setup** offers **DLPNO accuracy** (`Default (NormalPNO)`,
+  `LoosePNO`, `NormalPNO`, `TightPNO`, and ORCA 7 closed-shell-only `NormalPNO/2026`, `TightPNO/2026`,
+  2–4× slower than the standard presets).
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
 

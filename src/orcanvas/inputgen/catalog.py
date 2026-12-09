@@ -100,6 +100,16 @@ SCF_CONVERGENCE: tuple[str, ...] = ("default", "TightSCF", "VeryTightSCF")
 SCF_SOLVERS: tuple[str, ...] = ("", "SmartSCF", "SmartSCF(AH)")
 #: Integral approximation choice: "" = ORCA's default for the method; "RI-JK" = RI-J + RI-K
 INTEGRAL_APPROXIMATIONS: tuple[str, ...] = ("", "RI-JK")
+#: DLPNO accuracy preset: "" = ORCA's default (NormalPNO); */2026 presets are ORCA 7 closed-shell only
+PNO_PRESETS: tuple[str, ...] = (
+    "",
+    "LoosePNO",
+    "NormalPNO",
+    "TightPNO",
+    "NormalPNO/2026",
+    "TightPNO/2026",
+)
+PNO_2026_PRESETS: tuple[str, ...] = ("NormalPNO/2026", "TightPNO/2026")
 INTEGRATION_GRIDS: tuple[str, ...] = ("default", "DefGrid3")
 #: geometry-optimisation convergence: the keyword replaces "Opt" (ORCA: LooseOpt/TightOpt/VeryTightOpt)
 OPT_CONVERGENCE: tuple[str, ...] = ("default", "LooseOpt", "TightOpt", "VeryTightOpt")

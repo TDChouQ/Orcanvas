@@ -53,13 +53,15 @@ Windows and WSL.
 - [x] **`RI-JK` without GPU**: **Integral approximation** (`Default`, `RI-JK`) and **AuxJK basis** in
   Calculation Setup (CPU and GPU), guarding ORCA 6 analytic frequencies and unsupported method
   families, with `.inp` read-back.
+- [x] **DLPNO accuracy presets**: **DLPNO accuracy** (`Default (NormalPNO)`, `LoosePNO`, `NormalPNO`,
+  `TightPNO`, `NormalPNO/2026`, `TightPNO/2026`) in Calculation Setup for DLPNO methods, blocking
+  `/2026` presets on ORCA 6 and open-shell jobs, with `.inp` read-back.
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 
 ## Still open
 
-- [ ] Calculation dialog controls for ORCA-7-only input options: `NormalPNO/2026`, `DHS-TS`,
-  `GSOLV`, and `SURFF` / `L-Opt` (reading existing ORCA 7 inputs and keeping these options as
-  written already works).
+- [ ] Calculation dialog controls for ORCA-7-only input options: `DHS-TS`, `GSOLV`, and `SURFF` /
+  `L-Opt` (reading existing ORCA 7 inputs and keeping these options as written already works).
 - [ ] Remote GPU runs have not been tested on a real cluster yet (scheduler directives are unit- and
   mock-tested).

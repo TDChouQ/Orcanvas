@@ -17,6 +17,8 @@ from orcanvas.inputgen.catalog import (
     METHOD_BY_KEYWORD,
     OPT_CONVERGENCE,
     OPT_CONVERGENCE_TASKS,
+    PNO_2026_PRESETS,
+    PNO_PRESETS,
     SCF_SOLVERS,
     TASKS,
 )
@@ -70,6 +72,8 @@ class JobSpec:
     scf_solver: str = ""
     #: Integral approximation: "" = ORCA's default for the method | "RI-JK"
     integral: str = ""
+    #: DLPNO accuracy preset: "" = ORCA's default (NormalPNO) | LoosePNO | NormalPNO | TightPNO | NormalPNO/2026 | TightPNO/2026
+    pno_preset: str = ""
     grid: str = "default"  # default | DefGrid3
     opt_convergence: str = "default"  # default | LooseOpt | TightOpt | VeryTightOpt
     nprocs: int = 4
@@ -210,6 +214,43 @@ def _computes_analytic_hessian(spec: JobSpec) -> bool:
 
 def _scf_solver_active(spec: JobSpec) -> bool:
     return spec.scf_solver in SCF_SOLVERS[1:] and available("smartscf", target_major(spec.orca_version))
+
+
+def is_dlpno_method(method: str) -> bool:
+    """True when ``method`` is a DLPNO method (name starts with ``DLPNO``, case-insensitive)."""
+    return method.strip().upper().startswith("DLPNO")
+
+
+def is_pno2026_preset(preset: str) -> bool:
+    """True when ``preset`` is an ORCA 7 ``*/2026`` DLPNO accuracy preset."""
+    return preset in PNO_2026_PRESETS
+
+
+def _pno_preset_active(spec: JobSpec) -> bool:
+    if not spec.pno_preset or spec.pno_preset not in PNO_PRESETS[1:]:
+        return False
+    if not is_dlpno_method(spec.method):
+        return False
+    if is_pno2026_preset(spec.pno_preset) and not available("pno2026", target_major(spec.orca_version)):
+        return False
+    return True
+
+
+def pno2026_errors(
+    orca_version: str,
+    multiplicity: int,
+    *,
+    multiscale: str = "",
+    mult_total: int | None = None,
+) -> list[tuple[str, dict]]:
+    """Return ``[(issue_code, params), ...]`` explaining why ``*/2026`` PNO presets are not allowed."""
+    errs: list[tuple[str, dict]] = []
+    if not available("pno2026", target_major(orca_version)):
+        errs.append(("pno2026_needs_orca7", {}))
+    open_shell = multiplicity != 1 or (bool(multiscale) and mult_total is not None and mult_total != 1)
+    if open_shell:
+        errs.append(("pno2026_closed_shell_only", {}))
+    return errs
 
 
 def _uses_p86(spec: JobSpec) -> bool:
@@ -394,6 +435,18 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
             if not available("smartscf", target_major(spec.orca_version)):
                 issues.append(Issue("error", "smartscf_needs_orca7"))
             issues.append(Issue("info", "smartscf_note"))
+    if spec.pno_preset:
+        if spec.pno_preset not in PNO_PRESETS:
+            issues.append(Issue("error", "bad_pno_preset", {"value": spec.pno_preset}))
+        elif is_dlpno_method(spec.method) and is_pno2026_preset(spec.pno_preset):
+            for code, params in pno2026_errors(
+                spec.orca_version,
+                spec.multiplicity,
+                multiscale=spec.multiscale,
+                mult_total=spec.mult_total,
+            ):
+                issues.append(Issue("error", code, params))
+            issues.append(Issue("info", "pno2026_note"))
     if spec.integral:
         if spec.integral not in INTEGRAL_APPROXIMATIONS:
             issues.append(Issue("error", "bad_integral", {"value": spec.integral}))
@@ -567,6 +620,8 @@ def keyword_line(spec: JobSpec) -> str:
             disp = info.default_dispersion if info is not None else ""
         if disp and disp != "none":
             words.append(disp)
+    if _pno_preset_active(spec):
+        words.append(spec.pno_preset)
     rijk_on = _rijk_active(spec)
     if rijk_on:
         words.append("RI-JK")

@@ -30,6 +30,7 @@ from orcanvas.inputgen.builder import (
     _aux_c_basis,
     block_body,
     followup_name,
+    is_dlpno_method,
 )
 from orcanvas.inputgen.catalog import (
     BASIS_SETS,
@@ -38,6 +39,7 @@ from orcanvas.inputgen.catalog import (
     MD_THERMOSTATS,
     METHOD_BY_KEYWORD,
     OPT_CONVERGENCE_TASKS,
+    PNO_PRESETS,
     SCF_CONVERGENCE,
     SCF_SOLVERS,
     TASKS,
@@ -332,6 +334,7 @@ _NOT_METHOD = frozenset(w.upper() for w in (
     "PMODEL", "HUECKEL", "PATOM", "NOITER", "CHELPG", "HIRSHFELD", "MBIS", "LOEWDIN", "MULLIKEN", "NBO",
     "PRINTBASIS", "PRINTMOS", "UCO", "UNO", "SMALLPRINT", "TIGHTOPT", "LOOSEOPT", "VERYTIGHTOPT", "COPT",
     "ZOPT", "GDIIS-OPT", "D2", "NL", "SCNL", "ABC", "GCP", "FROZENCORE", "NOFROZENCORE", "CPCMC",
+    "LOOSEPNO", "NORMALPNO", "TIGHTPNO",
 )) | FEATURE_SIMPLE_KEYWORDS
 _OPT_LEVELS = {"LOOSEOPT": "LooseOpt", "TIGHTOPT": "TightOpt", "VERYTIGHTOPT": "VeryTightOpt", "NORMALOPT": "default"}
 _SPLIT = re.compile(r"[\s,=]+")
@@ -508,6 +511,13 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
         aux = _aux_c_basis(spec.basis).upper()
         if aux in (w.upper() for w in extra):
             extra = [w for w in extra if w.upper() != aux]
+    if is_dlpno_method(spec.method):
+        for i, w in enumerate(extra):
+            match = next((p for p in PNO_PRESETS[1:] if p.upper() == w.upper()), None)
+            if match is not None:
+                spec.pno_preset = match
+                del extra[i]
+                break
     if spec.dispersion == "none" and not (method_info and method_info.default_dispersion):
         spec.dispersion = "auto"                          # same output, nicer in the form
 
