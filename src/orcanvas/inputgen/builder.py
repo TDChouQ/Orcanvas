@@ -19,10 +19,13 @@ from orcanvas.inputgen.catalog import (
     TASKS,
 )
 from orcanvas.inputgen.versions import (
+    IRC_DEFAULTS_CHANGED_IN_7,
+    P86_FUNCTIONALS,
     available,
     default_auxjk,
     has_pal_groups,
     is_range_separated,
+    needs_orca7,
     target_major,
 )
 
@@ -173,6 +176,37 @@ def _gpu_active(spec: JobSpec) -> bool:
     return spec.use_gpu and available("useGPU", target_major(spec.orca_version))
 
 
+def _uses_p86(spec: JobSpec) -> bool:
+    """True when ``spec`` selects or types a P86 correlation functional (case-insensitive)."""
+    method = spec.method.strip()
+    if method.upper() in P86_FUNCTIONALS:
+        return True
+    tokens = method.split() + spec.extra_keywords.strip().lstrip("!").strip().split()
+    return any(tok.upper() in P86_FUNCTIONALS for tok in tokens)
+
+
+def _text_for_version_check(spec: JobSpec, mol: Molecule | None) -> str:
+    """Preview text (plus follow-up input, if any) used to check for ORCA-7-only syntax."""
+    text = ""
+    if mol is not None:
+        try:
+            text = build_input(spec, mol)
+        except Exception:  # noqa: BLE001 - validate() must report problems, never raise on them
+            text = ""
+    if not text:
+        parts = [keyword_line(spec)]
+        if spec.extra_blocks.strip():
+            parts.append(spec.extra_blocks)
+        if spec.trailing.strip():
+            parts.append(spec.trailing)
+        text = "\n".join(parts)
+    try:
+        fu = followup_input(spec, "job")
+    except Exception:  # noqa: BLE001 - see above
+        fu = ""
+    return f"{text}\n{fu}" if fu else text
+
+
 def resolved_auxjk(spec: JobSpec) -> str:
     """JK auxiliary basis for RI-JK / GPU runs (explicit ``spec.auxjk`` or default for ``spec.basis``)."""
     return spec.auxjk.strip() or default_auxjk(spec.basis)
@@ -305,6 +339,24 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
             if dropped:
                 issues.append(Issue("warning", "gpu_dropped_ri", {"words": " ".join(dropped)}))
         issues.append(Issue("warning", "gpu_note"))
+    major = target_major(spec.orca_version)
+    if major >= 7:
+        # P86 evidence: manual §3.3 p.279 and ORCA 7.0.0 warning in
+        # Orcanvas_review\orca7\A1_inputs\method_BP86\job.out:
+        # "WARNING: Since ORCA 7.0, the P86 correlation functional uses the underlying PZ81 LDA correlation functional"
+        if _uses_p86(spec):
+            issues.append(Issue("warning", "orca7_p86_changed"))
+        # IRC evidence: manual §4.6 p.760–768 and change log A.3
+        # ("default convergence thresholds changed; initial displacement Init_Displ length by default")
+        if IRC_DEFAULTS_CHANGED_IN_7 and spec.task == "irc":
+            issues.append(Issue("warning", "orca7_irc_defaults"))
+    else:
+        # Form-originated ORCA 7 features (e.g. use_gpu) already emit an error above and are omitted
+        # from the generated preview; any remaining ORCA-7-only syntax comes from extra keywords,
+        # free % blocks, or a read-back .inp and is reported as a warning.
+        orca7_words = needs_orca7(_text_for_version_check(spec, mol))
+        if orca7_words:
+            issues.append(Issue("warning", "orca7_syntax_on_orca6", {"words": ", ".join(orca7_words)}))
     if spec.nprocs < 1:
         issues.append(Issue("error", "bad_nprocs", {"nprocs": spec.nprocs}))
     if spec.maxcore_mb < 100:

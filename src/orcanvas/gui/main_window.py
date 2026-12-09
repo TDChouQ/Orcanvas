@@ -61,10 +61,12 @@ from orcanvas.gui.panels.spectrum import SpectrumPanel
 from orcanvas.gui.panels.trajectory import TrajectoryPanel
 from orcanvas.gui.panels.vibrations import VibrationsPanel
 from orcanvas.gui.viewer3d import DISPLAY_STYLES, LABEL_MODES, Viewer3D
+from orcanvas.inputgen.versions import needs_orca7
 from orcanvas.io.registry import Document, load_file
 from orcanvas.io.structure_formats import is_periodic_target, write_structure
 from orcanvas.io.textenc import read_text
 from orcanvas.io.xyz import write_xyz
+from orcanvas.runtime.orca_installs import major_of
 from orcanvas.runtime.resources import machine_resources
 from orcanvas.runtime.settings import Settings
 from orcanvas.runtime.tools import ToolConfig
@@ -384,17 +386,50 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         if inst is not None:
             cfg = inst.tool
             chosen_id = inst.id
+            expected_version = inst.version.strip()
+            install_name = inst.name.strip() or tr("settings.orca.unnamed")
         else:
             cfg = self._settings.tools.get("orca")
             chosen_id = ""
+            expected_version = ""
+            install_name = ""
         if cfg is None or not cfg.path.strip():
             self._ask_configure_orca()
             return
+        if inst is not None and major_of(inst.version) == 6:
+            try:
+                inp_text = read_text(path)
+            except OSError:
+                inp_text = ""
+            orca7_words = needs_orca7(inp_text)
+            if orca7_words:
+                ans = QMessageBox.question(
+                    self,
+                    tr("jobs.orca7_on_6_title"),
+                    tr(
+                        "jobs.orca7_on_6_body",
+                        file=Path(path).name,
+                        words=", ".join(orca7_words),
+                        install=install_name,
+                        version=expected_version,
+                    ),
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                if ans != QMessageBox.StandardButton.Yes:
+                    return
         from orcanvas.runtime.jobs import followup_of
 
         problems: list[str] = []
         then = followup_of(path, problems)
-        if self.jobs_panel.submit(path, cfg, low_priority=self._settings.low_priority_jobs, then=then) is not None:
+        if self.jobs_panel.submit(
+            path,
+            cfg,
+            low_priority=self._settings.low_priority_jobs,
+            then=then,
+            expected_version=expected_version,
+            install_name=install_name,
+        ) is not None:
             if chosen_id and self._settings.last_orca != chosen_id:
                 self._settings.last_orca = chosen_id
                 self._save_settings_silent()

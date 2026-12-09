@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from orcanvas.gui.i18n import tr
 from orcanvas.runtime.jobs import (Job, JobError, backup_output, existing_output, optimization_converged,
-                                  retire_md_dumps, start_job)
+                                  output_program_version, retire_md_dumps, start_job)
 from orcanvas.runtime.tools import ToolConfig
 
 _STATE_COLORS = {"running": "#2563eb", "finished": "#15803d", "failed": "#dc2626", "cancelled": "#64748b"}
@@ -85,6 +85,12 @@ class JobsPanel(QWidget):
         self.chk_auto_open.setChecked(True)
         root.addWidget(self.chk_auto_open)
 
+        self.lbl_version_note = QLabel("")
+        self.lbl_version_note.setWordWrap(True)
+        self.lbl_version_note.setStyleSheet("color: #b45309; padding: 2px 0;")
+        self.lbl_version_note.setVisible(False)
+        root.addWidget(self.lbl_version_note)
+
         root.addWidget(QLabel(tr("jobs.live_output")))
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
@@ -97,7 +103,14 @@ class JobsPanel(QWidget):
 
         self._cancelling: dict[int, threading.Thread] = {}
         #: job id -> follow-up input (<stem>_sp.inp) started when that job ends normally
-        self._chain: dict[int, tuple[Path, ToolConfig, bool]] = {}
+        self._chain: dict[int, tuple[Path, ToolConfig, bool, str, str]] = {}
+        #: job ids whose finish handler has already run (guards duplicate notices)
+        self._handled_finished: set[int] = set()
+        #: job id -> (actual_version, expected_version, translated_note)
+        self._version_mismatches: dict[int, tuple[str, str, str]] = {}
+        #: transient hand-off to AppTray during synchronous job_done emission
+        self._active_finish_note: str = ""
+        self._tray_showed_finish_note: bool = False
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._tick)
@@ -141,7 +154,8 @@ class JobsPanel(QWidget):
         return None
 
     def submit(self, inp_path: str | Path, cfg: ToolConfig, *, low_priority: bool = True,
-               then: str | Path | None = None) -> Job | None:
+               then: str | Path | None = None, expected_version: str = "",
+               install_name: str = "") -> Job | None:
         """Start ORCA on ``inp_path``; shows a message box and returns None if it cannot start.
 
         Refuses a second run of an input that is still running, and asks before an existing
@@ -162,13 +176,20 @@ class JobsPanel(QWidget):
         for f in moved:
             self.status_message.emit(tr("jobs.backed_up", name=f.name))
         try:
-            job = start_job(inp, cfg, low_priority=low_priority, overwrite=True)
+            job = start_job(
+                inp,
+                cfg,
+                low_priority=low_priority,
+                overwrite=True,
+                expected_version=expected_version,
+                install_name=install_name,
+            )
         except JobError as exc:
             QMessageBox.warning(self, tr("jobs.start_failed_title"), tr(f"jobs.err.{exc.code}", detail=exc.detail))
             return None
         self._jobs.insert(0, job)
         if then is not None:
-            self._chain[job.id] = (Path(then).resolve(), cfg, low_priority)
+            self._chain[job.id] = (Path(then).resolve(), cfg, low_priority, expected_version, install_name)
         self._rebuild_table()
         self.table.selectRow(0)
         self._timer.start()
@@ -187,7 +208,7 @@ class JobsPanel(QWidget):
         entry = self._chain.pop(job.id, None)
         if entry is None:
             return
-        fu, cfg, low = entry
+        fu, cfg, low, expected_version, install_name = entry
         if job.state != "finished":
             self.status_message.emit(tr("jobs.followup_skipped", name=fu.name))
             return
@@ -197,7 +218,14 @@ class JobsPanel(QWidget):
         try:
             if existing_output(fu) is not None:      # no dialog for a chained run: keep the old one
                 backup_output(fu)
-            new = start_job(fu, cfg, low_priority=low, overwrite=True)
+            new = start_job(
+                fu,
+                cfg,
+                low_priority=low,
+                overwrite=True,
+                expected_version=expected_version,
+                install_name=install_name,
+            )
         except (JobError, OSError) as exc:
             code = getattr(exc, "code", "")
             detail = tr(f"jobs.err.{code}", detail=getattr(exc, "detail", "")) if code else str(exc)
@@ -250,8 +278,19 @@ class JobsPanel(QWidget):
             name = QTableWidgetItem(job.inp_path.name)
             name.setToolTip(str(job.inp_path))
             key = "cancelling" if self.is_cancelling(job) else job.state
-            state = QTableWidgetItem(tr(f"jobs.state.{key}"))
-            state.setForeground(QColor(_STATE_COLORS.get(job.state, "#0f172a")))
+            state_text = tr(f"jobs.state.{key}")
+            mismatch = self._version_mismatches.get(job.id)
+            if mismatch is not None and not self.is_cancelling(job):
+                actual, expected, note = mismatch
+                short = tr("jobs.version_mismatch_short", actual=actual, expected=expected)
+                state_text = f"{state_text} ({short})"
+                state = QTableWidgetItem(state_text)
+                state.setForeground(QColor("#b45309"))
+                state.setToolTip(note)
+                name.setToolTip(f"{job.inp_path}\n{note}")
+            else:
+                state = QTableWidgetItem(state_text)
+                state.setForeground(QColor(_STATE_COLORS.get(job.state, "#0f172a")))
             elapsed = QTableWidgetItem(_fmt_elapsed(job.elapsed_s))
             elapsed.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             for c, it in enumerate((name, state, elapsed)):
@@ -265,7 +304,62 @@ class JobsPanel(QWidget):
         self.btn_cancel.setEnabled(job is not None and job.state == "running" and not self.is_cancelling(job))
         self.btn_open.setEnabled(job is not None and job.out_path.exists())
         self.btn_folder.setEnabled(job is not None)
+        mismatch = self._version_mismatches.get(job.id) if job is not None else None
+        if mismatch is not None:
+            self.lbl_version_note.setText(mismatch[2])
+            self.lbl_version_note.setVisible(True)
+        else:
+            self.lbl_version_note.clear()
+            self.lbl_version_note.setVisible(False)
         self._show_output(job)
+
+    def _check_version_mismatch(self, job: Job) -> str | None:
+        """Compare output ``Program Version`` with the install's expected version; record and return note or None."""
+        cached = self._version_mismatches.get(job.id)
+        if cached is not None:
+            return cached[2]
+        expected = str(getattr(job, "expected_version", "") or "").strip()
+        if not expected or job.state not in ("finished", "failed"):
+            return None
+        actual = output_program_version(job.out_path)
+        if hasattr(job, "output_version"):
+            job.output_version = actual
+        if not actual or actual.strip() == expected:
+            return None
+        install = str(getattr(job, "install_name", "") or "").strip() or tr("settings.orca.unnamed")
+        note = tr("jobs.version_mismatch", actual=actual, install=install, expected=expected)
+        self._version_mismatches[job.id] = (actual, expected, note)
+        return note
+
+    def handle_job_finished(self, job: Job, *, _rebuild: bool = True) -> str | None:
+        """Run post-completion checks and emit notifications once for ``job``.
+
+        Returns the version-mismatch note if a mismatch was just reported, else None.
+        """
+        if job.id in self._handled_finished or getattr(job, "version_mismatch_notified", False):
+            return None
+        self._handled_finished.add(job.id)
+        note = self._check_version_mismatch(job)
+        if _rebuild:
+            self._rebuild_table()
+        status = tr("jobs.done", name=job.inp_path.name, state=tr(f"jobs.state.{job.state}"))
+        if note:
+            status = f"{status} — {note}"
+        self.status_message.emit(status)
+        self._active_finish_note = note or ""
+        self._tray_showed_finish_note = False
+        try:
+            self.job_done.emit(job.inp_path.name, job.state)
+        finally:
+            self._active_finish_note = ""
+        if note:
+            if hasattr(job, "version_mismatch_notified"):
+                job.version_mismatch_notified = True
+            if not self._tray_showed_finish_note:
+                QMessageBox.information(self, tr("jobs.version_mismatch_title"), note)
+        if self.chk_auto_open.isChecked() and job.state in ("finished", "failed") and job.out_path.exists():
+            self.open_result.emit(str(job.out_path))
+        return note
 
     def _show_output(self, job: Job | None) -> None:
         text = job.tail() if job is not None else ""
@@ -282,12 +376,11 @@ class JobsPanel(QWidget):
             before = job.state
             if job.poll() != before:
                 finished.append(job)
+        for job in finished:
+            self._check_version_mismatch(job)
         self._rebuild_table()
         for job in finished:
-            self.status_message.emit(tr("jobs.done", name=job.inp_path.name, state=tr(f"jobs.state.{job.state}")))
-            self.job_done.emit(job.inp_path.name, job.state)
-            if self.chk_auto_open.isChecked() and job.state in ("finished", "failed") and job.out_path.exists():
-                self.open_result.emit(str(job.out_path))
+            self.handle_job_finished(job, _rebuild=False)
         for job in [j for j in self._jobs if j.id in self._chain and j.state != "running"]:
             self._start_followup(job)
         done_cancelling = [k for k, t in self._cancelling.items() if not t.is_alive()]

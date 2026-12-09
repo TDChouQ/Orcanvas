@@ -61,6 +61,14 @@ class Job:
     returncode: int | None = None
     started_at: float = field(default_factory=time.time)
     ended_at: float | None = None
+    #: Detected version of the ORCA install this job was started with ("" = unknown).
+    expected_version: str = ""
+    #: Display name of the ORCA install this job was started with ("" = unnamed/legacy).
+    install_name: str = ""
+    #: Program Version parsed from ``out_path`` once the job ends (None = unread/unknown).
+    output_version: str | None = None
+    #: Guard so a version-mismatch notice is shown at most once per job.
+    version_mismatch_notified: bool = False
     _proc: subprocess.Popen | None = field(default=None, repr=False)
     _out_fh: object | None = field(default=None, repr=False)
 
@@ -154,6 +162,20 @@ class Job:
                 return fh.read().decode("utf-8", errors="replace")
         except OSError:
             return ""
+
+
+_OUTPUT_VERSION_RE = re.compile(r"Program Version\s+([0-9][^\s-]*)")
+
+
+def output_program_version(out_path: str | Path, max_bytes: int = 65536) -> str | None:
+    """Read the ORCA ``Program Version`` banner near the start of ``out_path``, or None."""
+    try:
+        with Path(out_path).open("rb") as fh:
+            head = fh.read(max_bytes).decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    m = _OUTPUT_VERSION_RE.search(head)
+    return m.group(1) if m else None
 
 
 def _terminated_normally(out: Path) -> bool:
@@ -322,7 +344,8 @@ def retire_md_dumps(inp_path: str | Path) -> list[Path]:
 
 
 def start_job(inp_path: str | Path, cfg: ToolConfig, *, low_priority: bool = True,
-              overwrite: bool = False) -> Job:
+              overwrite: bool = False, expected_version: str = "",
+              install_name: str = "") -> Job:
     """Start ORCA on an input file; stdout goes to ``<name>.out`` next to it.
 
     ``low_priority`` (default) runs ORCA at the lowest CPU priority (niceness 19 in WSL /
@@ -360,7 +383,14 @@ def start_job(inp_path: str | Path, cfg: ToolConfig, *, low_priority: bool = Tru
     except OSError as exc:
         out_fh.close()
         raise JobError("launch_failed", str(exc)) from exc
-    return Job(inp_path=inp, cfg=cfg, _proc=proc, _out_fh=out_fh)
+    return Job(
+        inp_path=inp,
+        cfg=cfg,
+        expected_version=expected_version.strip(),
+        install_name=install_name.strip(),
+        _proc=proc,
+        _out_fh=out_fh,
+    )
 
 
 def _cancel_wsl(job: Job, grace_s: float) -> None:

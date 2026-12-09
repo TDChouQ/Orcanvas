@@ -53,9 +53,14 @@ class AppTray(QObject):
         win = self._win
         if win.isActiveWindow() and not win.isMinimized():
             return                     # the status bar already says it
-        icon = QSystemTrayIcon.MessageIcon.Information if state == "finished" \
-            else QSystemTrayIcon.MessageIcon.Warning
-        self.icon.showMessage(tr("tray.job_done_title"), f"{name}: {tr(f'jobs.state.{state}')}", icon, 8000)
+        note = getattr(win.jobs_panel, "_active_finish_note", "") if self.sender() is win.jobs_panel else ""
+        body = f"{name}: {tr(f'jobs.state.{state}')}"
+        if note:
+            body = f"{body}\n{note}"
+            win.jobs_panel._tray_showed_finish_note = True
+        icon = QSystemTrayIcon.MessageIcon.Warning if (state != "finished" or note) \
+            else QSystemTrayIcon.MessageIcon.Information
+        self.icon.showMessage(tr("tray.job_done_title"), body, icon, 8000)
 
     # ------------------------------------------------------------------ actions
     def show_window(self) -> None:

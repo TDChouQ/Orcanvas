@@ -88,10 +88,11 @@ from orcanvas.runtime.remote import RemoteProfile
 from orcanvas.runtime.tools import suggest_safe_basename, validate_input_basename
 
 
-def manual_text_issues(text: str) -> list:
+def manual_text_issues(text: str, *, orca_version: str = "") -> list:
     """Basic checks of an input typed by hand: a ! line, a structure, closed % blocks."""
     from orcanvas.inputgen.blocks import split_blocks
     from orcanvas.inputgen.builder import Issue
+    from orcanvas.inputgen.versions import needs_orca7, target_major
 
     issues = []
     lines = [ln.split("#", 1)[0].strip() for ln in text.splitlines()]
@@ -108,6 +109,10 @@ def manual_text_issues(text: str) -> list:
         kind = lines[star[0]].lstrip("*").split()[:1]
         if kind and kind[0].lower() in ("xyz", "int", "gzmt") and len(star) < 2:
             issues.append(Issue("error", "manual_structure_open"))
+    if target_major(orca_version) < 7:
+        orca7_words = needs_orca7(text)
+        if orca7_words:
+            issues.append(Issue("warning", "orca7_syntax_on_orca6", {"words": ", ".join(orca7_words)}))
     issues.append(Issue("info", "manual_mode"))
     return issues
 
@@ -1086,7 +1091,7 @@ class JobSetupDialog(QDialog):
         )
         res = self._resources
         if self.chk_edit_text.isChecked():
-            issues = manual_text_issues(self.preview.toPlainText())
+            issues = manual_text_issues(self.preview.toPlainText(), orca_version=self._resolved_orca_version)
         else:
             self.preview.setPlainText(build_input(spec, self._mol, stem=Path(self._suggested_name()).stem))
             issues = validate(spec, self._mol, index_base=self._base, cores=getattr(res, "cores", None),
