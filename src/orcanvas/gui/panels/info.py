@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from orcanvas import orca_versions
 from orcanvas.core.units import HARTREE_TO_EV, convert_energy
 from orcanvas.gui.i18n import tr
 from orcanvas.gui.strings_extra import translate_error, translate_note
@@ -259,6 +260,14 @@ class InfoPanel(QWidget):
         if res is not None and res.keywords:
             kw_str = " ".join(res.keywords)
             self._add_summary_row("info.keywords", kw_str, plain_lines=plain_lines)
+
+        # integral approximation and GPU (ORCA 7 runs RI-JK on the GPU; 6 has no GPU, so no row there)
+        if res is not None and res.integral_approx:
+            self._add_summary_row("info.integral", tr(f"info.integral.{res.integral_approx}"),
+                                  plain_lines=plain_lines)
+        if res is not None and (res.uses_gpu or (orca_versions.major(res.version) or 0) >= 7):
+            self._add_summary_row("info.gpu", tr("info.gpu.yes" if res.uses_gpu else "info.gpu.no"),
+                                  plain_lines=plain_lines)
 
         # Charge / Multiplicity
         charge = res.charge if (res is not None and res.charge is not None) else (mol.charge if mol else None)
