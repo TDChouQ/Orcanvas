@@ -1,6 +1,6 @@
 # Orcanvas
 
-**A desktop GUI for [ORCA](https://www.faccts.de/orca/) 6: open the results, write the inputs, run the jobs — on your PC, in WSL or on a cluster.**
+**A desktop GUI for [ORCA](https://www.faccts.de/orca/) 6 and 7: open the results, write the inputs, run the jobs — on your PC, in WSL or on a cluster.**
 
 [中文说明](README.zh-CN.md) · [Getting started](docs/guide/README.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md)
 
@@ -8,7 +8,7 @@
 
 > Orcanvas is not affiliated with the ORCA developers (MPI für Kohlenforschung / FACCTs). ORCA itself is
 > a separate program with its own licence; please cite it as its manual asks.
-> Status: **public preview (0.6)**. Tested with ORCA 6.1.1 on Windows 10/11 (native and WSL) and Linux.
+> Status: **public preview (0.6)**. Tested with ORCA 6.1.1 on Windows 10/11 (native and WSL) and Linux, and with ORCA 7.0.0 in WSL.
 
 ## What it does
 
@@ -31,6 +31,9 @@
 - **Run them.** ORCA on this computer, in WSL, or on a cluster over SSH (Slurm, PBS/Torque, LSF, Tianhe
   `yhbatch`, or no queue): batch submission, status, output tail, cancel, fetch results, browse remote
   folders.
+- **Several ORCA versions and GPU.** Configure several ORCA installations (6 and 7, Windows / WSL /
+  Linux), pick one per calculation with version-difference warnings, and switch on ORCA 7 RI-JK GPU
+  acceleration (with automatic GPU requests for Slurm, PBS, Torque and LSF).
 - **Build.** SMILES to 3-D (with RDKit), element changes, hydrogens, a fragment library, bond lengths
   and angles by value, point-group detection and symmetrisation.
 
@@ -73,9 +76,9 @@ The [getting started guide](docs/guide/README.md) walks through each part with p
 
 ## ORCA versions
 
-Tested with ORCA **6.1.1**; ORCA 6.0 outputs read too. Outputs of other versions open with a note that the
-version is untested. ORCA 5 and earlier are not supported. ORCA 7 will be supported once it is released
-and tested ([plan](docs/ORCA7_PLAN.md)).
+Tested with ORCA **6.1.1** and **7.0.0** (7.0.0 so far only in WSL on Windows); ORCA 6.0 outputs still read. Outputs of
+other versions open with a note that the version is untested. ORCA 5 and earlier are not supported.
+See [ORCA 7 status](docs/ORCA7_PLAN.md) for what is implemented and what is still open.
 
 ## Known limitations
 

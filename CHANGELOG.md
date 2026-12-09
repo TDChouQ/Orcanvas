@@ -3,6 +3,53 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## Unreleased
+
+### Added
+- **ORCA 7.0.0 support** alongside ORCA 6.1.1 (ORCA 7.0.0 tested in WSL on Windows; ORCA 6.0 outputs still read,
+  other versions open with the "untested version" note, ORCA 5 and earlier remain unsupported).
+- **Several ORCA installations** (**Tools → Settings → External programs → ORCA Installations**): name,
+  run mode (Windows native / WSL / Linux native), path, environment command, detected version via
+  **Test**, and a default installation. **Calculation Setup** lets you choose which installation (or
+  remote server) to **Run with** (remembered), shows `Input written for ORCA x.y.z`, and offers a
+  **Target version** (6 / 7, default 7) when the version is unknown. Running an existing `.inp` asks
+  which installation to use when several are configured. **Remote Servers → Test Connection** also
+  detects the remote ORCA version, or you can set 6 / 7 by hand.
+- **ORCA 7 GPU switch** in **Calculation Setup**: **Use GPU (ORCA 7, RI-JK only)** and **AuxJK basis**
+  (`def2/JKsmall` for `def2-SVP`, `def2/JK` otherwise), writing `RI-JK`, `%basis AUXJK` and
+  `%method UseGPU true`. Not offered for ORCA 6, range-separated hybrids (`wB97X-D4`, `wB97M-V`,
+  `CAM-B3LYP`, `wB97X-3c`), or methods other than HF / single-reference DFT. Checked on caffeine
+  PBE0/def2-SVP (matches the hand-written reference input to 1e-9 Eh).
+- **Cluster GPU requests**: when an input uses `UseGPU true`, remote job scripts request one GPU —
+  Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"` (for Tianhe the GPU
+  directive is not known; add it under extra directives).
+- **ORCA 6 / 7 version warnings**: in the setup dialog for ORCA 7 + BP86/P86 (energies differ from
+  ORCA 6), ORCA 7 + IRC (different defaults), and ORCA-7-only syntax on an ORCA 6 target; a confirmation
+  prompt before running an ORCA 7 input with an ORCA 6 installation; and a post-run note when the
+  output's ORCA version differs from the installation's.
+- **Info panel**: shows the integral approximation (`RI-J`, `RIJCOSX`, `RI-JK`, …) and, for ORCA 7
+  outputs, whether the GPU was used (`GPU: Yes` / `No`).
+- **ORCA 7 outputs and input syntax**: reads ORCA 7 IRC path summaries (cumulative displacement `SDispl.`
+  in Bohr as the x-axis, keeping step number for ORCA 6) and `Direction down` IRCs; shows the failure
+  reason when ORCA 7 stops with `... aborting the run`; knows ORCA-7-only syntax (`SmartSCF`, `COSX26`,
+  `NormalPNO/2026`, `TightPNO/2026`, `PAL<n>(<i>x<j>)`, `%irc Direction down`, `* MolFile`, `DHS`,
+  `MOIST`/`GSOLV`, `SURFF`, `UseGPU`) and keeps it as written when reading an `.inp` back.
+
+### Changed
+- **Methods Section for a Paper**: ORCA 6 and 7 cite the 2012 WIREs paper plus the ORCA 6.0 update
+  paper; describes `RI-JK` with its JK auxiliary basis reference, `EnGrad` tasks and GPU runs, and adds
+  a note when ORCA 6 and 7 outputs are mixed (P86 changed in ORCA 7).
+- **`orca_plot`**: reads the interactive menu before running orbitals, densities and TD-DFT densities,
+  so both ORCA 6.1 and ORCA 7.0 (which renumbered its menu) work.
+
+### Fixed
+- RI-MP2 with `def2-QZVP` now writes `def2-QZVPP/C` instead of `def2-QZVP/C` (which does not exist in
+  ORCA 6.1.1 or 7.0.0).
+
+### Docs
+- Updated README, getting-started guide (English and Chinese) and `docs/ORCA7_PLAN.md` for ORCA 7,
+  multiple ORCA installations and GPU calculations, with English and Chinese screenshots.
+
 ## 0.6.4 (2026-12)
 
 ### Added

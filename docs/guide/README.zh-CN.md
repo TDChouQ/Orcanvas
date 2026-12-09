@@ -3,7 +3,7 @@
 [English](README.md) · [返回 README](../../README.zh-CN.md)
 
 本指南从第一次启动一直走到画出反应能量图。文中提到的文件都在示例文件夹里（**帮助 → 打开示例文件夹**，源码里是 `examples/`）。
-截图是英文界面；中文界面的菜单位置完全相同。
+Orcanvas 在 ORCA 6.1.1 和 7.0.0 上测试过（7.0.0 目前只在 Windows 的 WSL 中测过），ORCA 6.0 的输出也能读。部分截图是英文界面，中文界面的菜单位置完全相同。
 
 ## 1. 第一次启动
 
@@ -20,7 +20,7 @@
 | WSL | *WSL*，发行版（如 `Ubuntu`），Linux 路径（如 `/home/me/orca_6_1_1/orca`），需要的话再填环境初始化命令，如 `source ~/env/orca.sh`（Open MPI 路径、xtb 的 `XTBEXE`） |
 | Linux | *Linux 本机*，完整路径和环境初始化命令 |
 
-**测试** 按钮会运行一次 ORCA 并显示版本号。`orca_plot`、`orca_vpot`、`orca_2mkl` 同样设置（它们和 `orca` 在同一目录），用来生成轨道和密度的 cube。
+**测试** 按钮会运行一次 ORCA 并显示版本号。可以同时添加多个 ORCA 安装（比如把 ORCA 6.1 和 7.0 放在一起按需选用，见第 6 节）。`orca_plot`、`orca_vpot`、`orca_2mkl` 同样设置（它们和 `orca` 在同一目录），用来生成轨道和密度的 cube。
 
 ## 2. 看结果
 
@@ -41,15 +41,15 @@
 
 ![苯和它的红外谱](../screenshots/overview.png)
 
-- **信息**：最终能量、HOMO/LUMO、热化学、电荷、偶极矩；算失败时给出原因（SCF 不收敛、关键词写错、缺程序……）。
+- **信息**：最终能量、积分近似（`RI-J`、`RIJCOSX`、`RI-JK` 等）、GPU 使用情况（ORCA 7 输出）、HOMO/LUMO、热化学、电荷、偶极矩；算失败时给出原因（SCF 不收敛、关键词写错、缺程序，以及 ORCA 7 的 `... aborting the run` 报错原因）。
 - **轨迹**：优化每一步的结构、能量和收敛判据。
 - **振动**：所有简正模式，点一个就播放动画，可导出 GIF 或 MP4。
 - **光谱**：输出里有的红外、拉曼、VCD、紫外-可见、ECD、NMR；线型、展宽、校正因子可调，导出 PNG、SVG、CSV。
-- **轨道**：轨道列表和能级图；点 *生成并显示所选轨道* 会调用 `orca_plot` 并显示等值面。也可以直接打开 cube：
+- **轨道**：轨道列表和能级图；点 *生成并显示所选轨道* 会调用 `orca_plot`（ORCA 6.1 和 7.0 均适用，Orcanvas 会先读取菜单编号）并显示等值面。也可以直接打开 cube：
 
 ![轨道等值面](../screenshots/orbital.png)
 
-反应路径（`06_hcn_isomerisation/hcn_irc.out`、NEB 输出）和柔性扫描（`04_h2o2_scan`、`05_water_scan2d`）打开时带能量曲线：
+反应路径（`06_hcn_isomerisation/hcn_irc.out`、NEB 输出）和柔性扫描（`04_h2o2_scan`、`05_water_scan2d`）打开时带能量曲线（ORCA 7 的 IRC 横轴按新增的 `SDispl.` 列显示累计位移，单位为 Bohr，并支持 `Direction down`；ORCA 6 仍按步数显示）：
 
 ![HCN → HNC 的 IRC](../screenshots/irc.png)
 
@@ -89,13 +89,53 @@
 
 ![论文计算方法](../screenshots/methods.png)
 
-- 从输出里读出 ORCA 版本、泛函、色散校正、基组、RI/RIJCOSX 及辅助基组、溶剂模型和溶剂、任务类型（优化、频率、过渡态、扫描、IRC、NEB、GOAT、MD、TD-DFT、NMR……）、收敛标准，以及热化学的温度、压力和准 RRHO。只写输出里能确认的内容。
-- 勾选多个输出可以合在一起写，例如"在 A 水平下优化和算频率，在 B 水平下算单点"，并补一句 Gibbs 自由能的组合方式（这一句会在下方提示里请你核对）。
-- 正文带编号引用；参考文献中文用 GB/T 7714-2015，英文用 ACS 格式，也可以导出 BibTeX 或 RIS（EndNote、Zotero、NoteExpress 都能导入）。文献都按 DOI 与 Crossref 核对过，其中一部分直接取自 ORCA 6.1 在输出末尾列出的"建议引用"。
+- 从输出里读出 ORCA 版本、泛函、色散校正、基组、RI / RIJCOSX / RI-JK 及辅助基组（含 JK 辅助基组文献）、溶剂模型和溶剂、任务类型（优化、频率、EnGrad、过渡态、扫描、IRC、NEB、GOAT、MD、TD-DFT、NMR……）、收敛标准、GPU 计算情况（ORCA 7 使用 GPU 跑 RI-JK 时会写出一句说明），以及热化学的温度、压力和准 RRHO。只写输出里能确认的内容。
+- 勾选多个输出可以合在一起写，例如"在 A 水平下优化和算频率，在 B 水平下算单点"，并补一句 Gibbs 自由能的组合方式（这一句会在下方提示里请你核对）。如果混选了 ORCA 6 和 ORCA 7 的输出，还会提醒注意版本差异（如 P86 泛函在 ORCA 7 中有改动）。
+- 正文带编号引用（ORCA 6 和 7 会同时引用 2012 年 WIREs 综述和 ORCA 6.0 更新论文）；参考文献中文用 GB/T 7714-2015，英文用 ACS 格式，也可以导出 BibTeX 或 RIS（EndNote、Zotero、NoteExpress 都能导入）。文献都按 DOI 与 Crossref 核对过，其中一部分直接取自 ORCA 6.1 和 7.0 在输出末尾列出的"建议引用"。
 - *引用范围*：精简只引用方法本身需要的文献（程序、泛函、基组、色散、溶剂模型等）；标准再加上 ORCA 认为高优先级的算法论文；完整再加上 ORCA 建议的补充引用。
 - 下方"请核对"列出需要你手动补充或确认的地方，例如文献库里没有的方法、没加色散校正、过渡态的虚频数不对。
 
-## 6. 接下来
+## 6. 多个 ORCA 版本和 GPU
+
+Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Windows 的 WSL 中测过）；ORCA 6.0 的输出也能正常读取。其他版本的输出打开时会提示"未在该版本上测试"。不支持 ORCA 5 及更早版本。
+
+### 配置多个 ORCA 安装
+
+![设置中的 ORCA 安装列表](../screenshots/orca_installs_zh.png)
+
+在 **工具 → 设置 → 外部程序 → ORCA 安装** 中，可以同时配置多个 ORCA（例如把 ORCA 6.1 和 7.0 装在一起）。每一条记录名称、运行方式（Windows 本机 / WSL / Linux 本机）、可执行文件路径、可选的环境初始化命令，以及点击 **测试** 后自动检测出的版本号；其中一条设为默认。
+
+- **计算设置对话框**：通过 **用哪个 ORCA 运行** 选择本次使用的安装（或远程服务器），程序会记住上次的选择；右侧预览顶部显示 `按 ORCA x.y.z 生成`。如果当前还没有检测到版本号，会出现 **目标版本** 下拉框（`ORCA 6` / `ORCA 7`，默认 7）。
+- **远程服务器**：点击 **测试连接** 时会自动检测服务器上的 ORCA 版本，也可以手动指定 ORCA 6 或 7。
+- **运行已有 `.inp` 文件**：配置了多个 ORCA 安装时，运行已有输入前会询问用哪一个。
+- **ORCA 7 语法与读回**：程序内置版本语法表，认识 ORCA 7 新增的关键词和块（`SmartSCF`、`COSX26`、`NormalPNO/2026`、`TightPNO/2026`、`PAL<n>(<i>x<j>)`、`%irc Direction down`、`* MolFile`、`DHS`、`MOIST`/`GSOLV`、`SURFF`、`UseGPU`），从 ORCA 7 的 `.inp` 读回设置时会原样保留。另外，RI-MP2 配 `def2-QZVP` 时现在写出 `def2-QZVPP/C`（ORCA 6.1.1 和 7.0.0 均没有 `def2-QZVP/C`）。
+- **`orca_plot`**：轨道、电子密度和 TD-DFT 差分/跃迁密度同时支持 ORCA 6.1 和 7.0。ORCA 7 调整了交互菜单编号，Orcanvas 会先读取菜单再按实际编号作答。
+
+### 版本差异提醒
+
+为了避免误把两个版本的结果混用或把新语法交给旧版本跑，Orcanvas 会在以下情况给出提示：
+
+- **ORCA 7 + BP86 / P86**：提示 ORCA 7 修改了 P86 相关泛函，能量与 ORCA 6 不同，不能混用。
+- **ORCA 7 + IRC**：提示 ORCA 7 的默认 IRC 收敛阈值和初始步长与 ORCA 6 不同。
+- **目标版本为 ORCA 6 但包含 ORCA 7 语法**：在设置对话框里标出这些仅限 ORCA 7 的关键词。
+- **用 ORCA 6 安装运行 ORCA 7 输入**：启动前先弹窗确认。
+- **计算结束后版本不一致**：如果输出里记录的 ORCA 版本与所选安装检测到的版本不一致，会在任务列表和提示栏中说明。
+
+### GPU 加速（ORCA 7）
+
+![计算设置中的 GPU 选项](../screenshots/job_gpu_zh.png)
+
+目标版本为 ORCA 7 且方法适用时，可以勾选计算设置里的 **使用 GPU（ORCA 7，仅 RI-JK）**（否则该项变灰，鼠标悬停说明原因），并选择 **AuxJK 辅助基组**（`def2-SVP` 默认 `def2/JKsmall`，其余默认 `def2/JK`）。勾选后会在输入里写入 `RI-JK`、`%basis AUXJK` 和 `%method UseGPU true`。
+
+使用时注意以下限制：
+
+- **不开放的情形**：ORCA 6 不可选；范围分离杂化泛函（`wB97X-D4`、`wB97M-V`、`CAM-B3LYP`、`wB97X-3c`，ORCA 手册指出它们在 GPU 上给出的能量不对）不可选；HF 和单参考 DFT 以外的方法也不可选。
+- **加速范围与显存**：只有 RI-J/K 积分在 GPU 上计算，其余部分仍用 CPU 核心；显存大小限制了能算的体系规模。
+- **需要带 GPU 支持编译的 ORCA 7**：纯 CPU 版 ORCA 7 会忽略 `UseGPU true` 并退回 CPU 计算，此时信息页会显示 `GPU：否`。
+- **已验证**：咖啡因 `PBE0/def2-SVP` 的 GPU 计算能量与手写参考输入一致（差值在 `1e-9 Eh` 以内）。
+- **集群作业脚本**：提交的输入包含 `UseGPU true` 时，作业脚本会自动申请 1 张 GPU：Slurm 写 `--gres=gpu:1`，PBS Pro 写 `ngpus=1`，Torque 写 `gpus=1`，LSF 写 `-gpu "num=1"`。天河的 GPU 申请语法暂未确定，需自行加到 **附加指令** 中。
+
+## 7. 接下来
 
 - 每个示例展示什么：[examples/README.md](../../examples/README.md)
 - 问题和建议：[Issues](https://github.com/TDChouQ/Orcanvas/issues)

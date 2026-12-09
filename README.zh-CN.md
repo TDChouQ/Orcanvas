@@ -1,6 +1,6 @@
 # Orcanvas
 
-**[ORCA](https://www.faccts.de/orca/) 6 的桌面图形界面：看结果、写输入、跑计算——在本机、WSL 或超算上。**
+**[ORCA](https://www.faccts.de/orca/) 6 和 7 的桌面图形界面：看结果、写输入、跑计算——在本机、WSL 或超算上。**
 
 [English](README.md) · [上手指南](docs/guide/README.zh-CN.md) · [示例](examples/README.md) · [更新记录](CHANGELOG.md)
 
@@ -8,7 +8,7 @@
 
 > Orcanvas 与 ORCA 开发团队（MPI für Kohlenforschung / FACCTs）无隶属关系。ORCA 是另一个程序，有自己的许可；
 > 发表成果时请按 ORCA 手册的要求引用。
-> 当前状态：**公开预览版（0.6）**。在 Windows 10/11（本机和 WSL）与 Linux 上用 ORCA 6.1.1 测试过。
+> 当前状态：**公开预览版（0.6）**。在 Windows 10/11（本机和 WSL）与 Linux 上用 ORCA 6.1.1 测试过，在 WSL 中用 ORCA 7.0.0 测试过。
 
 ## 能做什么
 
@@ -24,6 +24,8 @@
   （QM/QM2、QM/QM2/MM、QM/MM），实时预览和检查；输入模板；从已有 `.inp` 读回设置。
 - **跑计算**：在本机、WSL 或通过 SSH 在集群上运行（Slurm、PBS/Torque、LSF、天河 `yhbatch`、无排队系统的工作站）：
   批量提交、查看状态和输出尾部、取消、取回结果、浏览远程文件夹。
+- **多版本 ORCA 与 GPU**：可同时配置多个 ORCA 6 / 7 安装（Windows / WSL / Linux），每次计算按需选择并提示版本差异；
+  支持 ORCA 7 的 RI-JK GPU 加速开关，提交到 Slurm、PBS、Torque、LSF 时自动申请 1 张 GPU。
 - **建模**：SMILES 生成三维结构（需要 RDKit），改元素、补氢、片段库、按数值设键长键角、点群识别与对称化。
 
 ## 安装
@@ -60,8 +62,8 @@ Linux 上 Qt 6 需要 `libxcb-cursor0`（Ubuntu/Debian：`sudo apt install libxc
 
 ## ORCA 版本
 
-在 ORCA **6.1.1** 上测试；ORCA 6.0 的输出也能读。其他版本的输出可以打开，但会提示"未在该版本上测试"。
-不支持 ORCA 5 及更早版本。ORCA 7 发布并测试后会支持（[计划](docs/ORCA7_PLAN.md)）。
+在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Windows 的 WSL 中测过）；ORCA 6.0 的输出也能读。其他版本的输出可以打开，
+但会提示"未在该版本上测试"。不支持 ORCA 5 及更早版本。ORCA 7 的支持进度和待补充项见 [ORCA 7 计划](docs/ORCA7_PLAN.md)。
 
 ## 已知限制
 

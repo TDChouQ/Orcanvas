@@ -4,6 +4,7 @@
 
 This guide follows the program from the first start to a finished reaction profile. Every file named
 here is in the examples folder (**Help → Open the Examples Folder**, or `examples/` in the source tree).
+Orcanvas is tested on ORCA 6.1.1 and 7.0.0 (7.0.0 so far only in WSL on Windows); ORCA 6.0 outputs still read.
 
 ## 1. First start
 
@@ -21,8 +22,9 @@ Looking at results needs no setup at all; ORCA is only needed to run inputs.
 | WSL | *WSL*, the distribution (e.g. `Ubuntu`), the Linux path (e.g. `/home/me/orca_6_1_1/orca`) and, if ORCA needs it, an environment line such as `source ~/env/orca.sh` (Open MPI paths, `XTBEXE` for xtb) |
 | Linux | *Linux native*, the full path and the environment line |
 
-The **Test** button runs ORCA once and shows its version. `orca_plot`, `orca_vpot` and `orca_2mkl` are set
-the same way (they are next to `orca`); they make orbital and density cubes.
+The **Test** button runs ORCA once and shows its version. You can add more than one ORCA installation
+(for instance ORCA 6.1 and 7.0 side by side; see section 6). `orca_plot`, `orca_vpot` and `orca_2mkl`
+are set the same way (they are next to `orca`); they make orbital and density cubes.
 
 ## 2. Reading a result
 
@@ -49,19 +51,22 @@ Open `02_benzene_optfreq/benzene_optfreq.out`.
 
 ![Benzene with its IR spectrum](../screenshots/overview.png)
 
-- **Info**: final energy, HOMO/LUMO, thermochemistry, charges, dipole; for a failed run, the reason
-  (SCF not converged, a wrong keyword, a missing program …).
+- **Info**: final energy, integral approximation (`RI-J`, `RIJCOSX`, `RI-JK`, …), GPU use (for ORCA 7),
+  HOMO/LUMO, thermochemistry, charges, dipole; for a failed run, the reason (SCF not converged, a wrong
+  keyword, a missing program, or an ORCA 7 `... aborting the run` reason).
 - **Trajectory**: the optimisation steps with their energies and convergence criteria.
 - **Vibrations**: every mode; click one to animate it, export a GIF or MP4.
 - **Spectra**: IR, Raman, VCD, UV-Vis, ECD and NMR as the output has them; line shape, width, scaling;
   export as PNG, SVG or CSV.
-- **Orbitals**: the orbital list and an energy-level diagram; *Make and show the selected orbital* runs `orca_plot` and shows the
-  isosurface. Cubes can also be opened directly:
+- **Orbitals**: the orbital list and an energy-level diagram; *Make and show the selected orbital* runs
+  `orca_plot` (works with both ORCA 6.1 and 7.0; Orcanvas reads its menu first) and shows the isosurface.
+  Cubes can also be opened directly:
 
 ![An orbital isosurface](../screenshots/orbital.png)
 
 Reaction paths (`06_hcn_isomerisation/hcn_irc.out`, NEB outputs) and scans (`04_h2o2_scan`,
-`05_water_scan2d`) open with their energy curves:
+`05_water_scan2d`) open with their energy curves (for ORCA 7 IRCs the x-axis is cumulative displacement
+in Bohr from the new `SDispl.` column, and `Direction down` IRCs load cleanly; ORCA 6 keeps step number):
 
 ![IRC of HCN → HNC](../screenshots/irc.png)
 
@@ -116,22 +121,89 @@ and in Chinese, ready to paste into a manuscript.
 
 ![Methods section](../screenshots/methods.png)
 
-- It reads the ORCA version, functional, dispersion correction, basis set, RI / RIJCOSX and the auxiliary
-  basis, solvation model and solvent, the tasks (optimization, frequencies, transition state, scan, IRC,
-  NEB, GOAT, MD, TD-DFT, NMR …), convergence settings, and the temperature, pressure and quasi-RRHO
-  treatment of the thermochemistry. It writes only what the outputs confirm.
+- It reads the ORCA version, functional, dispersion correction, basis set, RI / RIJCOSX / RI-JK and the
+  auxiliary basis (including the JK basis reference), solvation model and solvent, the tasks
+  (optimization, frequencies, EnGrad, transition state, scan, IRC, NEB, GOAT, MD, TD-DFT, NMR …),
+  convergence settings, GPU use (when ORCA 7 ran RI-JK on the GPU), and the temperature, pressure and
+  quasi-RRHO treatment of the thermochemistry. It writes only what the outputs confirm.
 - Tick several outputs to describe them together, e.g. optimization and frequencies at level A and single
   points at level B, with a sentence on how the Gibbs energies were combined (flagged for you to check).
-- The text cites by number; the reference list is in ACS style (English) and GB/T 7714-2015 (Chinese), and
-  can be exported as BibTeX or RIS. Every reference was checked against Crossref by its DOI; some come
-  straight from the list of suggested citations ORCA 6.1 prints at the end of each output.
+  If ORCA 6 and ORCA 7 outputs are mixed, a note warns about version differences (such as P86 changing
+  in ORCA 7).
+- The text cites by number (ORCA 6 and 7 cite the 2012 WIREs paper plus the ORCA 6.0 update paper); the
+  reference list is in ACS style (English) and GB/T 7714-2015 (Chinese), and can be exported as BibTeX or
+  RIS. Every reference was checked against Crossref by its DOI; some come straight from the list of
+  suggested citations ORCA 6.1 and 7.0 print at the end of each output.
 - *References*: Concise cites what the methods need (program, functional, basis set, dispersion,
   solvation …); Standard adds the algorithm papers ORCA marks as high priority; Full adds ORCA's suggested
   additional citations.
 - *Please check* lists what to complete or confirm by hand: a method missing from the reference library,
   no dispersion correction, a transition state with the wrong number of imaginary frequencies.
 
-## 6. Where to go next
+## 6. Several ORCA versions and the GPU
+
+Orcanvas is tested on ORCA **6.1.1** and **7.0.0** (7.0.0 so far only in WSL on Windows); ORCA 6.0 outputs still read.
+Outputs of other versions open with an "untested version" note. ORCA 5 and earlier are not supported.
+
+### ORCA installations
+
+![ORCA installations in Settings](../screenshots/orca_installs.png)
+
+Under **Tools → Settings → External programs → ORCA Installations**, you can keep several ORCA versions
+side by side. Each entry holds a name, how it runs (Windows native / WSL / Linux native), the path, an
+optional environment command, and the version detected by the **Test** button. Mark one installation as
+the default.
+
+- **Calculation Setup**: **Run with** chooses the installation (or a remote server) and remembers your
+  last choice. The preview shows `Input written for ORCA x.y.z`. When no version has been detected yet,
+  a **Target version** choice (`ORCA 6` / `ORCA 7`, default 7) appears instead.
+- **Remote servers**: **Test Connection** also detects the remote ORCA version, or you can pick ORCA 6 or
+  ORCA 7 by hand.
+- **Running an existing `.inp`**: when more than one installation is configured, Orcanvas asks which one
+  should run it.
+- **ORCA 7 syntax and read-back**: Orcanvas knows ORCA-7-only syntax (`SmartSCF`, `COSX26`,
+  `NormalPNO/2026`, `TightPNO/2026`, `PAL<n>(<i>x<j>)`, `%irc Direction down`, `* MolFile`, `DHS`,
+  `MOIST`/`GSOLV`, `SURFF`, `UseGPU`) and keeps these words as written when reading an ORCA 7 `.inp`
+  back. RI-MP2 with `def2-QZVP` writes `def2-QZVPP/C` (`def2-QZVP/C` does not exist in ORCA 6.1.1 or
+  7.0.0).
+- **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
+  renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
+
+### Version-difference warnings
+
+Orcanvas flags the main differences between ORCA 6 and ORCA 7 so results are not mixed by accident:
+
+- **ORCA 7 + BP86 / P86**: warns that P86 changed in ORCA 7 and energies differ from ORCA 6.
+- **ORCA 7 + IRC**: warns that ORCA 7 uses different IRC defaults.
+- **ORCA 6 target + ORCA-7-only syntax**: flags the ORCA 7 keywords in the dialog.
+- **Running an ORCA 7 input with an ORCA 6 installation**: asks for confirmation before starting.
+- **Version mismatch after a run**: shows a note if the output's ORCA version differs from the
+  installation's configured version.
+
+### GPU acceleration (ORCA 7)
+
+![GPU switch in Calculation Setup](../screenshots/job_gpu.png)
+
+When targeting ORCA 7, **Calculation Setup** offers **Use GPU (ORCA 7, RI-JK only)** together with
+**AuxJK basis** (`def2/JKsmall` by default for `def2-SVP`, `def2/JK` otherwise). Turning it on writes
+`RI-JK`, `%basis AUXJK`, and `%method UseGPU true`.
+
+Limits to keep in mind:
+
+- **Not offered** for ORCA 6, for range-separated hybrids (`wB97X-D4`, `wB97M-V`, `CAM-B3LYP`,
+  `wB97X-3c` — the ORCA manual states their GPU energies are wrong), or for methods other than HF and
+  single-reference DFT.
+- **What runs on the GPU**: only RI-J/K integral evaluation runs on the GPU; the rest of the job still
+  uses the CPU cores, and GPU memory limits the system size.
+- **Needs a GPU-enabled ORCA 7 build**: a CPU-only ORCA 7 build ignores `UseGPU true` and runs on the
+  CPU; the Info panel then reports `GPU: No`.
+- **Checked**: caffeine PBE0/def2-SVP on the GPU gives the same energy as the hand-written reference
+  input (within `1e-9 Eh`).
+- **Cluster job scripts**: when the input contains `UseGPU true`, Orcanvas requests one GPU automatically
+  — Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"`. For Tianhe the GPU
+  directive is not known; add it yourself under **Extra directives**.
+
+## 7. Where to go next
 
 - Examples and what each shows: [examples/README.md](../../examples/README.md)
 - Problems and ideas: [Issues](https://github.com/TDChouQ/Orcanvas/issues)

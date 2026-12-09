@@ -70,7 +70,9 @@ def test_release_files_name_the_version():
     cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
     assert re.search(rf'^version: "{re.escape(base)}"$', cff, re.MULTILINE)
     log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert re.search(r"^## (\S+)", log, re.MULTILINE).group(1) == base
+    # an "## Unreleased" section may sit above the latest release; the first numbered one must match
+    released = [h for h in re.findall(r"^## (\S+)", log, re.MULTILINE) if h.lower() != "unreleased"]
+    assert released[0] == base
     major_minor = ".".join(base.split(".")[:2])
     for readme in ("README.md", "README.zh-CN.md"):
         assert re.search(rf"[(（]{re.escape(major_minor)}[)）]", (ROOT / readme).read_text(encoding="utf-8"))
