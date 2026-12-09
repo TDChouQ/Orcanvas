@@ -18,9 +18,6 @@ METH = DATA / "methods"
 DATA7 = Path(__file__).parent / "data" / "orca700"
 METH7 = DATA7 / "methods"
 GPU7 = DATA7 / "gpu"
-DATA7 = Path(__file__).parent / "data" / "orca700"
-METH7 = DATA7 / "methods"
-GPU7 = DATA7 / "gpu"
 
 
 def _cited_numbers(text: str) -> set[int]:
@@ -311,28 +308,6 @@ def test_e1_orca_citations_6_7_and_older():
         assert "orca2012" not in [r.key for r in rep.refs]
 
 
-# ---------------------------------------------------------------------------------------- ORCA 7 (E1 / E2 / E3)
-def test_e1_orca_citations_6_7_and_older():
-    for path, ver in ((METH / "m1_cpcm_optfreq.out", "6.1.1"), (METH7 / "m1_cpcm_optfreq.out", "7.0.0")):
-        for scope in M.SCOPES:
-            rep = build_report([facts_from_file(path)], scope)
-            _check_numbering(rep)
-            assert [r.key for r in rep.refs[:2]] == ["orca2012", "orca6"]
-            assert f"version {ver}" in rep.en
-            assert f"{ver} 版" in rep.zh
-
-    # ORCA 5 and 4 keep their existing single-paper rule
-    for ver, expected in (("5.0.4", "orca5"), ("4.2.1", "orca4")):
-        text = (
-            f"Program Version {ver}\nINPUT FILE\n====\n"
-            "|  1> ! B3LYP def2-SVP D3BJ\n|  2> * xyz 0 1\n|  3> H 0 0 0\n|  4> *\n"
-            "****END OF INPUT****\nORCA TERMINATED NORMALLY"
-        )
-        rep = build_report([facts_from_text(text)], "concise")
-        assert rep.refs[0].key == expected
-        assert "orca2012" not in [r.key for r in rep.refs]
-
-
 def test_e2_rijk_report_and_rijcosx_unchanged():
     for scope in ("concise", "standard"):
         rep = build_report([facts_from_file(GPU7 / "caf_rijk_cpu.out")], scope)
@@ -385,3 +360,72 @@ def test_e2_auxjk_from_bang_line_and_lanthanide_note():
     # def2/JKsmall on the ! line is also recognized as a JK aux basis
     f_bang = facts_from_text(base_text.format(elem="C").replace("RIJK def2/JK", "RI-JK def2/JKsmall"))
     assert f_bang.jobs[0].aux_bases == ["def2/JKsmall"]
+
+
+def test_e3_engrad_and_gpu_sentences():
+    f_engrad = facts_from_file(GPU7 / "caf_engrad_gpu.out")
+    assert f_engrad.jobs[0].tasks == ["engrad"]
+    assert f_engrad.gpu is True and f_engrad.ri_jk is True
+
+    rep = build_report([f_engrad], "concise")
+    _check_numbering(rep)
+    assert "Energy and gradient calculations were performed at the PBE0/def2-SVP level of theory." in rep.en
+    assert "能量和梯度计算在 PBE0/def2-SVP 水平下进行。" in rep.zh
+    assert "The RI-JK integrals were evaluated on the GPU (NVIDIA cuEST library, ORCA 7)." in rep.en
+    assert "RI-JK 积分在 GPU 上计算（NVIDIA cuEST 库，ORCA 7）。" in rep.zh
+
+    # Opt + EnGrad: only describe Opt, not EnGrad
+    opt_engrad_text = (
+        "Program Version 7.0.0\nINPUT FILE\n====\n"
+        "|  1> ! PBE0 def2-SVP Opt EnGrad\n|  2> * xyz 0 1\n|  3> H 0 0 0\n|  4> *\n"
+        "****END OF INPUT****\nORCA TERMINATED NORMALLY"
+    )
+    rep_opt = build_report([facts_from_text(opt_engrad_text)], "concise")
+    assert "Geometry optimizations were performed" in rep_opt.en
+    assert "Energy and gradient calculations" not in rep_opt.en
+
+    # GPU sentence present for caf_rijk_gpu.out, absent for caf_rijk_cpu.out, appears once if combined
+    rep_gpu = build_report([facts_from_file(GPU7 / "caf_rijk_gpu.out")], "concise")
+    assert "The RI-JK integrals were evaluated on the GPU (NVIDIA cuEST library, ORCA 7)." in rep_gpu.en
+    assert "RI-JK 积分在 GPU 上计算（NVIDIA cuEST 库，ORCA 7）。" in rep_gpu.zh
+
+    rep_both = build_report([facts_from_file(GPU7 / "caf_rijk_gpu.out"), f_engrad], "concise")
+    assert rep_both.en.count("NVIDIA cuEST library, ORCA 7") == 1
+    assert rep_both.zh.count("NVIDIA cuEST 库，ORCA 7") == 1
+
+
+def test_e3_mixed_orca_6_and_7_note(qapp):
+    from orcanvas.gui.dialogs.methods import MethodsDialog
+    from orcanvas.gui.i18n import TRANSLATIONS, set_language
+
+    for lang in ("zh_CN", "en"):
+        assert "meth.note.mixed_6_7" in TRANSLATIONS[lang]
+
+    rep_mix = build_report([facts_from_file(METH / "m1_cpcm_optfreq.out"),
+                            facts_from_file(METH7 / "m1_cpcm_optfreq.out")], "concise")
+    _check_numbering(rep_mix)
+    assert ("several_versions", {"versions": "6.1.1, 7.0.0"}) in rep_mix.notes
+    assert ("mixed_6_7", {}) in rep_mix.notes
+
+    rep_same = build_report([facts_from_file(METH / "m1_cpcm_optfreq.out"),
+                             facts_from_file(METH / "m2_smd_sp.out")], "concise")
+    assert not any(c == "mixed_6_7" for c, _ in rep_same.notes)
+
+    for lang, expected in (("zh_CN", "ORCA 6 和 ORCA 7"), ("en", "ORCA 6 and ORCA 7")):
+        set_language(lang)
+        dlg = MethodsDialog()
+        try:
+            dlg.add_paths([METH / "m1_cpcm_optfreq.out", METH7 / "m1_cpcm_optfreq.out"])
+            assert expected in dlg.notes.text()
+        finally:
+            dlg.close()
+
+
+def test_every_orca7_output_builds():
+    outs = sorted(DATA7.rglob("*.out"))
+    assert len(outs) >= 10
+    for p in outs:
+        for scope in M.SCOPES:
+            rep = build_report([facts_from_file(p)], scope)
+            if rep.refs:
+                _check_numbering(rep)

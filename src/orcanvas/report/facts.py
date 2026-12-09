@@ -82,13 +82,13 @@ class OutputFacts:
     citations: list[OrcaCitation] = field(default_factory=list)
 
 
-TASK_ORDER = ("goat", "opt", "optts", "scan", "neb", "irc", "freq", "md", "sp", "tddft", "nmr")
+TASK_ORDER = ("goat", "opt", "optts", "scan", "neb", "irc", "freq", "md", "engrad", "sp", "tddft", "nmr")
 
 _KW_TASKS = {
     "OPT": "opt", "COPT": "opt", "ZOPT": "opt", "LOOSEOPT": "opt", "NORMALOPT": "opt", "TIGHTOPT": "opt",
     "VERYTIGHTOPT": "opt", "OPTTS": "optts", "SCANTS": "optts", "FREQ": "freq", "NUMFREQ": "freq",
     "ANFREQ": "freq", "NMR": "nmr", "IRC": "irc", "NEB": "neb", "NEB-TS": "neb", "NEB-CI": "neb",
-    "ZOOM-NEB": "neb", "ZOOM-NEB-TS": "neb", "GOAT": "goat", "MD": "md",
+    "ZOOM-NEB": "neb", "ZOOM-NEB-TS": "neb", "GOAT": "goat", "MD": "md", "ENGRAD": "engrad",
 }
 _OPT_LEVELS = {"LOOSEOPT": "LooseOpt", "TIGHTOPT": "TightOpt", "VERYTIGHTOPT": "VeryTightOpt"}
 _SCF = {"LOOSESCF": "LooseSCF", "SLOPPYSCF": "SloppySCF", "NORMALSCF": "NormalSCF", "STRONGSCF": "StrongSCF",

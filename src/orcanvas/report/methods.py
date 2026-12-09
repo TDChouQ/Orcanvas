@@ -330,7 +330,7 @@ class _Planner:
                 same.facts.append(f)
                 same.jobs.append(j)
         order = {"goat": 0, "md": 1, "opt": 2, "optts": 2, "scan": 2, "neb": 2, "irc": 3, "freq": 3,
-                 "sp": 5, "tddft": 6, "nmr": 6}
+                 "engrad": 5, "sp": 5, "tddft": 6, "nmr": 6}
         levels.sort(key=lambda lv: min(order.get(t, 9) for t in lv.tasks()) if lv.tasks() else 9)
         for lv in levels:
             self._level(lv)
@@ -338,6 +338,7 @@ class _Planner:
 
     def _program(self, facts: list[OutputFacts]) -> None:
         versions = sorted({f.version for f in facts if f.version}, key=lambda v: [int(x) for x in v.split(".")])
+        majors = {int(v.split(".")[0]) for v in versions}
         major = int(versions[-1].split(".")[0]) if versions else 0
         if major in (6, 7):
             base = ["orca2012", "orca6"]
@@ -357,6 +358,8 @@ class _Planner:
             return
         if len(versions) > 1:
             self.note("several_versions", versions=", ".join(versions))
+        if {6, 7} <= majors:
+            self.note("mixed_6_7")
         ven = _join_en(versions)
         vzh = "、".join(versions)
         word = "versions" if len(versions) > 1 else "version"
@@ -427,6 +430,9 @@ class _Planner:
         if "freq" in tasks and not ({"opt", "optts"} & tasks):
             en.append("Harmonic vibrational frequency calculations")
             zh.append("谐振频率计算")
+        if "engrad" in tasks and not (tasks - {"engrad", "sp"}):
+            en.append("Energy and gradient calculations")
+            zh.append("能量和梯度计算")
         if "sp" in tasks and not (tasks - {"sp"}):
             en.append("Single-point energy calculations")
             zh.append("单点能计算")
@@ -581,6 +587,9 @@ class _Planner:
                 self.note("basis_ref_missing", basis=f"{fit} (La–Lu)")
         if en:
             self.add(en + ".", zh + "。", refs, once=f"ri:{f.ri_jk}:{f.cosx}:{f.ri_j}:{fit}")
+        if any(x.gpu for x in lv.facts):
+            self.add("The RI-JK integrals were evaluated on the GPU (NVIDIA cuEST library, ORCA 7).",
+                     "RI-JK 积分在 GPU 上计算（NVIDIA cuEST 库，ORCA 7）。", once="gpu")
         if auxc:
             ar = _aux_refs(auxc)
             self.add(f"The {auxc} auxiliary basis set{_cite_marker(*ar)} was used for the correlation treatment.",

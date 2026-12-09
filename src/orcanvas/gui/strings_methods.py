@@ -40,6 +40,7 @@ EXTRA: dict[str, dict[str, str]] = {
         "meth.note.not_normal": "{file} 没有正常结束，确认这个计算确实可以写进论文。",
         "meth.note.no_version": "没有读到 ORCA 版本号，请手动补上。",
         "meth.note.several_versions": "这些文件来自不同的 ORCA 版本（{versions}），通常应统一用同一版本。",
+        "meth.note.mixed_6_7": "所选文件同时有 ORCA 6 和 ORCA 7 的输出。两个版本的能量不一定能直接比较，例如含 P86 相关的泛函（BP86 等）在 ORCA 7.0 里改了（局域部分由 PW 改为 PZ81）。",
         "meth.note.unknown_method": "方法 {method} 不在文献库里，没有写它的介绍和引用，请手动补充。",
         "meth.note.method_ref_partial": "{method} 只引用了基础方法的文献，请补充该变体的原始文献。",
         "meth.note.method_ref_missing": "{method} 的原始文献不在文献库里，请手动补充。",
@@ -92,6 +93,9 @@ EXTRA: dict[str, dict[str, str]] = {
         "meth.note.no_version": "The ORCA version could not be read: add it by hand.",
         "meth.note.several_versions": "These outputs come from different ORCA versions ({versions}); usually one "
                                       "version is used throughout.",
+        "meth.note.mixed_6_7": "Outputs from ORCA 6 and ORCA 7 are mixed. Energies are not always comparable between "
+                               "the two: e.g. functionals with P86 correlation (BP86 and others) changed in ORCA 7.0 "
+                               "(PZ81 instead of PW LDA).",
         "meth.note.unknown_method": "Method {method} is not in the reference library: describe and cite it by hand.",
         "meth.note.method_ref_partial": "{method}: only the parent method is cited; add the paper of this variant.",
         "meth.note.method_ref_missing": "{method}: its original paper is not in the reference library; add it by hand.",
