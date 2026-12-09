@@ -47,6 +47,7 @@ from orcanvas.inputgen.builder import (
     FOLLOWUP_MARK,
     FOLLOWUP_TASKS,
     FREQ_TASKS,
+    gpu_errors,
 )
 from orcanvas.inputgen.catalog import (
     BASIS_SETS,
@@ -65,6 +66,7 @@ from orcanvas.inputgen.catalog import (
     TASKS,
 )
 from orcanvas.inputgen.from_input import spec_from_input_text
+from orcanvas.inputgen.versions import default_auxjk
 from orcanvas.inputgen.multiscale import MODES as MS_MODES
 from orcanvas.inputgen.multiscale import (
     QM2_METHODS,
@@ -157,6 +159,7 @@ class JobSetupDialog(QDialog):
         #: atom-number field of this dialog; the spec and the input always count from 0 as ORCA does
         self._base = 1 if index_base == 1 else 0
         self._building = False
+        self._auxjk_custom = False
 
         self._templates_path = templates_path
         self._user_templates: list[InputTemplate] = load_templates(templates_path) if templates_path else []
@@ -253,6 +256,19 @@ class JobSetupDialog(QDialog):
         for s in SCF_CONVERGENCE:
             self.combo_scf.addItem(tr("job.default") if s == "default" else s, s)
         a.addRow(tr("job.scf"), self.combo_scf)
+        self.chk_use_gpu = QCheckBox(tr("job.gpu.use"))
+        a.addRow(self.chk_use_gpu)
+        self.lbl_gpu_warn = QLabel(tr("iss.gpu_note"))
+        self.lbl_gpu_warn.setWordWrap(True)
+        self.lbl_gpu_warn.setStyleSheet("color:#b45309")
+        self.lbl_gpu_warn.setVisible(False)
+        a.addRow(self.lbl_gpu_warn)
+        self.lbl_auxjk = QLabel(tr("job.gpu.auxjk"))
+        self.combo_auxjk = QComboBox()
+        self.combo_auxjk.setEditable(True)
+        self.combo_auxjk.addItems(["def2/JK", "def2/JKsmall"])
+        self.combo_auxjk.setToolTip(tr("job.gpu.auxjk_tip"))
+        a.addRow(self.lbl_auxjk, self.combo_auxjk)
         self.combo_grid = QComboBox()
         for g in INTEGRATION_GRIDS:
             self.combo_grid.addItem(tr("job.default") if g == "default" else g, g)
@@ -584,8 +600,11 @@ class JobSetupDialog(QDialog):
         self.btn_read_inp.clicked.connect(self._read_inp)
         if initial_notes:
             self._show_notes(initial_notes)
-        for w in (self.combo_method, self.combo_basis, self.combo_solvent):
+        for w in (self.combo_method, self.combo_solvent):
             w.currentTextChanged.connect(self._refresh)
+        self.combo_basis.currentTextChanged.connect(self._on_basis_changed)
+        self.chk_use_gpu.toggled.connect(self._refresh)
+        self.combo_auxjk.currentTextChanged.connect(self._on_auxjk_changed)
         for w in (self.spin_charge, self.spin_mult, self.spin_nprocs, self.spin_maxcore, self.spin_nroots):
             w.valueChanged.connect(self._refresh)
         for w in (self.chk_triplets, self.chk_tda):
@@ -735,6 +754,11 @@ class JobSetupDialog(QDialog):
             self.spin_charge.setValue(spec.charge)
             self.spin_mult.setValue(spec.multiplicity)
             self.combo_scf.setCurrentIndex(max(0, self.combo_scf.findData(spec.scf)))
+            self.chk_use_gpu.setChecked(spec.use_gpu)
+            default_jk = default_auxjk(spec.basis)
+            auxjk = spec.auxjk.strip()
+            self.combo_auxjk.setCurrentText(auxjk or default_jk)
+            self._auxjk_custom = bool(auxjk) and auxjk != default_jk
             self.combo_grid.setCurrentIndex(max(0, self.combo_grid.findData(spec.grid)))
             self.combo_optconv.setCurrentIndex(max(0, self.combo_optconv.findData(spec.opt_convergence)))
             self.edit_blocks.setPlainText(spec.extra_blocks)
@@ -823,6 +847,8 @@ class JobSetupDialog(QDialog):
             md_timecon_fs=self.spin_md_tau.value(),
             md_dump_stride=self.spin_md_stride.value(),
             orca_version=self._resolved_orca_version,
+            use_gpu=self.chk_use_gpu.isEnabled() and self.chk_use_gpu.isChecked(),
+            auxjk=self.combo_auxjk.currentText().strip() if self._auxjk_custom else "",
             **self._ms_fields(),
         )
 
@@ -972,11 +998,41 @@ class JobSetupDialog(QDialog):
                                     else tr("job.neb.none_optional"))
         self._refresh()
 
+    def _on_basis_changed(self, basis: str) -> None:
+        if self._building:
+            return
+        if not self._auxjk_custom:
+            self.combo_auxjk.blockSignals(True)
+            self.combo_auxjk.setCurrentText(default_auxjk(basis))
+            self.combo_auxjk.blockSignals(False)
+        self._refresh()
+
+    def _on_auxjk_changed(self, text: str) -> None:
+        if self._building:
+            return
+        cleaned = text.strip()
+        self._auxjk_custom = bool(cleaned) and cleaned != default_auxjk(self.combo_basis.currentText())
+        self._refresh()
+
     # ------------------------------------------------------------------ refresh / save
     def _refresh(self) -> None:
         if self._building:
             return
         self._update_orca_target_ui()
+        g_errs = gpu_errors(self.combo_method.currentText().strip(), self._resolved_orca_version)
+        gpu_allowed = not g_errs
+        self.chk_use_gpu.setEnabled(gpu_allowed)
+        if gpu_allowed:
+            self.chk_use_gpu.setToolTip("")
+        else:
+            self.chk_use_gpu.setToolTip("\n".join(tr("iss." + code, **params) for code, params in g_errs))
+            if self.chk_use_gpu.isChecked():
+                self.chk_use_gpu.blockSignals(True)
+                self.chk_use_gpu.setChecked(False)
+                self.chk_use_gpu.blockSignals(False)
+        gpu_on = gpu_allowed and self.chk_use_gpu.isChecked()
+        self.combo_auxjk.setEnabled(gpu_on)
+        self.lbl_gpu_warn.setVisible(gpu_on)
         spec = self.spec()
         info = METHOD_BY_KEYWORD.get(spec.method.upper())
         composite = info.composite if info is not None else False
@@ -1155,7 +1211,10 @@ class JobSetupDialog(QDialog):
         text = read_text(path)
         rb = spec_from_input_text(text, base_dir=Path(path).parent, stem=Path(path).stem)
         tpl = InputTemplate(Path(path).name, {k: getattr(rb.spec, k) for k in TEMPLATE_FIELDS})
-        self._load_spec(apply_template(self.spec(), tpl))
+        merged = apply_template(self.spec(), tpl)
+        merged.use_gpu = rb.spec.use_gpu
+        merged.auxjk = rb.spec.auxjk
+        self._load_spec(merged)
         self.combo_tpl.setCurrentIndex(0)
         self._refresh()
         self._show_notes([("rb.read_from", {"name": Path(path).name}), *rb.notes])

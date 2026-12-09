@@ -18,7 +18,13 @@ from orcanvas.inputgen.catalog import (
     OPT_CONVERGENCE_TASKS,
     TASKS,
 )
-from orcanvas.inputgen.versions import has_pal_groups
+from orcanvas.inputgen.versions import (
+    available,
+    default_auxjk,
+    has_pal_groups,
+    is_range_separated,
+    target_major,
+)
 
 
 @dataclass
@@ -108,6 +114,10 @@ class JobSpec:
     embedding: str = ""                   # "" (electrostatic, ORCA's default) | mechanical
     #: Target ORCA version (e.g. "7.0.0", "7", "6"); carried for version-aware input generation
     orca_version: str = ""
+    #: ORCA 7 GPU acceleration (NVIDIA cuEST, RI-JK only)
+    use_gpu: bool = False
+    #: JK auxiliary basis for RI-JK / GPU runs ("" = versions.default_auxjk(basis))
+    auxjk: str = ""
 
 
 @dataclass
@@ -127,6 +137,64 @@ def _electron_count(mol: Molecule, charge: int) -> int:
 
 #: warn when ORCA would ask for more than this share of the machine's memory
 MEMORY_WARN_FRACTION = 0.6
+
+#: Method families allowed with ORCA 7 GPU RI-JK acceleration (HF and single-reference DFT SCF).
+GPU_ALLOWED_FAMILIES: frozenset[str] = frozenset({"hf", "dft_hybrid", "dft_meta", "dft_gga"})
+_RIJK_WORDS: frozenset[str] = frozenset({"RI-JK", "RIJK"})
+_GPU_CONFLICT_RI_WORDS: frozenset[str] = frozenset({
+    "RIJCOSX",
+    "COSX26",
+    "COSX",
+    "RIJONX",
+    "RI",
+    "RIJ",
+    "RI-J",
+    "SPLIT-RI-J",
+    "SPLITRIJ",
+    "NORI",
+    "NO-RI",
+    "NORIJ",
+    "NORIJK",
+    "NORIJCOSX",
+})
+
+
+def _is_gpu_conflict_ri(word: str) -> bool:
+    up = word.upper()
+    return up in _GPU_CONFLICT_RI_WORDS or up.startswith(("NORI", "NO-RI"))
+
+
+def _gpu_conflicting_keywords(extra_keywords: str) -> list[str]:
+    text = extra_keywords.strip().lstrip("!").strip()
+    return [tok for tok in text.split() if _is_gpu_conflict_ri(tok)]
+
+
+def _gpu_active(spec: JobSpec) -> bool:
+    return spec.use_gpu and available("useGPU", target_major(spec.orca_version))
+
+
+def resolved_auxjk(spec: JobSpec) -> str:
+    """JK auxiliary basis for RI-JK / GPU runs (explicit ``spec.auxjk`` or default for ``spec.basis``)."""
+    return spec.auxjk.strip() or default_auxjk(spec.basis)
+
+
+def gpu_errors(method: str, orca_version: str) -> list[tuple[str, dict]]:
+    """Return ``[(issue_code, params), ...]`` explaining why GPU use is not allowed."""
+    errs: list[tuple[str, dict]] = []
+    if not available("useGPU", target_major(orca_version)):
+        errs.append(("gpu_needs_orca7", {}))
+    if is_range_separated(method):
+        errs.append(("gpu_range_separated", {"method": method}))
+    else:
+        info = METHOD_BY_KEYWORD.get(method.strip().upper())
+        if info is not None:
+            if info.family not in GPU_ALLOWED_FAMILIES:
+                errs.append(("gpu_unsupported_method", {"method": method}))
+        else:
+            up = method.strip().upper()
+            if up.endswith("-3C") or up.startswith(("DLPNO", "XTB", "GFN", "RI-MP2", "MP2", "CCSD")):
+                errs.append(("gpu_unsupported_method", {"method": method}))
+    return errs
 
 
 def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
@@ -229,6 +297,14 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
     issues.extend(Issue(lv, code, params) for lv, code, params in
                   _ms_issues(spec, mol.natoms if mol is not None else None, base=index_base, **ms_kw))
     issues.extend(_block_issues(spec))
+    if spec.use_gpu:
+        for code, params in gpu_errors(spec.method, spec.orca_version):
+            issues.append(Issue("error", code, params))
+        if _gpu_active(spec):
+            dropped = _gpu_conflicting_keywords(spec.extra_keywords)
+            if dropped:
+                issues.append(Issue("warning", "gpu_dropped_ri", {"words": " ".join(dropped)}))
+        issues.append(Issue("warning", "gpu_note"))
     if spec.nprocs < 1:
         issues.append(Issue("error", "bad_nprocs", {"nprocs": spec.nprocs}))
     if spec.maxcore_mb < 100:
@@ -313,6 +389,7 @@ _GENERATED_BLOCKS: dict[str, tuple[str, ...] | None] = {
     "md": ("md",), "geom": ("scan", "optts_freq", *CONSTRAINT_TASKS), "freq": FREQ_TASKS,
 }
 _GENERATED_MULTISCALE = ("qmmm",)
+_GENERATED_GPU = ("basis", "method")
 
 
 def _block_issues(spec: JobSpec) -> list[Issue]:
@@ -329,6 +406,9 @@ def _block_issues(spec: JobSpec) -> list[Issue]:
             issues.append(Issue("error", "blocks_unclosed", {"name": b.name}))
         tasks = _GENERATED_BLOCKS.get(b.name, ())
         if b.name in _GENERATED_MULTISCALE and spec.multiscale:
+            issues.append(Issue("info", "blocks_merged", {"name": b.name}))
+            continue
+        if b.name in _GENERATED_GPU and _gpu_active(spec):
             issues.append(Issue("info", "blocks_merged", {"name": b.name}))
             continue
         if b.name in ("pal", "maxcore"):
@@ -356,6 +436,9 @@ def keyword_line(spec: JobSpec) -> str:
             disp = info.default_dispersion if info is not None else ""
         if disp and disp != "none":
             words.append(disp)
+    gpu_on = _gpu_active(spec)
+    if gpu_on:
+        words.append("RI-JK")
     if spec.solvation in ("CPCM", "SMD"):
         words.append(f"{spec.solvation}({spec.solvent})")
     task_words = list(TASKS.get(spec.task, ()))
@@ -368,7 +451,12 @@ def keyword_line(spec: JobSpec) -> str:
         words.append(spec.grid)
     extra = spec.extra_keywords.strip().lstrip("!").strip()
     if extra:
-        words.append(extra)
+        if gpu_on:
+            kept = [tok for tok in extra.split() if not _is_gpu_conflict_ri(tok) and tok.upper() not in _RIJK_WORDS]
+            if kept:
+                words.append(" ".join(kept))
+        else:
+            words.append(extra)
     return "! " + " ".join(words)
 
 
@@ -489,6 +577,15 @@ def block_body(b: Block) -> list[str]:
     return [ln if ln.startswith((" ", "\t")) else "  " + ln for ln in body if ln.strip()]
 
 
+def _gpu_blocks(spec: JobSpec) -> list[list[str]]:
+    if not _gpu_active(spec):
+        return []
+    return [
+        ["%basis", f'  AUXJK "{resolved_auxjk(spec)}"', "end"],
+        ["%method", "  UseGPU true", "end"],
+    ]
+
+
 def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
     """Return the full text of an ORCA input file for ``spec`` and ``mol``.
 
@@ -508,7 +605,7 @@ def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
         out.append(f"%pal nprocs {max(1, spec.nprocs)} end")
     if "maxcore" not in user_names:
         out.append(f"%maxcore {max(100, spec.maxcore_mb)}")
-    generated: list[list[str]] = []
+    generated: list[list[str]] = list(_gpu_blocks(spec))
     if spec.task == "tddft":
         generated.append([
             "%tddft",
@@ -522,12 +619,16 @@ def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
     for lines in (_geom_block(spec), _freq_block(spec), _task_blocks(spec, stem), qmmm_block(spec)):
         if lines:
             generated.append(lines)
-    users = {b.name: b for b in user_blocks if b.name not in ("pal", "maxcore")}
+    users: dict[str, list[Block]] = {}
+    for b in user_blocks:
+        if b.name not in ("pal", "maxcore"):
+            users.setdefault(b.name, []).append(b)
     merged: set[str] = set()
     for lines in generated:
         name = lines[0][1:].split()[0].lower()
         if name in users:            # the user's lines go inside the form's block, after its own
-            lines = [*lines[:-1], *block_body(users[name]), "end"]
+            extra_lines = [ln for b in users[name] for ln in block_body(b)]
+            lines = [*lines[:-1], *extra_lines, "end"]
             merged.add(name)
         out.extend(lines)
     out.extend(b.text for b in user_blocks if not b.after_coords and b.name not in merged)

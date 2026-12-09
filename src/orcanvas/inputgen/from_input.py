@@ -257,6 +257,28 @@ def _stripped_body(b: Block, name: str) -> list[str]:
     return [ln.strip() for ln in _ATOM_LIST_RE.sub(canon, "\n".join(lines)).splitlines()]
 
 
+_USEGPU_TRUE_RE = re.compile(r"^usegpu\s+true$", re.IGNORECASE)
+_AUXJK_RE = re.compile(r'^auxjk\s+(?:"([^"]+)"|\'([^\']+)\')$', re.IGNORECASE)
+
+
+def _read_gpu(by_name: dict[str, Block], extra: list[str], spec: JobSpec) -> None:
+    """``! ... RI-JK`` (or ``RIJK``) + ``%method UseGPU true`` -> ``use_gpu=True``, ``auxjk`` from ``%basis``."""
+    if "method" not in by_name:
+        return
+    if not any(w.upper() in ("RI-JK", "RIJK") for w in extra):
+        return
+    if not any(_USEGPU_TRUE_RE.match(" ".join(ln.split())) for ln in _lines(by_name["method"])):
+        return
+    spec.use_gpu = True
+    extra[:] = [w for w in extra if w.upper() not in ("RI-JK", "RIJK")]
+    if "basis" in by_name:
+        for ln in _lines(by_name["basis"]):
+            m = _AUXJK_RE.match(" ".join(ln.split()))
+            if m:
+                spec.auxjk = m.group(1) or m.group(2) or ""
+                break
+
+
 def _read_geom(b: Block, spec: JobSpec) -> None:
     """Scan / Constraints sub-blocks, each taken only when every line in it is understood."""
     lines = _lines(b)
@@ -499,7 +521,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
             if m and not saw_maxcore:
                 spec.maxcore_mb, saw_maxcore = int(m.group(1)), True
                 continue
-        elif b.name in ("tddft", "irc", "md", "neb", "geom", "freq", "qmmm") and b.name not in by_name:
+        elif b.name in ("tddft", "irc", "md", "neb", "geom", "freq", "qmmm", "basis", "method") and b.name not in by_name:
             by_name[b.name] = b
             continue
         raw_blocks.append(b.text)
@@ -557,6 +579,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
         _read_geom(by_name["geom"], spec)
         if spec.scans and spec.task in ("opt",):
             spec.task = "scan"
+    _read_gpu(by_name, extra, spec)
 
     def demote_task() -> None:
         nonlocal extra, task_words
@@ -569,7 +592,8 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
     for _ in range(6):
         gen = _generated_bodies(spec)
         bad = next((n for n, lines in gen.items()
-                    if _subtract(_stripped_body(by_name[n], n) if n in by_name else [], lines) is None),
+                    if not (spec.use_gpu and n == "basis" and not spec.auxjk)
+                    and _subtract(_stripped_body(by_name[n], n) if n in by_name else [], lines) is None),
                    None)
         if bad is None:
             break
@@ -586,8 +610,10 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
         if name == "pal":
             continue
         if name in gen:
-            rest = _subtract(_stripped_body(b, name), gen[name]) or []
-            if rest:
+            rest = _subtract(_stripped_body(b, name), gen[name])
+            if rest is None:
+                leftovers.append(b.text)
+            elif rest:
                 leftovers.append("\n".join([f"%{b.lines[0].strip()[1:].split()[0]}", *("  " + r for r in rest), "end"]))
         else:
             leftovers.append(b.text)
