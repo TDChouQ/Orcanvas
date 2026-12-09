@@ -333,3 +333,16 @@ def test_remote_profiles_dialog_detects_and_stores_orca_version(qtbot):
     assert dlg2.lbl_orca_ver.isHidden()
     dlg2._accept()
     assert dlg2.profiles[0].orca_version == "6"
+
+
+def test_settings_dialog_install_list_shows_several_rows(qtbot):
+    """The installation list is tall enough for about four entries (three were cut to two before)."""
+    set_language("en")
+    installs = [OrcaInstall(name=f"ORCA {i}", tool=ToolConfig(mode="native", path=f"/opt/o{i}/orca"), version="7.0.0")
+                for i in range(3)]
+    dlg = SettingsDialog(Settings(orca_installs=installs, default_orca=installs[0].id), distros=["Ubuntu"],
+                         initial_tab=1)
+    qtbot.addWidget(dlg)
+    row = dlg.orca_list.fontMetrics().height() + 8
+    assert dlg.orca_list.minimumHeight() >= 4 * row
+    assert dlg.orca_list.maximumHeight() >= dlg.orca_list.minimumHeight()

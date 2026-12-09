@@ -487,7 +487,10 @@ class SettingsDialog(QDialog):
         orca_sec_lay.setSpacing(6)
 
         self.orca_list = QListWidget()
-        self.orca_list.setMaximumHeight(115)
+        # room for about four installations without scrolling, also when the tab is squeezed
+        row = self.orca_list.fontMetrics().height() + 8
+        self.orca_list.setMinimumHeight(4 * row)
+        self.orca_list.setMaximumHeight(max(115, 4 * row + 6))
         orca_sec_lay.addWidget(self.orca_list)
 
         orca_btns = QHBoxLayout()
