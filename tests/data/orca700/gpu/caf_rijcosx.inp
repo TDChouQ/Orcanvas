@@ -1,0 +1,5 @@
+! PBE0 def2-SVP
+%pal nprocs 2 end
+%maxcore 2000
+
+* xyzfile 0 1 caffeine.xyz

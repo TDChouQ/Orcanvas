@@ -1,0 +1,13 @@
+%maxcore 2000
+! XTB2 IRC
+%pal nprocs 1 end
+%irc
+  MaxIter 30
+  Direction forward
+  InitHess calc_numfreq
+end
+* xyz 0 1
+C 0.000000 0.000000 0.000000
+N 0.000000 0.000000 1.190000
+H 1.130000 0.000000 0.620000
+*

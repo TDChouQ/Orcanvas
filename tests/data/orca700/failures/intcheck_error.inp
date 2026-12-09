@@ -1,0 +1,12 @@
+%maxcore 2000
+! HF-3c Opt
+%pal nprocs 2 end
+* xyz 0 1
+O 0.000 0.000 0.000
+H 0.000 0.757 0.586
+H 0.000 -0.757 0.586
+*
+$new_job
+! B3LYP def2-SVP
+%pal nprocs 2 end
+* xyzfile 0 1 intcheck_error.xyz

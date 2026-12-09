@@ -31,3 +31,18 @@ carry the script that made them (`make_*.sh`, reading `ORCA` and `XTBEXE` from t
 | `formats/` | `.gjf`/`.com`, `.mol`/`.sdf` (V2000, V3000), `.mol2`, `.pdb` | other structure formats |
 | `periodic/` | rutile CIF (symmetry), POSCAR, Gaussian `Tv` | periodic structures |
 | `cp2k/` | CP2K MD output pieces | MD trajectories from CP2K |
+
+## ORCA 7.0.0 (`orca700/`)
+
+Real ORCA 7.0.0 runs (Linux CPU build `avx2` and GPU build `cuda12`, in WSL) of the same inputs as the 6.1.1
+fixtures where one exists, with the same replacements (`orcanvas-host`, `/home/user/…`, `/tmp/orcanvas_orca7`).
+Where the 6.1.1 input asked for 4 cores it was run with `%pal nprocs 2`, and inputs without `%maxcore` got
+`%maxcore 2000`; nothing else was changed. Only the files the tests use are kept.
+
+| Folder / files | What it is | Used for |
+|---|---|---|
+| `orca700/h2o_optfreq.*` | the H₂O Opt + Freq of `orca611/h2o_optfreq` | version detection, reading ORCA 7 outputs |
+| `orca700/paths/` | HCN → HNC IRC both ways (with `_IRC_Full_trj.xyz`) and forward only (GFN2-xTB) | the 7.0 `IRC PATH SUMMARY` with its cumulative-displacement column |
+| `orca700/failures/` | `bad_keyword`, `h2o_scf_fail`, `intcheck_error`, `xtb_missing` (XTBEXE pointing nowhere: ORCA 7 ships `otool_xtb`), `killed_opt` (C₂₀H₄₂ HF-3c optimisation killed with SIGKILL after 12 s) | failure reasons |
+| `orca700/methods/m1_cpcm_optfreq.*` | the methods fixture m1 run with 7.0.0 | methods section: ORCA citations |
+| `orca700/gpu/` | caffeine PBE0/def2-SVP single points: RIJCOSX (`caf_rijcosx`), RI-JK on the CPU (`caf_rijk_cpu`), RI-JK with `UseGPU true` (`caf_rijk_gpu`), and RI-JK + EnGrad on the GPU (`caf_engrad_gpu`); `caffeine.xyz` is their structure | RI-JK, GPU and EnGrad recognition |

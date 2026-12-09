@@ -1,0 +1,7 @@
+! PBE0 def2-SVP RI-JK
+%basis AUXJK "def2/JKsmall" end
+%method UseGPU false end
+%pal nprocs 2 end
+%maxcore 2000
+
+* xyzfile 0 1 caffeine.xyz
