@@ -47,4 +47,5 @@ Where the 6.1.1 input asked for 4 cores it was run with `%pal nprocs 2`, and inp
 | `orca700/methods/m1_cpcm_optfreq.*` | the methods fixture m1 run with 7.0.0 | methods section: ORCA citations |
 | `orca700/methods/water_smartscf.out` | H₂O B3LYP/def2-SVP single point with `SmartSCF` | SmartSCF output reading (`SMARTSCF CONVERGED AFTER n MACROITERATIONS`) |
 | `orca700/methods/water_gsolv.out` | H₂O B3LYP/def2-SVP `CPCM(water) GSOLV` | GSOLV solvation free energy block (`E(gas)`, `E(solution)`, `dGsolv`) and Info panel display |
+| `orca700/surff/surff_mol.*` | caffeine `SURFF L-Opt` with `* MolFile`, plus `.xyz` and `_trj.xyz` | SURFF force field, coordinate fallback from sibling `.xyz` / `_trj.xyz` when the `.out` has no coordinate block |
 | `orca700/gpu/` | caffeine PBE0/def2-SVP single points: RIJCOSX (`caf_rijcosx`), RI-JK on the CPU (`caf_rijk_cpu`), RI-JK with `UseGPU true` (`caf_rijk_gpu`), and RI-JK + EnGrad on the GPU (`caf_engrad_gpu`); `caffeine.xyz` is their structure | RI-JK, GPU and EnGrad recognition |

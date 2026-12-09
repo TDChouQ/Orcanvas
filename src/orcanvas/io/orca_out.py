@@ -86,7 +86,7 @@ _SCAN_DEF_RE = re.compile(
     r"(Bond|Angle|Dihedral)\s*\(([^)]+)\)\s*:\s*range\s*=\s*([+-]?\d+(?:\.\d+)?)\s*\.\.\s*([+-]?\d+(?:\.\d+)?)\s*steps\s*=\s*(\d+)",
     re.IGNORECASE,
 )
-_JOB_KEYWORDS = {"SP", "ENGRAD", "FREQ", "NUMFREQ", "MD", "SCAN", "TDDFT", "NMR", "EPR", "CASSCF"}
+_JOB_KEYWORDS = {"SP", "ENGRAD", "FREQ", "NUMFREQ", "MD", "SCAN", "TDDFT", "NMR", "EPR", "CASSCF", "L-OPT"}
 _ERR_TERM_RE = re.compile(r"ORCA finished by error termination in (\S+)")
 _ORCA_ERROR_RE = re.compile(r"Error \(([A-Z_]+)\):\s*(.*)")
 _RIJCOSX_ON_RE = re.compile(r"RIJ-COSX\s*\(HFX calculated with COS-X\)\)?\s*\.+\s*on\b")
@@ -127,6 +127,7 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
     in_scan_header = False
     in_thermo = False
     last_energy_idx: int | None = None
+    all_step_energies: list[float] = []
     # IRC / NEB "PATH SUMMARY" tables are kept as text, so the reaction-path loader does not
     # have to read the whole output a second time
     summary: list[str] = []
@@ -307,6 +308,7 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
                         result.energies[last_energy_idx] = val
                     continue
                 result.final_energy = val
+                all_step_energies.append(val)
                 if pending_energy_idx is not None and result.energies[pending_energy_idx] is None:
                     result.energies[pending_energy_idx] = val
                     last_energy_idx = pending_energy_idx
@@ -574,7 +576,7 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
     # Fallback charge/multiplicity from echoed input if the file ends before SCF setup
     if (result.charge is None or result.multiplicity is None) and result.input_text:
         m_cm = re.search(
-            r"^\s*\*\s*(?:xyz|xyzfile|int|gzmt)\s+([+-]?\d+)\s+(\d+)",
+            r"^\s*\*\s*(?:xyz|xyzfile|int|gzmt|molfile|sdffile)\s+([+-]?\d+)\s+(\d+)",
             result.input_text,
             re.IGNORECASE | re.MULTILINE,
         )
@@ -586,6 +588,8 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
 
     if result.multiscale and result.geometries:
         _keep_whole_system(result, p)
+    elif not result.geometries and all_step_energies:
+        result.step_energies = all_step_energies
     c_val = result.charge if result.charge is not None else 0
     if result.multiscale and result.multiscale_parts.get("charge_total") is not None:
         c_val = int(result.multiscale_parts["charge_total"])

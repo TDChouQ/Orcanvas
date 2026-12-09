@@ -178,12 +178,15 @@ def _same_structure(a: Molecule, symbols: list[str], coords: np.ndarray, tol: fl
 
 def _frames_match_output(frames: list[Frame], result: OrcaResult) -> tuple[bool, str]:
     """Check a sibling trajectory belongs to this output (atom order and energies)."""
-    if not result.geometries:
-        return True, ""
-    ref = result.geometries[0]
-    if [s.lower() for s in frames[0].molecule.symbols] != [s.lower() for s in ref.symbols]:
-        return False, "different atoms"
+    if not frames:
+        return False, "empty"
+    if result.geometries:
+        ref = result.geometries[0]
+        if [s.lower() for s in frames[0].molecule.symbols] != [s.lower() for s in ref.symbols]:
+            return False, "different atoms"
     out_e = [e for e in [*result.energies, *result.step_energies] if e is not None]
+    if not out_e and result.final_energy is not None:
+        out_e = [result.final_energy]
     trj_e = [f.energy for f in frames if f.energy is not None]
     if out_e and trj_e:
         n = min(len(out_e), len(trj_e))
@@ -265,12 +268,15 @@ def _load_orca_output_document(p: Path, progress=None, cancel=None) -> Document:
         for idx, (geom, en) in enumerate(zip(result.geometries, result.energies))
     ]
     # A relaxed scan keeps one converged geometry per point in .allxyz; other jobs keep every
-    # optimisation step in _trj.xyz.
+    # optimisation step in _trj.xyz. When the output has no coordinate block (e.g. ORCA 7 SURFF
+    # L-Opt), also fall back to <stem>.xyz if _trj.xyz is missing.
     candidates = (
         [(base.with_name(f"{base.name}.allxyz"), "allxyz")]
         if scan_params
         else [(base.with_name(f"{base.name}_trj.xyz"), "trj")]
     )
+    if not result.geometries and not scan_params:
+        candidates.append((base.with_name(f"{base.name}.xyz"), "xyz"))
     for sib, what in candidates:
         if not sib.is_file():
             continue
@@ -309,6 +315,33 @@ def _load_orca_output_document(p: Path, progress=None, cancel=None) -> Document:
                 pass
         if not used and len(result.step_energies) > 1:
             notes.append(Note("multiscale_start_only", {}))
+
+    if final_geom is None and not scan_params and frames_source != "xyz":
+        # Output had no coordinate block: prefer the full-precision final structure in <stem>.xyz
+        final_xyz = base.with_name(f"{base.name}.xyz")
+        if final_xyz.is_file():
+            try:
+                xyz_frames, _trunc = read_xyz_ex(final_xyz)
+            except Exception as exc:  # noqa: BLE001
+                notes.append(Note("sibling_unreadable", {"file": final_xyz.name, "error": str(exc)}))
+                xyz_frames = []
+            if xyz_frames:
+                ok, reason = _frames_match_output(xyz_frames, result)
+                if ok and (
+                    not frames
+                    or [s.lower() for s in xyz_frames[-1].molecule.symbols]
+                    == [s.lower() for s in frames[-1].molecule.symbols]
+                ):
+                    final_geom = xyz_frames[-1].molecule
+                elif not ok:
+                    notes.append(Note("sibling_mismatch", {"file": final_xyz.name, "reason": reason}))
+    if not result.geometries:
+        c_val = result.charge if result.charge is not None else 0
+        m_val = result.multiplicity if result.multiplicity is not None else 1
+        if final_geom is not None:
+            final_geom.charge, final_geom.multiplicity = c_val, m_val
+        for fr in frames:
+            fr.molecule.charge, fr.molecule.multiplicity = c_val, m_val
 
     # ---------------------------------------------------------------- vibrations
     vibrations = result.vibrations

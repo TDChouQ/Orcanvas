@@ -51,6 +51,7 @@ from orcanvas.inputgen.builder import (
     gsolv_errors,
     is_dlpno_method,
     is_pno2026_preset,
+    is_surff_method,
     pno2026_errors,
 )
 from orcanvas.inputgen.catalog import (
@@ -237,6 +238,9 @@ class JobSetupDialog(QDialog):
         for p in PNO_PRESETS:
             self.combo_pno_preset.addItem(tr("job.pno_preset.default") if not p else p, p)
         f.addRow(self.lbl_pno_preset, self.combo_pno_preset)
+        self.chk_topology_mol = QCheckBox(tr("job.surff.topology_mol"))
+        self.chk_topology_mol.setToolTip(tr("job.surff.topology_mol_tip"))
+        f.addRow(self.chk_topology_mol)
         self.combo_basis = QComboBox()
         self.combo_basis.setEditable(True)
         self.combo_basis.addItems(BASIS_SETS)
@@ -639,6 +643,7 @@ class JobSetupDialog(QDialog):
         self.combo_basis.currentTextChanged.connect(self._on_basis_changed)
         self.chk_use_gpu.toggled.connect(self._refresh)
         self.chk_gsolv.toggled.connect(self._refresh)
+        self.chk_topology_mol.toggled.connect(self._refresh)
         self.combo_auxjk.currentTextChanged.connect(self._on_auxjk_changed)
         for w in (self.spin_charge, self.spin_mult, self.spin_nprocs, self.spin_maxcore, self.spin_nroots):
             w.valueChanged.connect(self._refresh)
@@ -784,6 +789,7 @@ class JobSetupDialog(QDialog):
             self.combo_task.setCurrentIndex(max(0, self.combo_task.findData(spec.task)))
             self.combo_method.setCurrentText(spec.method)
             self.combo_pno_preset.setCurrentIndex(max(0, self.combo_pno_preset.findData(spec.pno_preset)))
+            self.chk_topology_mol.setChecked(spec.topology_from_mol)
             self.combo_basis.setCurrentText(spec.basis)
             self.combo_disp.setCurrentIndex(max(0, self.combo_disp.findData(spec.dispersion)))
             self.combo_solv.setCurrentIndex(max(0, self.combo_solv.findData(spec.solvation)))
@@ -861,7 +867,7 @@ class JobSetupDialog(QDialog):
             method=self.combo_method.currentText().strip(),
             basis=self.combo_basis.currentText().strip(),
             dispersion=str(self.combo_disp.currentData()),
-            solvation=str(self.combo_solv.currentData()),
+            solvation=str(self.combo_solv.currentData()) if self.combo_solv.isEnabled() else "none",
             solvent=self.combo_solvent.currentText().strip(),
             gsolv=self.chk_gsolv.isEnabled() and self.chk_gsolv.isChecked(),
             charge=self.spin_charge.value(),
@@ -903,6 +909,7 @@ class JobSetupDialog(QDialog):
             orca_version=self._resolved_orca_version,
             use_gpu=self.chk_use_gpu.isEnabled() and self.chk_use_gpu.isChecked(),
             auxjk=self.combo_auxjk.currentText().strip() if self._auxjk_custom else "",
+            topology_from_mol=self.chk_topology_mol.isEnabled() and self.chk_topology_mol.isChecked(),
             **self._ms_fields(),
         )
 
@@ -1081,6 +1088,14 @@ class JobSetupDialog(QDialog):
             if task_item is not None:
                 task_item.setEnabled(dhs_allowed)
                 task_item.setToolTip("" if dhs_allowed else tr("iss.dhs_needs_orca7"))
+        surff_allowed = available("surff", target_major(self._resolved_orca_version))
+        surff_idx = self.combo_method.findText("SURFF", Qt.MatchFlag.MatchFixedString)
+        if surff_idx >= 0:
+            method_model = self.combo_method.model()
+            method_item = method_model.item(surff_idx) if hasattr(method_model, "item") else None
+            if method_item is not None:
+                method_item.setEnabled(surff_allowed)
+                method_item.setToolTip("" if surff_allowed else tr("iss.surff_needs_orca7"))
         smartscf_allowed = available("smartscf", target_major(self._resolved_orca_version))
         self.combo_scf_solver.setEnabled(smartscf_allowed)
         if smartscf_allowed:
@@ -1154,9 +1169,13 @@ class JobSetupDialog(QDialog):
             self.combo_pno_preset.blockSignals(True)
             self.combo_pno_preset.setCurrentIndex(0)
             self.combo_pno_preset.blockSignals(False)
+        surff_on = is_surff_method(self.combo_method.currentText().strip())
+        self.chk_topology_mol.setVisible(surff_on)
+        self.chk_topology_mol.setEnabled(surff_on)
+        self.combo_solv.setEnabled(not surff_on)
         gs_errs = gsolv_errors(
             orca_version=self._resolved_orca_version,
-            solvation=str(self.combo_solv.currentData() or "none"),
+            solvation=str(self.combo_solv.currentData() or "none") if not surff_on else "none",
             solvent=self.combo_solvent.currentText().strip(),
             task=str(self.combo_task.currentData() or "sp"),
             method=self.combo_method.currentText().strip(),
@@ -1178,7 +1197,7 @@ class JobSetupDialog(QDialog):
         composite = info.composite if info is not None else False
         self.combo_basis.setEnabled(not composite)
         self.combo_disp.setEnabled(not composite)
-        self.combo_solvent.setEnabled(spec.solvation != "none")
+        self.combo_solvent.setEnabled(not surff_on and spec.solvation != "none")
         self.grp_tddft.setVisible(spec.task == "tddft")
         self.grp_scan.setVisible(spec.task == "scan")
         self.grp_irc.setVisible(spec.task == "irc")
@@ -1230,7 +1249,7 @@ class JobSetupDialog(QDialog):
             self.lbl_ms.setText(msg)
         else:
             self.lbl_ms.setText(tr("job.ms.off_hint"))
-        self.combo_optconv.setEnabled(spec.task in OPT_CONVERGENCE_TASKS)
+        self.combo_optconv.setEnabled(spec.task in OPT_CONVERGENCE_TASKS and not surff_on)
         self.spin_md_tau.setEnabled(spec.md_thermostat != "none")
         total_fs = spec.md_steps * spec.md_timestep_fs
         self.lbl_md_total.setText(tr("job.md.total", t=total_fs / 1000.0, frames=spec.md_steps // spec.md_dump_stride + 1))
@@ -1442,7 +1461,7 @@ class JobSetupDialog(QDialog):
 
                     shutil.copyfile(src, dest)       # ORCA reads it next to the input
                     spec.ff_file = str(dest)
-            aux = auxiliary_files(spec, p.stem)
+            aux = auxiliary_files(spec, p.stem, self._mol)
             fu_name = followup_name(p.stem)
             if self.chk_edit_text.isChecked() and FOLLOWUP_LINK not in self.preview.toPlainText():
                 aux.pop(fu_name, None)          # the typed text no longer points to a follow-up

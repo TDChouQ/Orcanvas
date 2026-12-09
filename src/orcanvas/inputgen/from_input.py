@@ -31,6 +31,7 @@ from orcanvas.inputgen.builder import (
     block_body,
     followup_name,
     is_dlpno_method,
+    is_surff_method,
 )
 from orcanvas.inputgen.catalog import (
     BASIS_SETS,
@@ -383,7 +384,7 @@ def _generated_bodies(spec: JobSpec) -> dict[str, list[str]]:
 
     probe = replace(spec, extra_blocks="")
     text = build_input(probe, Molecule(["H"], np.zeros((1, 3))), stem="x")
-    head = text.split("\n* xyz", 1)[0]
+    head = re.split(r"(?m)^\*\s", text, maxsplit=1)[0]
     body = [ln for ln in head.splitlines() if not ln.startswith(("!", "#"))]
     return {b.name: [ln.strip() for ln in block_body(b)] for b in split_blocks("\n".join(body))[0]
             if b.name not in ("pal", "maxcore")}
@@ -437,6 +438,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
     after: list[str] = []          # text after the coordinates (%eprnmr …)
     in_coords = False
     seen_coords = False
+    ext_coord: tuple[str, str] | None = None
     for raw in text.splitlines():
         line = raw.rstrip()
         s = line.strip()
@@ -464,7 +466,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
                 in_coords = True
             elif parts and parts[0].lower() in ("molfile", "sdffile"):
                 fname = " ".join(parts[3:]).strip().strip("\"'") if len(parts) >= 4 else ""
-                notes.append(("rb.external_coords", {"format": parts[0], "file": fname or "?"}))
+                ext_coord = (parts[0], fname)
             seen_coords = True
             continue
         (after if seen_coords else block_lines).append(line)
@@ -540,6 +542,18 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
     if spec.solvation == "CPCM" and any(w.upper() == "GSOLV" for w in extra):
         spec.gsolv = True
         extra = [w for w in extra if w.upper() != "GSOLV"]
+    if is_surff_method(spec.method) and not task_words:
+        l_opt = next((w for w in extra if w.upper() == "L-OPT"), None)
+        if l_opt is not None:
+            task_words.append("OPT")
+            spelled["OPT"] = l_opt
+            extra = [w for w in extra if w.upper() != "L-OPT"]
+    if ext_coord is not None:
+        fmt, fname = ext_coord
+        if fmt.lower() == "molfile" and is_surff_method(spec.method):
+            spec.topology_from_mol = True
+        else:
+            notes.append(("rb.external_coords", {"format": fmt, "file": fname or "?"}))
     if spec.dispersion == "none" and not (method_info and method_info.default_dispersion):
         spec.dispersion = "auto"                          # same output, nicer in the form
 
@@ -571,7 +585,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
 
     # ---- task (TightOpt & co. stand for Opt when no other optimisation keyword is there)
     words_set = set(task_words)
-    level_as_opt = bool(opt_levels) and not ({"OPT", "OPTTS"} & words_set)
+    level_as_opt = bool(opt_levels) and not ({"OPT", "OPTTS"} & words_set) and not is_surff_method(spec.method)
     if level_as_opt:
         words_set.add("OPT")
     if not words_set and "tddft" in by_name:

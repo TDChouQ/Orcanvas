@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
-
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from orcanvas.core.molecule import Molecule
 from orcanvas.inputgen.blocks import Block, split_blocks
@@ -21,6 +22,7 @@ from orcanvas.inputgen.catalog import (
     PNO_2026_PRESETS,
     PNO_PRESETS,
     SCF_SOLVERS,
+    SURFF_TASKS,
     TASKS,
 )
 from orcanvas.inputgen.versions import (
@@ -136,6 +138,8 @@ class JobSpec:
     use_gpu: bool = False
     #: JK auxiliary basis for RI-JK / GPU runs ("" = versions.default_auxjk(basis))
     auxjk: str = ""
+    #: ORCA 7 SURFF: write perceived bonds to <stem>.mol and use * MolFile instead of inline coordinates
+    topology_from_mol: bool = False
 
 
 @dataclass
@@ -221,12 +225,23 @@ def _scf_solver_active(spec: JobSpec) -> bool:
     return spec.scf_solver in SCF_SOLVERS[1:] and available("smartscf", target_major(spec.orca_version))
 
 
+def is_surff_method(method: str) -> bool:
+    """True when ``method`` is the ORCA 7 SURFF force field."""
+    return method.strip().upper() == "SURFF"
+
+
+def _molfile_active(spec: JobSpec) -> bool:
+    """True when the builder writes ``* MolFile <c> <m> <stem>.mol`` and an auxiliary ``.mol`` file."""
+    return is_surff_method(spec.method) and spec.topology_from_mol
+
+
 def _gsolv_active(spec: JobSpec) -> bool:
     """True when the builder adds ``GSOLV`` to the ``!`` line (ORCA 7 + CPCM)."""
     return (
         spec.gsolv
         and available("moist", target_major(spec.orca_version))
         and spec.solvation == "CPCM"
+        and not is_surff_method(spec.method)
     )
 
 
@@ -273,6 +288,8 @@ def gsolv_errors(
         errs.append(("gsolv_no_multiscale", {}))
     if _is_xtb_method(method):
         errs.append(("gsolv_no_xtb", {"method": method}))
+    if is_surff_method(method):
+        errs.append(("gsolv_no_surff", {}))
     return errs
 
 
@@ -451,6 +468,16 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
             issues.append(Issue("error", "bad_nroots", {"nroots": spec.nroots}))
     if spec.task == "goat" or spec.method.upper() == "XTB":
         issues.append(Issue("warning", "needs_xtb"))
+    if is_surff_method(spec.method):
+        if not available("surff", target_major(spec.orca_version)):
+            issues.append(Issue("error", "surff_needs_orca7"))
+        if spec.task not in SURFF_TASKS:
+            issues.append(Issue("error", "surff_unsupported_task", {"task": spec.task}))
+        issues.append(Issue("info", "surff_fixed_topology"))
+        if spec.topology_from_mol:
+            issues.append(Issue("info", "surff_mol_bonds_note"))
+            if mol is not None and mol.natoms > 999:
+                issues.append(Issue("error", "surff_mol_too_large", {"n": mol.natoms}))
     if spec.task in ("neb_ts", "neb_ci", "dhs_ts") and mol is not None and mol.natoms:
         if spec.neb_product is None:
             issues.append(Issue("error", "dhs_no_product" if spec.task == "dhs_ts" else "neb_no_product"))
@@ -569,6 +596,9 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
         orca7_words = needs_orca7(_text_for_version_check(spec, mol))
         if spec.task == "dhs_ts":
             orca7_words = [w for w in orca7_words if w.upper() not in ("DHS-TS", "%DHS")]
+        if is_surff_method(spec.method):
+            drop = {"SURFF", "MOLFILE"} if spec.topology_from_mol else {"SURFF"}
+            orca7_words = [w for w in orca7_words if w.upper() not in drop]
         if orca7_words:
             issues.append(Issue("warning", "orca7_syntax_on_orca6", {"words": ", ".join(orca7_words)}))
     if spec.nprocs < 1:
@@ -690,6 +720,7 @@ def keyword_line(spec: JobSpec) -> str:
     """The ``!`` line for ``spec``."""
     info = METHOD_BY_KEYWORD.get(spec.method.upper())
     composite = info.composite if info is not None else False
+    surff = is_surff_method(spec.method)
     # ORCA switches to UHF/UKS by itself when the multiplicity is not 1.
     from orcanvas.inputgen.multiscale import keyword as _ms_keyword
 
@@ -709,12 +740,14 @@ def keyword_line(spec: JobSpec) -> str:
     rijk_on = _rijk_active(spec)
     if rijk_on:
         words.append("RI-JK")
-    if spec.solvation in ("CPCM", "SMD"):
+    if not surff and spec.solvation in ("CPCM", "SMD"):
         words.append(f"{spec.solvation}({spec.solvent})")
     if _gsolv_active(spec):
         words.append("GSOLV")
     task_words = list(TASKS.get(spec.task, ()))
-    if spec.opt_convergence != "default" and spec.task in OPT_CONVERGENCE_TASKS:
+    if surff and spec.task == "opt":
+        task_words = ["L-Opt"]
+    elif spec.opt_convergence != "default" and spec.task in OPT_CONVERGENCE_TASKS:
         task_words = [spec.opt_convergence if w == "Opt" else w for w in task_words]
     words.extend(task_words)
     if spec.scf != "default":
@@ -789,7 +822,8 @@ def aux_file_names(stem: str) -> dict[str, str]:
     # DHS gets its own name: ORCA 7.0.0 removes "<basename>_product.xyz" at the end of a DHS run
     # (the name of its own product sub-job), which would delete the user's end point
     return {"product": f"{stem}_product.xyz", "ts_guess": f"{stem}_ts_guess.xyz",
-            "md_traj": f"{stem}_traj.xyz", "dhs_product": f"{stem}_dhs_end.xyz"}
+            "md_traj": f"{stem}_traj.xyz", "dhs_product": f"{stem}_dhs_end.xyz",
+            "mol": f"{stem}.mol"}
 
 
 def _xyz_text(mol: Molecule, comment: str) -> str:
@@ -798,14 +832,26 @@ def _xyz_text(mol: Molecule, comment: str) -> str:
     return "\n".join(rows) + "\n"
 
 
-def auxiliary_files(spec: JobSpec, stem: str) -> dict[str, str]:
-    """``{file name: text}`` of the files written next to the input: NEB structures and the
-    follow-up single point (``<stem>_sp.inp``)."""
+def _mol_text(mol: Molecule, name: str) -> str:
+    """Serialize ``mol`` as an MDL Molfile (``.mol``) via :func:`write_structure`."""
+    from orcanvas.io.structure_formats import write_structure
+
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp) / name
+        write_structure(dest, [mol])
+        return dest.read_text(encoding="utf-8")
+
+
+def auxiliary_files(spec: JobSpec, stem: str, mol: Molecule | None = None) -> dict[str, str]:
+    """``{file name: text}`` of the files written next to the input: NEB/DHS structures,
+    SURFF ``<stem>.mol`` topology file, and the follow-up single point (``<stem>_sp.inp``)."""
     names = aux_file_names(stem)
     out: dict[str, str] = {}
     fu = followup_input(spec, stem)
     if fu:
         out[followup_name(stem)] = fu
+    if _molfile_active(spec) and mol is not None and mol.natoms > 0:
+        out[names["mol"]] = _mol_text(mol, names["mol"])
     if spec.task in ("neb_ts", "neb_ci"):
         if spec.neb_product is not None:
             out[names["product"]] = _xyz_text(spec.neb_product, "NEB end point (product), written by Orcanvas")
@@ -919,10 +965,13 @@ def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
             merged.add(name)
         out.extend(lines)
     out.extend(b.text for b in user_blocks if not b.after_coords and b.name not in merged)
-    out.append(f"* xyz {spec.charge} {spec.multiplicity}")
-    for sym, (x, y, z) in zip(mol.symbols, mol.coords):
-        out.append(f"  {sym:<3s} {x:14.8f} {y:14.8f} {z:14.8f}")
-    out.append("*")
+    if _molfile_active(spec):
+        out.append(f"* MolFile {spec.charge} {spec.multiplicity} {aux_file_names(stem)['mol']}")
+    else:
+        out.append(f"* xyz {spec.charge} {spec.multiplicity}")
+        for sym, (x, y, z) in zip(mol.symbols, mol.coords):
+            out.append(f"  {sym:<3s} {x:14.8f} {y:14.8f} {z:14.8f}")
+        out.append("*")
     out.extend(b.text for b in user_blocks if b.after_coords)
     if spec.trailing.strip():
         out += ["", spec.trailing.strip("\n")]

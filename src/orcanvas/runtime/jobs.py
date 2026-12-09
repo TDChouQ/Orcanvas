@@ -222,7 +222,7 @@ def build_job_command(cfg: ToolConfig, inp: PurePath, low_priority: bool = False
     raise JobError("bad_mode", cfg.mode)
 
 
-_COORD_LINE = re.compile(r"^\s*\*\s*(?:xyz|xyzfile|int|internal|gzmt|gzmtfile|pdbfile)\b\s+(-?\d+)\s+(\d+)(?:\s+(\S+))?",
+_COORD_LINE = re.compile(r"^\s*\*\s*(?:xyz|xyzfile|int|internal|gzmt|gzmtfile|pdbfile|molfile|sdffile)\b\s+(-?\d+)\s+(\d+)(?:\s+(\S+))?",
                          re.I | re.M)
 
 

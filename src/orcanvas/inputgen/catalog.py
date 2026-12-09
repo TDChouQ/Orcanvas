@@ -13,7 +13,7 @@ from dataclasses import dataclass
 class MethodInfo:
     keyword: str
     #: "dft_hybrid", "dft_gga", "dft_meta", "dft_rsh", "dft_double_hybrid", "composite",
-    #: "hf", "wavefunction", "semiempirical"
+    #: "hf", "wavefunction", "semiempirical", "ff"
     family: str
     #: Composite methods bring their own basis set and dispersion correction.
     composite: bool = False
@@ -49,6 +49,8 @@ METHODS: tuple[MethodInfo, ...] = (
     MethodInfo("DLPNO-CCSD(T)", "wavefunction", excited_states=False),
     # semiempirical tight binding (needs xtb, see manual)
     MethodInfo("XTB", "semiempirical", composite=True, excited_states=False),
+    # force field (ORCA 7 only, fixed topology)
+    MethodInfo("SURFF", "ff", composite=True, excited_states=False),
 )
 
 METHOD_BY_KEYWORD: dict[str, MethodInfo] = {m.keyword.upper(): m for m in METHODS}
@@ -138,6 +140,8 @@ TASKS: dict[str, tuple[str, ...]] = {
 CONSTRAINT_TASKS = ("opt", "opt_freq", "optts_freq", "scan")
 #: tasks supported by ORCA 7 GSOLV solvation free energy (sp, opt, opt_freq; freq requires opt)
 GSOLV_TASKS = ("sp", "opt", "opt_freq")
+#: tasks supported by ORCA 7 SURFF force field (sp and opt via L-Opt)
+SURFF_TASKS = ("sp", "opt")
 
 #: IRC: which way(s) to follow the path from the transition state
 IRC_DIRECTIONS: tuple[str, ...] = ("both", "forward", "backward")

@@ -181,6 +181,10 @@ the default.
   ORCA 7)** next to the solvent for ORCA 7 + `CPCM` single-point, `Opt`, and `Opt + Freq` jobs (no SMD,
   `%cpcm`, TD-DFT, multiscale, or XTB), and the **Info** panel displays the parsed `dGsolv` in Eh and
   kcal/mol.
+- **SURFF force field (`SURFF` / `L-Opt`, ORCA 7)**: **Calculation Setup** offers `SURFF` for ORCA 7 single-point
+  and `L-Opt` geometry optimisations (fixed topology, no basis/dispersion/solvent) with an optional **Read
+  bonds from a .mol file** (`* MolFile`) checkbox; outputs without coordinate blocks fall back to sibling
+  `.xyz` / `_trj.xyz` files.
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
 

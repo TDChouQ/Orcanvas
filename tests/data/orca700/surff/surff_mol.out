@@ -1,0 +1,3426 @@
+
+                                 *****************
+                                 * O   R   C   A *
+                                 *****************
+
+                                             #,                                      
+                                            ###                                      
+                                            ####                                     
+                                            #####                                    
+                                           #######                                   
+                                          #########,                                 
+                                    ,,,#################,,,,                        
+                              ,,#################################,,                 
+                         ,,###########################################,,            
+                      ,##########################################, ''#####,         
+                   ,##############################################,,   '####,       
+                 ,##################################################,,,,####,      
+               ,###########''''            ''''###############################      
+             ,#####''   ,,,,###########,,,,          '''####'''          '####      
+           ,##' ,,,,###########################,,,                        '##       
+          ' ,,###''''                  '''############,,,                           
+        ,,##''                                '''############,,,,       ,,,,,###''  
+     ,##''                                            '''######################'''   
+    '                                                           ''''####''''         
+             ,#######,   #######,   ,#######,      ##          #########            
+            ,#'     '#,  ##    ##  ,#'     '#,    #''#              ,##'            
+            ##       ##  ##   ,#'  ##            #'  '#            ,##'             
+            ##       ##  #######   ##           ,######,          ,##'              
+            '#,     ,#'  ##    ##  '#,     ,#' ,#      #,        ,##'               
+             '#######'   ##     ##  '#######'  #'      '#        ##'                
+
+
+
+                #########################################################
+                #                        -***-                          #
+                #          Department of theory and spectroscopy        #
+                #                                                       #
+                #                      Frank Neese                      #
+                #                                                       #
+                #     Directorship, Architecture, Infrastructure        #
+                #                    SHARK, DRIVERS                     #
+                #        Core code/Algorithms in most modules           #
+                #                                                       #
+                #        Max Planck Institute fuer Kohlenforschung      #
+                #                Kaiser Wilhelm Platz 1                 #
+                #                 D-45470 Muelheim/Ruhr                 #
+                #                      Germany                          #
+                #                                                       #
+                #                  All rights reserved                  #
+                #                        -***-                          #
+                #########################################################
+
+
+                         Program Version 7.0.0  -  RELEASE   -
+                                (GIT: $a31a3a38$)
+                          ($2026-11-30 13:56:33 +0100$)
+
+
+ With contributions from (in alphabetic order):
+[Max-Planck-Institut fuer Kohlenforschung]                               
+  Daniel Aravena         : Magnetic Susceptibility                        
+  Michael Atanasov       : Ab Initio Ligand Field Theory (pilot matlab implementation)
+  Alexander A. Auer      : GIAO ZORA, VPT2 properties, NMR spectrum      
+  Ute Becker             : All parallelization in ORCA, NUMFREQ, NUMCALC 
+  Giovanni Bistoni       : ED, misc. LED, open-shell LED, HFLD           
+  Dmytro Bykov           : pre 5.0 version of the SCF Hessian            
+  Marcos Casanova-Páez   : Triplet and SCS-CIS(D). UHF-(DLPNO)-IP/EA/STEOM-CCSD. UHF-CVS-IP/STEOM-CCSD   
+  Vijay G. Chilkuri      : MRCI spin determinant printing, contributions to CSF-ICE 
+  Pauline Colinet        : FMM embedding                                 
+  Dipayan Datta          : RHF DLPNO-CCSD density                        
+  Achintya Kumar Dutta   : EOM-CC, STEOM-CC                              
+  Nicolas Foglia         : Exact transition moments, OPA infrastructure, MCD improvements    
+  Dmitry Ganyushin       : Spin-Orbit,Spin-Spin,Magnetic field MRCI      
+  Miquel Garcia-Rates    : C-PCM and meta-GGA Hessian, CCSD/C-PCM, Gaussian charge scheme 
+  Tiago L. C. Gouveia    : GS-ROHF, GS-ROCIS                             
+  Yang Guo               : DLPNO-NEVPT2, F12-NEVPT2, CIM, IAO-localization        
+  Andreas Hansen         : Spin unrestricted coupled pair/coupled cluster methods 
+  Ingolf Harden          : AUTO-CI MPn and infrastructure                
+  Benjamin Helmich-Paris : MC-RPA, TRAH-(SCF,CASSCF), AVAS, COSX integrals, SCF dyn. polar., MC-PDFT, srDFT 
+  Lee Huntington         : MR-EOM, pCC                                   
+  Robert Izsak           : Overlap fitted RIJCOSX, COSX-SCS-MP3, EOM     
+  Riya Kayal             : Wick's Theorem for AUTO-CI, AUTO-CI UHF-CCSDT, UHF-CCSDTQ 
+  Emily Kempfer          : AUTO-CI RHF CISDT and CCSDT, approximate NEVPT4
+  Christian Kollmar      : KDIIS, OOCD, Brueckner-CCSD(T), CCSD density, CASPT2, CASPT2-K, improved NEVPT2 
+  Axel Koslowski         : Symmetry handling                             
+  Simone Kossmann        : meta-GGA functionals, TD-DFT gradient, OOMP2, (MP2 Hessian; deprecated post 5.0) 
+  Lucas Lang             : DCDCAS, Hyperfine gauge corrections, ICE-SOC+SSC
+  Marvin Lechner         : AUTO-CI (C++ implementation), FIC-MRCC        
+  Spencer Leger          : CASSCF response                               
+  Dagmar Lenk            : GEPOL surface, SMD, ORCA-2-JSON               
+  Dimitrios Liakos       : Extrapolation schemes; Compound Job, Property file
+  Dimitrios Manganas     : Further ROCIS development; embedding schemes. LFT, Crystal Embedding 
+  Hagen Neugebauer       : wr2SCAN, Native XTB                           
+  Dimitrios Pantazis     : SARC Basis sets                               
+  Anastasios Papadopoulos: AUTO-CI, single reference methods and gradients 
+  Taras Petrenko         : pre 6.0 DFT Hessian and TD-DFT gradient,  ECA, NRVS 
+  Petra Pikulova         : Analytic Raman intensities                    
+  Peter Pinski           : DLPNO-MP2, DLPNO-MP2 Gradient                 
+  Shashank Vittal Rao    : ES-AILFT, MagRelax                            
+  Christoph Reimann      : Effective Core Potentials                     
+  Marius Retegan         : Local ZFS, SOC                                
+  Christoph Riplinger    : Optimizer, TS searches, QM/MM, DLPNO-CCSD(T), (RO)-DLPNO pert. Triples 
+  Michael Roemelt        : Original ROCIS implementation, recursive CI coupling coefficients
+  Masaaki Saitow         : Open-shell DLPNO-CCSD energy and density      
+  Barbara Sandhoefer     : DKH picture change effects                    
+  Yorick L. A. Schmerwitz: GMF and freeze-and-release deltaSCF, NEB S-IDPP initial path                    
+  Kantharuban Sivalingam : AUTOCI/CASSCF, NEVPT2/3/4/x(SD), FIC-MRCI/CEPA, RIC-MRCC.
+  Bernardo de Souza      : ESD, SOC TD-DFT                               
+  Georgi L. Stoychev     : AutoAux, RI-MP2 NMR, DLPNO-MP2 response, X2C  
+  Van Anh Tran           : RI-MP2 g-tensors                              
+  Willem Van den Heuvel  : Paramagnetic NMR                              
+  Zikuan Wang            : NOTCH, Electric field optimization            
+  Frank Wennmohs         : Technical directorship and infrastructure     
+  Hang Xu                : AUTO-CI-Response properties                   
+                                                                         
+[FACCTs GmbH]                                                            
+  Markus Bursch, Nicolas Foglia, Miquel Garcia-Rates, Ingolf Harden, Benjamin Helmich-Paris, Hagen Neugebauer, 
+  Anastasios Papadopoulos, Gianluca Regni, Christoph Riplinger, Bernardo de Souza, Georgi L. Stoychev          
+                                                                         
+  APM, various basis sets, CI-OPT, improved COSX, CrystalPrep, DHS,
+  DLPNO-Multilevel, DOCKER, DRACO, ESD updates, ExtOpt, Fragmentator,
+  FCIDUMP export/import, GIC, GOAT, IRC, LR-CPCM, L-BFGS, MBIS,
+  TDA-TDDFT Hessian, meta-GGA TD-DFT gradient, ML-optimized integration grids,
+  MM, NACMEs, nearIR, NEB, NEB-TS, NL-DFT gradient (VV10),
+  2- and 3-layer ONIOM, openCOSMO-RS interface, Orbital entropy, PSA,
+  Property file improvements, QDPT Driver improvements, QMMM, Crystal-QMMM,
+  RESP, rigid body optimization, SKALA interface, SF, symmetry and pop. for TD-DFT,
+  various functionals, SOLVATOR, SURFF, Wall Potentials
+                                                                         
+[Other institutions]                                                     
+  V. Asgeirsson                 : NEB                                           
+  Christoph Bannwarth           : sTDA-DFT, sTD-DFT, PBEh-3c, B97-3c, D3        
+  Giovanni Bistoni              : ETS/NOCV, ADLD/ADEX, COVALED                  
+  Martin Brehm                  : Molecular dynamics                            
+  Ronald Cardenas               : ETS/NOCV                                      
+  Martina Colucci               : COVALED                                       
+  Sebastian Ehlert              : rSCAN, r2SCAN, r2SCAN-3c, D4, dhf basis sets  
+  Robin Feldmann (Reiher Group) : Pilot Python RIC-MRCC                         
+  Marvin Friede                 : D4 for Fr, Ra, Ac-Lr                          
+  Lars Goerigk                  : TD-DFT with DH, B97 family of functionals     
+  Stefan Grimme                 : VdW corrections, initial TS optimization, DFT functionals, gCP, sTDA/sTD-DF 
+  Waldemar Hujo                 : DFT-NL                                        
+  H. Jonsson                    : NEB                                           
+  Holger Kruse                  : gCP                                           
+  Marcel Mueller                : wB97X-3c, vDZP basis set                      
+  Gianluca Regni                : ADLD/ADEX                                     
+  Tobias Risthaus               : pre 6.0 range-separated hybrid DFT and stability analysis
+  Kalman Szenes (Reiher Group)  : Wick&d interface, Spin-adapted RIC-MRCC       
+  Lukas Wittmann                : k-MP2, wr2SCAN, r2SCAN-DHs, SvdW-DROP, Isodensity-DROP, GOSTSHYP, PV, IEF-PCM, D-PCM, SS(V)PE, LPB, SLIC, Nonlocal-PCM
+                                                                         
+We gratefully acknowledge several colleagues who have allowed us to      
+interface, adapt or use parts of their codes:                            
+  Ed Valeev, F. Pavosevic, A. Kumar             : LibInt (2-el integral package), F12 methods 
+  Garnet Chan, S. Sharma, J. Yang, R. Olivares  : DMRG                   
+  Ulf Ekstrom                                   : XCFun DFT Library      
+  Mihaly Kallay                                 : mrcc  (arbitrary order and MRCC methods)
+  Frank Weinhold                                : gennbo (NPA and NBO analysis)           
+  Simon Mueller                                 : openCOSMO-RS                            
+  Christopher J. Cramer and Donald G. Truhlar   : smd solvation model                     
+  S Lehtola, MJT Oliveira, MAL Marques          : LibXC Library                           
+  Liviu Ungur et al                             : ANISO software                          
+  Lukas Wittmann                                : Modular and Open-source Implicit Solvation Toolkit (MOIST)
+
+
+ Your calculation uses the libint2 library for the computation of 2-el integrals
+ For citations please refer to: http://libint.valeyev.net
+
+ Your ORCA version has been built with support for libXC version: 7.1.2
+ For citations please refer to: https://libxc.gitlab.io
+
+ Your ORCA version has been built with moist version: 1.2.1-alpha
+ For citations please refer to: https://github.com/lukaswittmann/moist
+
+ This ORCA versions uses:
+   CBLAS   interface :  Fast vector & matrix operations
+   LAPACKE interface :  Fast linear algebra routines
+   SCALAPACK package :  Parallel linear algebra routines
+   Shared memory     :  Shared parallel matrices
+   BLAS/LAPACK       :  OpenBLAS 0.3.34  USE64BITINT DYNAMIC_ARCH NO_AFFINITY USE_LOCKING Haswell SINGLE_THREADED
+        Core in use  :  Haswell
+   Copyright (c) 2011-2014, The OpenBLAS Project
+
+
+  ***********************************
+  * Starting time: Wed Dec  9 04:31:54 2026
+  * Host name:     orcanvas-host
+  * Process ID:    644
+  * Working dir.:  /tmp/orcanvas_orca7
+  ***********************************
+
+NOTE: MaxCore=2000 MB was set to SCF,MP2,MDCI,CIPSI,MRCI,RASCI and CIS
+      => If you want to overwrite this, your respective input block should be placed after the MaxCore statement
+
+
+***************************************
+The coordinates will be read from file: caffeine.mol
+***************************************
+
+
+================================================================================
+                                        WARNINGS
+                       Please study these warnings very carefully!
+================================================================================
+
+SURFF: the input file given on the coordinate block already contains
+the topology of the system (.mol or .sdf). This will be kept, 
+and will not be overwritten by SURFF or any other input file given.
+
+WARNING: Geometry Optimization
+  ===> : Switching off AutoStart
+         For restart on a previous wavefunction, please use MOREAD
+
+================================================================================
+                                       INPUT FILE
+================================================================================
+NAME = surff_mol.inp
+|  1> ! SURFF L-Opt
+|  2> %maxcore 2000
+|  3> * MolFile 0 1 caffeine.mol
+|  4>                          ****END OF INPUT****
+================================================================================
+
+                       *****************************
+                       * Geometry Optimization Run *
+                       *****************************
+
+Geometry optimization settings:
+Update method            Update   .... L-BFGS
+Choice of coordinates    CoordSys .... Cartesian
+Initial Hessian          InHess   .... Swart
+Max. no of cycles        MaxIter  .... 72
+
+Convergence Tolerances:
+Energy Change            TolE     ....  5.0000e-06 Eh
+Max. Gradient            TolMAXG  ....  3.0000e-04 Eh/bohr
+RMS Gradient             TolRMSG  ....  1.0000e-04 Eh/bohr
+Max. Displacement        TolMAXD  ....  4.0000e-03 bohr
+RMS Displacement         TolRMSD  ....  2.0000e-03 bohr
+Strict Convergence                .... False
+
+------------------------------------------------------------------------------
+                        ORCA OPTIMIZATION COORDINATE SETUP
+------------------------------------------------------------------------------
+
+The optimization will be done in Cartesian displacement coordinates
+Number of atoms                         .... 24
+Number of degrees of freedom            .... 72
+Constrained atoms:                      
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   1            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp does not exist. Initializing a new force-field.
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+Number of atoms              ... 24
+Total charge                 ... 0
+
+Initializing basic topology  ... done (0.001 sec)
+Finding basic atom types     ... done (0.000 sec)
+Initializing bonds           ... done (0.000 sec)
+Computing density            ... done (0.000 sec)
+Reinitializing bonds         ... done (0.000 sec)
+Finding basic atom types     ... done (0.000 sec)
+Running simple Hueckel calc. ... done (0.000 sec)
+Recomputing density          ... done (0.000 sec)
+Reinitializing bonds         ... done (0.000 sec)
+Finding basic atom types     ... done (0.000 sec)
+Running simple Hueckel calc. ... done (0.000 sec)
+
+Running self-consistent density surrogate (PThresh 1.00e-03):
+-------------------------------------------------------------
+
+  0  Recomputing density          ... density not converged! MaxPDiff 0.338 (0.000 sec)
+     Reinitializing bonds         ... done (0.000 sec)
+     Finding basic atom types     ... done (0.000 sec)
+     Running simple Hueckel calc. ... done (0.000 sec)
+
+  1  Recomputing density          ... density not converged! MaxPDiff 0.009 (0.000 sec)
+     Reinitializing bonds         ... done (0.000 sec)
+     Finding basic atom types     ... done (0.000 sec)
+     Running simple Hueckel calc. ... done (0.000 sec)
+
+  2  Recomputing density          ... density not converged! MaxPDiff 0.003 (0.000 sec)
+     Reinitializing bonds         ... done (0.000 sec)
+     Finding basic atom types     ... done (0.000 sec)
+     Running simple Hueckel calc. ... done (0.000 sec)
+
+  3  Recomputing density          ... density converged! MaxPDiff 0.001 (0.000 sec)
+
+Running self-consistent charges (QThresh 1.00e-03):
+----------------------------------------------------
+
+  0  Computing charges            ... done                                 (0.000 sec)
+  1  Recomputing charges          ... charge converged!     MaxQDiff 0.000 (0.000 sec)
+
+Initializing clusters        ... done (0.000 sec)
+Initializing angles          ... done (0.000 sec)
+Assigning lone pairs         ... done (0.000 sec)
+Initializing torsions        ... done (0.000 sec)
+Initializing impropers       ... done (0.000 sec)
+Initializing polarizability  ... done (0.000 sec)
+Initializing BDEs            ... done (0.000 sec)
+Writing force field file     ... done (0.000 sec)
+Writing topology .mol file   ... done (0.000 sec)
+
+Total time for SURFF initialization: 0.003 sec
+
+Maximum memory used 88 MB
+
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.054099217489
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.011925833    0.016871144   -0.002784838
+   2   N   :    0.037294387    0.024683900   -0.008385431
+   3   C   :   -0.061428833   -0.069197323    0.020095929
+   4   N   :    0.012372991    0.064159351   -0.015100609
+   5   C   :    0.061585336   -0.053541571    0.006903748
+   6   C   :   -0.041040208    0.005214081    0.002097538
+   7   C   :    0.057780774   -0.018416199   -0.000517810
+   8   O   :   -0.007717251   -0.007593063    0.002276130
+   9   N   :    0.000972526    0.009365789   -0.002123742
+  10   C   :   -0.002728682    0.001601206   -0.000144419
+  11   C   :   -0.062708324    0.011722718    0.002368871
+  12   O   :    0.019915682   -0.006405477   -0.000161947
+  13   N   :   -0.008418062    0.024523717   -0.004725900
+  14   C   :   -0.000555801   -0.002535221    0.000610458
+  15   H   :   -0.000243957   -0.000466097   -0.000338262
+  16   H   :   -0.000167923   -0.000256203    0.000549957
+  17   H   :   -0.002065321    0.001075059   -0.000073457
+  18   H   :    0.002275520   -0.001196354    0.000083220
+  19   H   :    0.000302490   -0.000094359   -0.000905023
+  20   H   :    0.000437059    0.000279007    0.000809282
+  21   H   :    0.003098127    0.004050560   -0.001137205
+  22   H   :    0.002309087   -0.003327564    0.000543173
+  23   H   :    0.000283714   -0.000391579   -0.000572765
+  24   H   :    0.000372503   -0.000125522    0.000633105
+
+Difference to translation invariance:
+           :   -0.0000000000   -0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.1832197107
+RMS gradient                       ...    0.0215926500
+MAX gradient                       ...    0.0691973232
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.054099217 Eh
+Current gradient norm                   ....     0.183219711 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  0.300
+Creating initial model Hessian          .... (Swart) done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.1787
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          RMS gradient        0.0215926500            0.0001000000      NO
+          MAX gradient        0.0691973232            0.0003000000      NO
+          RMS step            0.0210583733            0.0020000000      NO
+          MAX step            0.0815479431            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 2.786 %)
+Making the step                 :      0.000 s ( 8.078 %)
+Storing new data                :      0.000 s ( 2.228 %)
+Checking convergence            :      0.000 s (86.630 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.004 s
+Time for complete geometry iter :      0.005 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   2            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.066120867440
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.006972437    0.011187113   -0.001897705
+   2   N   :   -0.019883882   -0.010928676    0.003982517
+   3   C   :   -0.000256355    0.014580395   -0.003186120
+   4   N   :    0.006672246   -0.006038045    0.000796302
+   5   C   :   -0.001651947    0.020549760   -0.004382496
+   6   C   :    0.024532415   -0.011210048    0.000512633
+   7   C   :    0.010327349   -0.006237677    0.000562204
+   8   O   :    0.000524290   -0.013030799    0.002820979
+   9   N   :    0.013605102    0.002291129   -0.001573908
+  10   C   :    0.001250387    0.003931292   -0.000966164
+  11   C   :    0.029836904    0.001477861   -0.002708826
+  12   O   :   -0.048895548    0.010943694    0.001477920
+  13   N   :    0.012399439   -0.011577271    0.001562332
+  14   C   :    0.002300198    0.004838798   -0.001240630
+  15   H   :   -0.000384431    0.000728024   -0.001760600
+  16   H   :   -0.000141098    0.001401803    0.001324765
+  17   H   :   -0.001814034    0.000868146   -0.000048087
+  18   H   :   -0.024118463   -0.013108994    0.004796466
+  19   H   :   -0.000435060    0.000239572    0.000333667
+  20   H   :   -0.000492447    0.000089787   -0.000334493
+  21   H   :    0.003497809    0.002016267   -0.000721181
+  22   H   :   -0.000621781   -0.002596427    0.000615037
+  23   H   :    0.000335430   -0.000286911   -0.000343025
+  24   H   :    0.000385912   -0.000128793    0.000378414
+
+Difference to translation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000   -0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0852400676
+RMS gradient                       ...    0.0100456383
+MAX gradient                       ...    0.0488955480
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.066120867 Eh
+Current gradient norm                   ....     0.085240068 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  0.300
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.1171
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 0.363
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0120216500            0.0000050000      NO
+          RMS gradient        0.0100456383            0.0001000000      NO
+          MAX gradient        0.0488955480            0.0003000000      NO
+          RMS step            0.0138014856            0.0020000000      NO
+          MAX step            0.0829296319            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 6.716 %)
+Making the step                 :      0.000 s (14.179 %)
+Storing new data                :      0.000 s ( 5.224 %)
+Checking convergence            :      0.000 s (73.881 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   3            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.070173393860
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.005453403    0.008020142   -0.001325949
+   2   N   :   -0.015569403   -0.008637013    0.003135568
+   3   C   :   -0.010117227    0.008686075   -0.001108036
+   4   N   :    0.000072025   -0.008550029    0.001873160
+   5   C   :   -0.002186005    0.017885567   -0.003755693
+   6   C   :    0.018310021   -0.006402088   -0.000048955
+   7   C   :    0.004617193   -0.016199389    0.003202747
+   8   O   :   -0.000525869   -0.000712966    0.000196345
+   9   N   :    0.014792871    0.000238192   -0.001219537
+  10   C   :    0.003468179    0.006102019   -0.001619864
+  11   C   :   -0.031942824    0.013863346   -0.000523630
+  12   O   :    0.015076098   -0.005258179   -0.000036416
+  13   N   :    0.011540612   -0.006089875    0.000421518
+  14   C   :    0.002048111    0.001026190   -0.000382779
+  15   H   :   -0.000478577    0.000841864   -0.001406022
+  16   H   :   -0.000290095    0.001363994    0.000977094
+  17   H   :   -0.001293282    0.001295516   -0.000183242
+  18   H   :   -0.005457541   -0.007657734    0.002117695
+  19   H   :   -0.000235864    0.000199240    0.000139499
+  20   H   :   -0.000264022    0.000127964   -0.000172782
+  21   H   :    0.003172158    0.001656486   -0.000616167
+  22   H   :   -0.000477048   -0.002397790    0.000560815
+  23   H   :    0.000627686    0.000377292    0.000241496
+  24   H   :    0.000566206    0.000221176   -0.000466864
+
+Difference to translation invariance:
+           :   -0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0610491852
+RMS gradient                       ...    0.0071947155
+MAX gradient                       ...    0.0319428238
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.070173394 Eh
+Current gradient norm                   ....     0.061049185 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  0.363
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0873
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 0.439
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0040525264            0.0000050000      NO
+          RMS gradient        0.0071947155            0.0001000000      NO
+          MAX gradient        0.0319428238            0.0003000000      NO
+          RMS step            0.0102891093            0.0020000000      NO
+          MAX step            0.0416551240            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 7.759 %)
+Making the step                 :      0.000 s (11.207 %)
+Storing new data                :      0.000 s ( 6.034 %)
+Checking convergence            :      0.000 s (75.000 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   4            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.072127550523
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.003838290    0.005059313   -0.000811771
+   2   N   :    0.000816535    0.000658988   -0.000209739
+   3   C   :   -0.015572990   -0.011223343    0.003703948
+   4   N   :   -0.005932762    0.005144863   -0.000662574
+   5   C   :    0.005862794   -0.004628415    0.000556916
+   6   C   :   -0.005887909    0.000395892    0.000377724
+   7   C   :    0.005449231   -0.006533495    0.001006548
+   8   O   :    0.000858599   -0.004044350    0.000821081
+   9   N   :    0.003202909    0.004933640   -0.001336114
+  10   C   :    0.006222026    0.006681865   -0.001966802
+  11   C   :   -0.000194783   -0.000777252    0.000185893
+  12   O   :    0.001767294   -0.000309883   -0.000071669
+  13   N   :   -0.006893689    0.004890448   -0.000533052
+  14   C   :    0.002835597   -0.002954965    0.000429684
+  15   H   :   -0.000603007    0.000675438   -0.000413154
+  16   H   :   -0.000554433    0.000809940    0.000182358
+  17   H   :   -0.000949563    0.001813581   -0.000324195
+  18   H   :    0.008826998   -0.001686129   -0.000328551
+  19   H   :    0.000363894    0.000097322   -0.000453710
+  20   H   :    0.000422919    0.000263663    0.000312827
+  21   H   :    0.002391008    0.002082248   -0.000647930
+  22   H   :    0.000463106   -0.002208902    0.000446064
+  23   H   :    0.000503404    0.000510960    0.000237603
+  24   H   :    0.000441113    0.000348570   -0.000501386
+
+Difference to translation invariance:
+           :   -0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000    0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0314581738
+RMS gradient                       ...    0.0037073813
+MAX gradient                       ...    0.0155729901
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.072127551 Eh
+Current gradient norm                   ....     0.031458174 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  0.439
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0486
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 0.531
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0019541567            0.0000050000      NO
+          RMS gradient        0.0037073813            0.0001000000      NO
+          MAX gradient        0.0155729901            0.0003000000      NO
+          RMS step            0.0057268672            0.0020000000      NO
+          MAX step            0.0187741026            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (10.714 %)
+Making the step                 :      0.000 s (14.286 %)
+Storing new data                :      0.000 s ( 7.143 %)
+Checking convergence            :      0.000 s (67.857 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   5            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.072873285955
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.002026785    0.002836726   -0.000463577
+   2   N   :   -0.001118123    0.000023951    0.000082940
+   3   C   :    0.000306213   -0.004374337    0.000937844
+   4   N   :   -0.004419926    0.002887717   -0.000285383
+   5   C   :   -0.004532281   -0.005098062    0.001483244
+   6   C   :   -0.007175887    0.000118197    0.000542691
+   7   C   :    0.002113105   -0.004891186    0.000907984
+   8   O   :    0.000716850   -0.000972678    0.000157420
+   9   N   :    0.002424245    0.002003202   -0.000631280
+  10   C   :    0.006441388    0.006702477   -0.001987582
+  11   C   :    0.003120674   -0.000927125   -0.000041091
+  12   O   :    0.002423145   -0.000635814   -0.000053104
+  13   N   :   -0.003827383    0.002928949   -0.000344676
+  14   C   :    0.002426777   -0.001278602    0.000092124
+  15   H   :   -0.000650306    0.000672298   -0.000004198
+  16   H   :   -0.000663648    0.000635435   -0.000178108
+  17   H   :   -0.000915536    0.001896282   -0.000344973
+  18   H   :    0.000505043   -0.003353852    0.000698121
+  19   H   :    0.000733967    0.000122748   -0.000698968
+  20   H   :    0.000824582    0.000377223    0.000465792
+  21   H   :    0.002121294    0.002024547   -0.000613831
+  22   H   :    0.000826798   -0.001896236    0.000349460
+  23   H   :    0.000163242    0.000068243   -0.000175405
+  24   H   :    0.000182552    0.000129897    0.000104555
+
+Difference to translation invariance:
+           :   -0.0000000000   -0.0000000000   -0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000    0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0193703573
+RMS gradient                       ...    0.0022828185
+MAX gradient                       ...    0.0071758872
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.072873286 Eh
+Current gradient norm                   ....     0.019370357 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  0.531
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0679
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 0.643
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0007457354            0.0000050000      NO
+          RMS gradient        0.0022828185            0.0001000000      NO
+          MAX gradient        0.0071758872            0.0003000000      NO
+          RMS step            0.0080008464            0.0020000000      NO
+          MAX step            0.0333316315            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 4.110 %)
+Making the step                 :      0.000 s ( 5.479 %)
+Storing new data                :      0.000 s ( 2.740 %)
+Checking convergence            :      0.000 s (87.671 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   6            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.073480384616
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000499728   -0.000071916    0.000057625
+   2   N   :   -0.004047022    0.000504550    0.000209128
+   3   C   :    0.001938869    0.002455296   -0.000694333
+   4   N   :    0.000107736   -0.004487275    0.000978773
+   5   C   :   -0.009979689   -0.001799229    0.001187591
+   6   C   :   -0.004889721   -0.001226804    0.000659031
+   7   C   :   -0.002882168    0.000840713    0.000041831
+   8   O   :    0.001297964   -0.001049493    0.000128832
+   9   N   :    0.002873163   -0.001552181    0.000113626
+  10   C   :    0.005540525    0.005324229   -0.001611539
+  11   C   :    0.006877496   -0.000936375   -0.000335499
+  12   O   :    0.000502013   -0.000431753    0.000053744
+  13   N   :   -0.000834849   -0.000442292    0.000160731
+  14   C   :    0.001813822    0.000858873   -0.000331313
+  15   H   :   -0.000590527    0.000714150    0.000220715
+  16   H   :   -0.000640812    0.000575269   -0.000408197
+  17   H   :   -0.000647788    0.001898266   -0.000366451
+  18   H   :   -0.000475605   -0.002515065    0.000591327
+  19   H   :    0.000995297    0.000417950   -0.000535269
+  20   H   :    0.001048624    0.000568905    0.000155958
+  21   H   :    0.001854372    0.001686963   -0.000518317
+  22   H   :    0.000488139   -0.001272312    0.000240371
+  23   H   :    0.000059597   -0.000074837   -0.000201785
+  24   H   :    0.000090292    0.000014368    0.000203422
+
+Difference to translation invariance:
+           :   -0.0000000000   -0.0000000000   -0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0184571300
+RMS gradient                       ...    0.0021751936
+MAX gradient                       ...    0.0099796891
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.073480385 Eh
+Current gradient norm                   ....     0.018457130 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  0.643
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0882
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 0.778
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0006070987            0.0000050000      NO
+          RMS gradient        0.0021751936            0.0001000000      NO
+          MAX gradient        0.0099796891            0.0003000000      NO
+          RMS step            0.0103912522            0.0020000000      NO
+          MAX step            0.0416158803            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (19.298 %)
+Making the step                 :      0.000 s (22.807 %)
+Storing new data                :      0.000 s (12.281 %)
+Checking convergence            :      0.000 s (45.614 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   7            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074033897879
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :    0.000276418   -0.001651355    0.000343229
+   2   N   :   -0.005300973    0.000693180    0.000266979
+   3   C   :    0.006714845    0.003520363   -0.001307639
+   4   N   :   -0.001027830   -0.006104346    0.001425376
+   5   C   :   -0.006049426   -0.000599176    0.000609757
+   6   C   :   -0.003306395   -0.001098245    0.000506420
+   7   C   :   -0.002315203   -0.001275427    0.000462218
+   8   O   :   -0.000104011    0.004367694   -0.000951650
+   9   N   :    0.001160324   -0.002005278    0.000347775
+  10   C   :    0.003273760    0.002329857   -0.000771911
+  11   C   :    0.006442824   -0.002235164   -0.000016184
+  12   O   :   -0.000663228   -0.000443478    0.000148923
+  13   N   :    0.000824467   -0.001276987    0.000215096
+  14   C   :    0.000724019    0.002267655   -0.000556908
+  15   H   :   -0.000431897    0.000606010    0.000501696
+  16   H   :   -0.000523012    0.000354240   -0.000638798
+  17   H   :   -0.000511550    0.001665248   -0.000325704
+  18   H   :   -0.003385916   -0.001452744    0.000588363
+  19   H   :    0.001201026    0.000888102   -0.000140809
+  20   H   :    0.001177725    0.000825186   -0.000424992
+  21   H   :    0.001560699    0.001011439   -0.000346263
+  22   H   :    0.000029731   -0.000418039    0.000090331
+  23   H   :    0.000119952    0.000024971    0.000030385
+  24   H   :    0.000113652    0.000006295   -0.000055690
+
+Difference to translation invariance:
+           :   -0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0176841239
+RMS gradient                       ...    0.0020840940
+MAX gradient                       ...    0.0067148446
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074033898 Eh
+Current gradient norm                   ....     0.017684124 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  0.778
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0830
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 0.942
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0005535133            0.0000050000      NO
+          RMS gradient        0.0020840940            0.0001000000      NO
+          MAX gradient        0.0067148446            0.0003000000      NO
+          RMS step            0.0097821276            0.0020000000      NO
+          MAX step            0.0360519820            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 1.289 %)
+Making the step                 :      0.000 s ( 1.719 %)
+Storing new data                :      0.000 s ( 0.860 %)
+Checking convergence            :      0.001 s (96.132 %)
+Total time                      :      0.001 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   8            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074362792227
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000409258   -0.001445230    0.000351490
+   2   N   :   -0.003348673   -0.000529171    0.000381298
+   3   C   :    0.002270671    0.001359106   -0.000479867
+   4   N   :    0.001923344   -0.003734144    0.000670242
+   5   C   :   -0.003133109   -0.000954389    0.000455397
+   6   C   :   -0.000898719   -0.001087993    0.000313254
+   7   C   :   -0.003963321    0.009772778   -0.001836541
+   8   O   :    0.001712464   -0.004418505    0.000836776
+   9   N   :    0.000797565   -0.002816350    0.000554213
+  10   C   :    0.000292838   -0.000675995    0.000126431
+  11   C   :    0.000898229   -0.001174104    0.000187581
+  12   O   :    0.000588457   -0.001162391    0.000208604
+  13   N   :    0.003133277   -0.001523575    0.000088663
+  14   C   :   -0.000353003    0.002923401   -0.000617333
+  15   H   :   -0.000176424    0.000452089    0.000472898
+  16   H   :   -0.000261164    0.000218083   -0.000586843
+  17   H   :   -0.000448878    0.001258921   -0.000241056
+  18   H   :   -0.002389242    0.000715053    0.000032429
+  19   H   :    0.001293310    0.001208365    0.000181651
+  20   H   :    0.001210551    0.000979057   -0.000861582
+  21   H   :    0.001265885    0.000197979   -0.000143760
+  22   H   :   -0.000205523    0.000355748   -0.000060099
+  23   H   :    0.000109904    0.000069588    0.000115544
+  24   H   :    0.000090822    0.000011677   -0.000149392
+
+Difference to translation invariance:
+           :    0.0000000000   -0.0000000000   -0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0155537372
+RMS gradient                       ...    0.0018330255
+MAX gradient                       ...    0.0097727779
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074362792 Eh
+Current gradient norm                   ....     0.015553737 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  0.942
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0379
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0003288943            0.0000050000      NO
+          RMS gradient        0.0018330255            0.0001000000      NO
+          MAX gradient        0.0097727779            0.0003000000      NO
+          RMS step            0.0044721351            0.0020000000      NO
+          MAX step            0.0133595233            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 4.433 %)
+Making the step                 :      0.000 s ( 6.404 %)
+Storing new data                :      0.000 s ( 3.448 %)
+Checking convergence            :      0.000 s (85.714 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE   9            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074493275059
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.001268572   -0.000497751    0.000210146
+   2   N   :   -0.001159865   -0.001621243    0.000448315
+   3   C   :   -0.002316056   -0.001320872    0.000473547
+   4   N   :    0.001946682   -0.001347584    0.000143100
+   5   C   :    0.001062784   -0.000644526    0.000054830
+   6   C   :    0.000480118    0.000173465   -0.000074531
+   7   C   :    0.001058846   -0.003026143    0.000581991
+   8   O   :   -0.001067712    0.005134283   -0.001044744
+   9   N   :   -0.001055172   -0.000410396    0.000171989
+  10   C   :   -0.000625631   -0.002069027    0.000505516
+  11   C   :    0.000733691   -0.000970365    0.000154107
+  12   O   :   -0.001186432   -0.000622219    0.000231164
+  13   N   :    0.001525224   -0.000869324    0.000072925
+  14   C   :   -0.000379779    0.002004173   -0.000413099
+  15   H   :   -0.000019592    0.000336782    0.000233641
+  16   H   :   -0.000066065    0.000208677   -0.000347141
+  17   H   :   -0.000533627    0.000942538   -0.000164697
+  18   H   :   -0.000288830    0.001798485   -0.000372484
+  19   H   :    0.001154473    0.001170035    0.000298046
+  20   H   :    0.001057511    0.000900421   -0.000928772
+  21   H   :    0.000996340   -0.000095368   -0.000057805
+  22   H   :   -0.000207763    0.000603931   -0.000114480
+  23   H   :    0.000089275    0.000140094    0.000102231
+  24   H   :    0.000070153    0.000081933   -0.000163794
+
+Difference to translation invariance:
+           :   -0.0000000000   -0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000   -0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0094418033
+RMS gradient                       ...    0.0011127272
+MAX gradient                       ...    0.0051342830
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074493275 Eh
+Current gradient norm                   ....     0.009441803 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0182
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0001304828            0.0000050000      NO
+          RMS gradient        0.0011127272            0.0001000000      NO
+          MAX gradient        0.0051342830            0.0003000000      NO
+          RMS step            0.0021406729            0.0020000000      NO
+          MAX step            0.0079482792            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (16.000 %)
+Making the step                 :      0.000 s (20.000 %)
+Storing new data                :      0.000 s (10.667 %)
+Checking convergence            :      0.000 s (52.000 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.001 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  10            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074578640690
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.001362971   -0.000042976    0.000116810
+   2   N   :   -0.000391641   -0.001495361    0.000359917
+   3   C   :   -0.000512203   -0.002380986    0.000563876
+   4   N   :   -0.000952964    0.000096284    0.000055013
+   5   C   :    0.003333192    0.000009853   -0.000268267
+   6   C   :    0.000174331   -0.000171795    0.000024874
+   7   C   :    0.000694840   -0.000508092    0.000057255
+   8   O   :   -0.000200120    0.001297319   -0.000269576
+   9   N   :   -0.000707856    0.000134589    0.000024935
+  10   C   :   -0.000328758   -0.001699185    0.000400285
+  11   C   :   -0.000680256   -0.000346274    0.000128885
+  12   O   :   -0.000080523   -0.000598606    0.000138325
+  13   N   :   -0.000340735    0.000226782   -0.000020840
+  14   C   :   -0.000070472    0.000675461   -0.000144682
+  15   H   :    0.000003211    0.000247696    0.000133723
+  16   H   :   -0.000025206    0.000169392   -0.000223217
+  17   H   :   -0.000634167    0.000801653   -0.000125793
+  18   H   :   -0.000661614    0.001162580   -0.000203047
+  19   H   :    0.000958553    0.000935360    0.000245578
+  20   H   :    0.000879535    0.000715564   -0.000754238
+  21   H   :    0.000804459   -0.000112291   -0.000038891
+  22   H   :   -0.000060345    0.000523185   -0.000108853
+  23   H   :    0.000090055    0.000207296    0.000079132
+  24   H   :    0.000071654    0.000152554   -0.000171204
+
+Difference to translation invariance:
+           :    0.0000000000   -0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000   -0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0062029929
+RMS gradient                       ...    0.0007310297
+MAX gradient                       ...    0.0033331922
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074578641 Eh
+Current gradient norm                   ....     0.006202993 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0299
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000853656            0.0000050000      NO
+          RMS gradient        0.0007310297            0.0001000000      NO
+          MAX gradient        0.0033331922            0.0003000000      NO
+          RMS step            0.0035288744            0.0020000000      NO
+          MAX step            0.0096368285            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (16.216 %)
+Making the step                 :      0.000 s (18.919 %)
+Storing new data                :      0.000 s (10.811 %)
+Checking convergence            :      0.000 s (54.054 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  11            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074654543668
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.001276272    0.000077636    0.000083509
+   2   N   :    0.000814586   -0.001093227    0.000176066
+   3   C   :   -0.001202670   -0.001968755    0.000528244
+   4   N   :   -0.000135692    0.001273422   -0.000269431
+   5   C   :    0.000662898    0.000043422   -0.000062422
+   6   C   :    0.000180791   -0.000042407   -0.000005127
+   7   C   :    0.000085934    0.000804242   -0.000183122
+   8   O   :    0.000439181   -0.001667659    0.000331983
+   9   N   :   -0.000217831    0.000563702   -0.000107794
+  10   C   :    0.000384891   -0.000891997    0.000165964
+  11   C   :   -0.001311437    0.000148176    0.000070622
+  12   O   :    0.000387802   -0.000211482    0.000015915
+  13   N   :   -0.000543477    0.000963536   -0.000168044
+  14   C   :    0.000228966   -0.000632460    0.000120298
+  15   H   :    0.000023881    0.000058653    0.000075845
+  16   H   :    0.000010330    0.000021165   -0.000095617
+  17   H   :   -0.000521137    0.000599913   -0.000090499
+  18   H   :    0.000181501    0.000552608   -0.000135747
+  19   H   :    0.000615745    0.000487552    0.000128387
+  20   H   :    0.000572994    0.000368984   -0.000410906
+  21   H   :    0.000403801   -0.000196313    0.000011319
+  22   H   :    0.000197685    0.000422448   -0.000107821
+  23   H   :    0.000004315    0.000147766   -0.000088365
+  24   H   :    0.000013217    0.000171072    0.000016741
+
+Difference to translation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0047832326
+RMS gradient                       ...    0.0005637094
+MAX gradient                       ...    0.0019687547
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074654544 Eh
+Current gradient norm                   ....     0.004783233 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0261
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000759030            0.0000050000      NO
+          RMS gradient        0.0005637094            0.0001000000      NO
+          MAX gradient        0.0019687547            0.0003000000      NO
+          RMS step            0.0030792433            0.0020000000      NO
+          MAX step            0.0100297248            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 6.452 %)
+Making the step                 :      0.000 s ( 8.387 %)
+Storing new data                :      0.000 s ( 4.516 %)
+Checking convergence            :      0.000 s (80.000 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  12            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074688787574
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000812833   -0.000414779    0.000155383
+   2   N   :    0.000786630   -0.000330267    0.000010559
+   3   C   :   -0.000086080   -0.000771969    0.000176594
+   4   N   :   -0.000652432    0.000795541   -0.000123654
+   5   C   :    0.000362438    0.000598107   -0.000159936
+   6   C   :   -0.000022073   -0.000002930    0.000001902
+   7   C   :   -0.000087683    0.000327181   -0.000064767
+   8   O   :    0.000316625   -0.001508315    0.000306774
+   9   N   :   -0.000000903    0.000292468   -0.000065008
+  10   C   :    0.000777671   -0.000511196    0.000050951
+  11   C   :   -0.000836918    0.000686584   -0.000085001
+  12   O   :    0.000250590    0.000128142   -0.000048072
+  13   N   :   -0.001148345    0.000612834   -0.000043594
+  14   C   :    0.000349117   -0.000848847    0.000158847
+  15   H   :    0.000044384   -0.000087604    0.000062586
+  16   H   :    0.000037431   -0.000107038   -0.000026012
+  17   H   :   -0.000354888    0.000410047   -0.000061981
+  18   H   :    0.000150190    0.000051830   -0.000023129
+  19   H   :    0.000382407    0.000161304    0.000036928
+  20   H   :    0.000366949    0.000118561   -0.000157725
+  21   H   :    0.000037962   -0.000244013    0.000050789
+  22   H   :    0.000191079    0.000413737   -0.000105739
+  23   H   :   -0.000036990    0.000083986   -0.000165635
+  24   H   :   -0.000014328    0.000146637    0.000118941
+
+Difference to translation invariance:
+           :    0.0000000000   -0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000   -0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0034973861
+RMS gradient                       ...    0.0004121709
+MAX gradient                       ...    0.0015083150
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074688788 Eh
+Current gradient norm                   ....     0.003497386 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0188
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000342439            0.0000050000      NO
+          RMS gradient        0.0004121709            0.0001000000      NO
+          MAX gradient        0.0015083150            0.0003000000      NO
+          RMS step            0.0022119804            0.0020000000      NO
+          MAX step            0.0078293931            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (18.333 %)
+Making the step                 :      0.000 s (23.333 %)
+Storing new data                :      0.000 s (11.667 %)
+Checking convergence            :      0.000 s (46.667 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  13            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074704551249
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000366436   -0.000763463    0.000196925
+   2   N   :    0.000297486    0.000205967   -0.000068624
+   3   C   :    0.000307292    0.000373495   -0.000106510
+   4   N   :   -0.000067021    0.000229179   -0.000045572
+   5   C   :   -0.000648516    0.000399788   -0.000035970
+   6   C   :   -0.000025061    0.000163290   -0.000034398
+   7   C   :   -0.000095831   -0.000268893    0.000066586
+   8   O   :    0.000028584   -0.000529025    0.000114310
+   9   N   :    0.000113557    0.000205589   -0.000054709
+  10   C   :    0.000873260   -0.000374614    0.000013360
+  11   C   :   -0.000442354    0.000288747   -0.000028523
+  12   O   :   -0.000074178    0.000338904   -0.000068793
+  13   N   :   -0.000444336    0.000234530   -0.000016508
+  14   C   :    0.000106713   -0.000457621    0.000092254
+  15   H   :    0.000046403   -0.000187724    0.000093945
+  16   H   :    0.000038000   -0.000211290   -0.000012820
+  17   H   :   -0.000221380    0.000248668   -0.000037103
+  18   H   :    0.000084657   -0.000157412    0.000028076
+  19   H   :    0.000243313   -0.000032896   -0.000022776
+  20   H   :    0.000244869   -0.000028297   -0.000002335
+  21   H   :   -0.000177833   -0.000233918    0.000065648
+  22   H   :    0.000155084    0.000391230   -0.000098115
+  23   H   :    0.000004006    0.000060972   -0.000118783
+  24   H   :    0.000019721    0.000104794    0.000080434
+
+Difference to translation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000   -0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0021693482
+RMS gradient                       ...    0.0002556601
+MAX gradient                       ...    0.0008732604
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074704551 Eh
+Current gradient norm                   ....     0.002169348 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0094
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000157637            0.0000050000      NO
+          RMS gradient        0.0002556601            0.0001000000      NO
+          MAX gradient        0.0008732604            0.0003000000      NO
+          RMS step            0.0011100070            0.0020000000      YES
+          MAX step            0.0040617255            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (17.857 %)
+Making the step                 :      0.000 s (25.000 %)
+Storing new data                :      0.000 s (10.714 %)
+Checking convergence            :      0.000 s (46.429 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  14            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074711934658
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000239430   -0.000775771    0.000189796
+   2   N   :   -0.000074356    0.000376807   -0.000076786
+   3   C   :    0.000353488    0.000743168   -0.000191485
+   4   N   :    0.000039167   -0.000124002    0.000023765
+   5   C   :   -0.000528976    0.000212233   -0.000004309
+   6   C   :   -0.000090131    0.000152650   -0.000026741
+   7   C   :    0.000007134   -0.000397749    0.000086574
+   8   O   :   -0.000154852    0.000146792   -0.000019783
+   9   N   :    0.000142378   -0.000031261   -0.000004691
+  10   C   :    0.000831536   -0.000287389   -0.000002524
+  11   C   :   -0.000143514    0.000231655   -0.000039658
+  12   O   :   -0.000204282    0.000300144   -0.000049979
+  13   N   :   -0.000199639   -0.000172395    0.000053553
+  14   C   :    0.000021430    0.000088475   -0.000021018
+  15   H   :    0.000044942   -0.000210462    0.000071491
+  16   H   :    0.000040636   -0.000222677    0.000016848
+  17   H   :   -0.000123666    0.000145218   -0.000022114
+  18   H   :    0.000046498   -0.000179242    0.000035892
+  19   H   :    0.000167414   -0.000102832   -0.000030756
+  20   H   :    0.000173373   -0.000085995    0.000045397
+  21   H   :   -0.000212409   -0.000216732    0.000064585
+  22   H   :    0.000033078    0.000344577   -0.000078282
+  23   H   :    0.000029039    0.000015380   -0.000087322
+  24   H   :    0.000041140    0.000049410    0.000067549
+
+Difference to translation invariance:
+           :   -0.0000000000   -0.0000000000   -0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000   -0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0019311591
+RMS gradient                       ...    0.0002275893
+MAX gradient                       ...    0.0008315358
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074711935 Eh
+Current gradient norm                   ....     0.001931159 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0108
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000073834            0.0000050000      NO
+          RMS gradient        0.0002275893            0.0001000000      NO
+          MAX gradient        0.0008315358            0.0003000000      NO
+          RMS step            0.0012763753            0.0020000000      YES
+          MAX step            0.0040982176            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (18.333 %)
+Making the step                 :      0.000 s (23.333 %)
+Storing new data                :      0.000 s (10.000 %)
+Checking convergence            :      0.000 s (48.333 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  15            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074719642967
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000190524   -0.000468628    0.000118335
+   2   N   :   -0.000395637    0.000358400   -0.000047371
+   3   C   :    0.000159257    0.000725974   -0.000172305
+   4   N   :    0.000123726   -0.000251724    0.000045296
+   5   C   :   -0.000303052   -0.000129793    0.000052778
+   6   C   :   -0.000068152    0.000098438   -0.000016354
+   7   C   :    0.000111855   -0.000245160    0.000044650
+   8   O   :   -0.000240435    0.000600617   -0.000112876
+   9   N   :    0.000155934   -0.000043163   -0.000002888
+  10   C   :    0.000660387   -0.000232239   -0.000001126
+  11   C   :    0.000030214   -0.000097525    0.000018883
+  12   O   :   -0.000221472    0.000150090   -0.000015607
+  13   N   :    0.000184470   -0.000285225    0.000047892
+  14   C   :   -0.000169053    0.000576361   -0.000113084
+  15   H   :    0.000032419   -0.000210980    0.000025481
+  16   H   :    0.000035229   -0.000203447    0.000060229
+  17   H   :   -0.000064827   -0.000000330    0.000005218
+  18   H   :    0.000017142   -0.000142790    0.000030185
+  19   H   :    0.000077732   -0.000157363   -0.000028614
+  20   H   :    0.000086218   -0.000133508    0.000079720
+  21   H   :   -0.000177041   -0.000148180    0.000046662
+  22   H   :   -0.000040645    0.000235788   -0.000048634
+  23   H   :    0.000099727    0.000006290    0.000010309
+  24   H   :    0.000096527   -0.000001903   -0.000026777
+
+Difference to translation invariance:
+           :   -0.0000000000   -0.0000000000   -0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0018052004
+RMS gradient                       ...    0.0002127449
+MAX gradient                       ...    0.0007259743
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074719643 Eh
+Current gradient norm                   ....     0.001805200 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0091
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000077083            0.0000050000      NO
+          RMS gradient        0.0002127449            0.0001000000      NO
+          MAX gradient        0.0007259743            0.0003000000      NO
+          RMS step            0.0010737269            0.0020000000      YES
+          MAX step            0.0041940377            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (20.388 %)
+Making the step                 :      0.000 s (17.476 %)
+Storing new data                :      0.000 s (10.680 %)
+Checking convergence            :      0.000 s (51.456 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  16            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074724816893
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000278391   -0.000075538    0.000038881
+   2   N   :   -0.000383990    0.000190175   -0.000011384
+   3   C   :   -0.000102267    0.000345725   -0.000067929
+   4   N   :    0.000029815   -0.000162162    0.000033178
+   5   C   :    0.000036660   -0.000251149    0.000052322
+   6   C   :   -0.000045061    0.000008100    0.000001804
+   7   C   :    0.000140743    0.000104786   -0.000034472
+   8   O   :   -0.000169031    0.000537051   -0.000104661
+   9   N   :    0.000128620   -0.000048193    0.000000541
+  10   C   :    0.000455863   -0.000162024   -0.000000408
+  11   C   :    0.000124169   -0.000115586    0.000015304
+  12   O   :   -0.000104743   -0.000048421    0.000018822
+  13   N   :    0.000197899   -0.000199782    0.000028028
+  14   C   :   -0.000130773    0.000751031   -0.000154440
+  15   H   :    0.000014917   -0.000174649   -0.000039166
+  16   H   :    0.000026457   -0.000142868    0.000105634
+  17   H   :   -0.000023036   -0.000102605    0.000024387
+  18   H   :    0.000008212   -0.000082224    0.000017556
+  19   H   :    0.000011083   -0.000175410   -0.000015553
+  20   H   :    0.000018973   -0.000153207    0.000085579
+  21   H   :   -0.000076268   -0.000104671    0.000029072
+  22   H   :   -0.000103020    0.000131601   -0.000020867
+  23   H   :    0.000114717   -0.000026763    0.000036187
+  24   H   :    0.000108450   -0.000043218   -0.000038411
+
+Difference to translation invariance:
+           :   -0.0000000000   -0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000   -0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0014362769
+RMS gradient                       ...    0.0001692669
+MAX gradient                       ...    0.0007510315
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074724817 Eh
+Current gradient norm                   ....     0.001436277 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0072
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000051739            0.0000050000      NO
+          RMS gradient        0.0001692669            0.0001000000      NO
+          MAX gradient        0.0007510315            0.0003000000      NO
+          RMS step            0.0008484379            0.0020000000      YES
+          MAX step            0.0034529406            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (15.493 %)
+Making the step                 :      0.000 s (19.718 %)
+Storing new data                :      0.000 s ( 9.859 %)
+Checking convergence            :      0.000 s (54.930 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.001 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  17            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074728127503
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000313846    0.000215704   -0.000022516
+   2   N   :   -0.000203425    0.000003219    0.000015368
+   3   C   :   -0.000251595   -0.000070230    0.000035403
+   4   N   :   -0.000069263    0.000002427    0.000004927
+   5   C   :    0.000148578   -0.000181527    0.000027991
+   6   C   :    0.000008525   -0.000016650    0.000003028
+   7   C   :    0.000089715    0.000347011   -0.000083479
+   8   O   :   -0.000021773    0.000223363   -0.000047444
+   9   N   :    0.000084400    0.000060007   -0.000019731
+  10   C   :    0.000260474   -0.000169860    0.000016766
+  11   C   :    0.000123181   -0.000104845    0.000012986
+  12   O   :    0.000023687   -0.000170053    0.000035405
+  13   N   :    0.000113931    0.000087726   -0.000028561
+  14   C   :   -0.000101714    0.000545548   -0.000111501
+  15   H   :   -0.000011242   -0.000124868   -0.000068929
+  16   H   :    0.000003481   -0.000084213    0.000115599
+  17   H   :   -0.000033750   -0.000157584    0.000037329
+  18   H   :   -0.000015514   -0.000031068    0.000008174
+  19   H   :   -0.000024096   -0.000166114   -0.000000310
+  20   H   :   -0.000018390   -0.000150000    0.000073347
+  21   H   :    0.000023174   -0.000049441    0.000009020
+  22   H   :   -0.000042504    0.000051823   -0.000008130
+  23   H   :    0.000118642   -0.000017755    0.000054092
+  24   H   :    0.000109325   -0.000042620   -0.000058835
+
+Difference to translation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0010866860
+RMS gradient                       ...    0.0001280672
+MAX gradient                       ...    0.0005455482
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074728128 Eh
+Current gradient norm                   ....     0.001086686 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0054
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000033106            0.0000050000      YES
+          RMS gradient        0.0001280672            0.0001000000      NO
+          MAX gradient        0.0005455482            0.0003000000      NO
+          RMS step            0.0006420972            0.0020000000      YES
+          MAX step            0.0023464672            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 6.452 %)
+Making the step                 :      0.000 s ( 9.032 %)
+Storing new data                :      0.000 s ( 3.871 %)
+Checking convergence            :      0.000 s (80.645 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  18            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074730339545
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000298508    0.000275268   -0.000036820
+   2   N   :   -0.000010641   -0.000105327    0.000023933
+   3   C   :   -0.000262077   -0.000308777    0.000088702
+   4   N   :   -0.000118810    0.000097354   -0.000011967
+   5   C   :    0.000120402    0.000008639   -0.000011682
+   6   C   :    0.000012401    0.000018736   -0.000005072
+   7   C   :    0.000030459    0.000392966   -0.000088710
+   8   O   :    0.000099313   -0.000056320    0.000004410
+   9   N   :    0.000033971    0.000089826   -0.000022355
+  10   C   :    0.000104510   -0.000175509    0.000030367
+  11   C   :    0.000116518    0.000022029   -0.000014361
+  12   O   :    0.000095927   -0.000197576    0.000035732
+  13   N   :   -0.000037369    0.000276887   -0.000058167
+  14   C   :    0.000046741    0.000263319   -0.000061238
+  15   H   :   -0.000039211   -0.000068163   -0.000071782
+  16   H   :   -0.000025622   -0.000030592    0.000098697
+  17   H   :   -0.000021427   -0.000161264    0.000037168
+  18   H   :   -0.000039581    0.000005145    0.000002108
+  19   H   :   -0.000032724   -0.000144436    0.000012445
+  20   H   :   -0.000029547   -0.000135357    0.000054166
+  21   H   :    0.000107701   -0.000028125   -0.000002374
+  22   H   :   -0.000011808    0.000017200   -0.000002906
+  23   H   :    0.000081478   -0.000023469    0.000020231
+  24   H   :    0.000077905   -0.000032455   -0.000020525
+
+Difference to translation invariance:
+           :   -0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000   -0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0009809910
+RMS gradient                       ...    0.0001156109
+MAX gradient                       ...    0.0003929664
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074730340 Eh
+Current gradient norm                   ....     0.000980991 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0054
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000022120            0.0000050000      YES
+          RMS gradient        0.0001156109            0.0001000000      NO
+          MAX gradient        0.0003929664            0.0003000000      NO
+          RMS step            0.0006400595            0.0020000000      YES
+          MAX step            0.0018944198            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (18.033 %)
+Making the step                 :      0.000 s (22.951 %)
+Storing new data                :      0.000 s (11.475 %)
+Checking convergence            :      0.000 s (47.541 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  19            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074732215597
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000175530    0.000169069   -0.000023271
+   2   N   :    0.000094430   -0.000137103    0.000022587
+   3   C   :   -0.000163149   -0.000348356    0.000089559
+   4   N   :   -0.000092943    0.000118029   -0.000018532
+   5   C   :   -0.000010606    0.000212662   -0.000046214
+   6   C   :   -0.000016124    0.000105079   -0.000021816
+   7   C   :   -0.000015049    0.000256769   -0.000055054
+   8   O   :    0.000170479   -0.000206469    0.000031777
+   9   N   :   -0.000010070    0.000086654   -0.000018262
+  10   C   :   -0.000014958   -0.000206447    0.000046652
+  11   C   :    0.000086558    0.000103813   -0.000029900
+  12   O   :    0.000100086   -0.000135974    0.000021846
+  13   N   :   -0.000123171    0.000361833   -0.000070029
+  14   C   :    0.000118361   -0.000032916   -0.000001858
+  15   H   :   -0.000073245   -0.000010712   -0.000037786
+  16   H   :   -0.000066273    0.000008569    0.000049419
+  17   H   :   -0.000015092   -0.000142477    0.000032548
+  18   H   :   -0.000060987    0.000030662   -0.000001818
+  19   H   :   -0.000029263   -0.000115314    0.000026826
+  20   H   :   -0.000029234   -0.000115005    0.000028601
+  21   H   :    0.000166557    0.000004246   -0.000014158
+  22   H   :    0.000062244   -0.000000276   -0.000004834
+  23   H   :    0.000048758   -0.000002772   -0.000001335
+  24   H   :    0.000048220   -0.000003565   -0.000004948
+
+Difference to translation invariance:
+           :   -0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0009175261
+RMS gradient                       ...    0.0001081315
+MAX gradient                       ...    0.0003618328
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074732216 Eh
+Current gradient norm                   ....     0.000917526 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0054
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000018761            0.0000050000      YES
+          RMS gradient        0.0001081315            0.0001000000      NO
+          MAX gradient        0.0003618328            0.0003000000      NO
+          RMS step            0.0006338795            0.0020000000      YES
+          MAX step            0.0016537935            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (14.286 %)
+Making the step                 :      0.000 s (20.000 %)
+Storing new data                :      0.000 s (10.000 %)
+Checking convergence            :      0.000 s (55.714 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  20            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074733710679
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000037638   -0.000047485    0.000013492
+   2   N   :    0.000078229   -0.000095457    0.000014722
+   3   C   :   -0.000024248   -0.000209388    0.000047976
+   4   N   :   -0.000016070    0.000078918   -0.000016017
+   5   C   :   -0.000115314    0.000331570   -0.000064071
+   6   C   :   -0.000079056    0.000184024   -0.000034194
+   7   C   :   -0.000020527    0.000039096   -0.000006778
+   8   O   :    0.000168281   -0.000183767    0.000026993
+   9   N   :   -0.000040071    0.000016021   -0.000000424
+  10   C   :   -0.000084845   -0.000197540    0.000050256
+  11   C   :    0.000042654    0.000133541   -0.000032884
+  12   O   :    0.000051799   -0.000024460    0.000001145
+  13   N   :   -0.000139098    0.000270319   -0.000048600
+  14   C   :    0.000209013   -0.000164720    0.000019806
+  15   H   :   -0.000101252    0.000039765    0.000003823
+  16   H   :   -0.000101923    0.000037908   -0.000004779
+  17   H   :    0.000015668   -0.000109068    0.000022777
+  18   H   :   -0.000059424    0.000042864   -0.000004637
+  19   H   :   -0.000016227   -0.000091209    0.000033649
+  20   H   :   -0.000018159   -0.000096357    0.000010447
+  21   H   :    0.000199280    0.000017181   -0.000019588
+  22   H   :    0.000065430    0.000002644   -0.000005624
+  23   H   :    0.000009652    0.000006761   -0.000031178
+  24   H   :    0.000013847    0.000018841    0.000023688
+
+Difference to translation invariance:
+           :    0.0000000000   -0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0008092899
+RMS gradient                       ...    0.0000953757
+MAX gradient                       ...    0.0003315696
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074733711 Eh
+Current gradient norm                   ....     0.000809290 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0054
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000014951            0.0000050000      YES
+          RMS gradient        0.0000953757            0.0001000000      YES
+          MAX gradient        0.0003315696            0.0003000000      NO
+          RMS step            0.0006379961            0.0020000000      YES
+          MAX step            0.0018477779            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (17.187 %)
+Making the step                 :      0.000 s (23.438 %)
+Storing new data                :      0.000 s ( 9.375 %)
+Checking convergence            :      0.000 s (46.875 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  21            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074734986772
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :    0.000085849   -0.000238082    0.000045611
+   2   N   :   -0.000021276   -0.000020647    0.000006181
+   3   C   :    0.000093772    0.000008079   -0.000009211
+   4   N   :    0.000071767    0.000028139   -0.000011829
+   5   C   :   -0.000147081    0.000321512   -0.000059306
+   6   C   :   -0.000130624    0.000215626   -0.000037060
+   7   C   :   -0.000002415   -0.000152904    0.000033892
+   8   O   :    0.000113841   -0.000053012    0.000002616
+   9   N   :   -0.000054581   -0.000065960    0.000018725
+  10   C   :   -0.000085159   -0.000172781    0.000044847
+  11   C   :   -0.000021349    0.000077969   -0.000015541
+  12   O   :   -0.000014696    0.000090154   -0.000018781
+  13   N   :   -0.000077370    0.000080318   -0.000011659
+  14   C   :    0.000181709   -0.000155958    0.000019919
+  15   H   :   -0.000119033    0.000071577    0.000047013
+  16   H   :   -0.000127064    0.000049353   -0.000054087
+  17   H   :    0.000029272   -0.000081642    0.000015682
+  18   H   :   -0.000033498    0.000040029   -0.000006081
+  19   H   :   -0.000003790   -0.000073051    0.000038261
+  20   H   :   -0.000007142   -0.000082162   -0.000003150
+  21   H   :    0.000197444    0.000037420   -0.000023885
+  22   H   :    0.000077469    0.000004603   -0.000006916
+  23   H   :   -0.000004774    0.000030757   -0.000030057
+  24   H   :   -0.000001269    0.000040664    0.000014814
+
+Difference to translation invariance:
+           :    0.0000000000    0.0000000000   -0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000   -0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0007525656
+RMS gradient                       ...    0.0000886907
+MAX gradient                       ...    0.0003215116
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074734987 Eh
+Current gradient norm                   ....     0.000752566 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0063
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000012761            0.0000050000      YES
+          RMS gradient        0.0000886907            0.0001000000      YES
+          MAX gradient        0.0003215116            0.0003000000      NO
+          RMS step            0.0007418573            0.0020000000      YES
+          MAX step            0.0026129151            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (18.033 %)
+Making the step                 :      0.000 s (24.590 %)
+Storing new data                :      0.000 s ( 9.836 %)
+Checking convergence            :      0.000 s (47.541 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  22            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074736343956
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :    0.000122355   -0.000352803    0.000067994
+   2   N   :   -0.000126571    0.000059739   -0.000003116
+   3   C   :    0.000164814    0.000214704   -0.000060278
+   4   N   :    0.000135441   -0.000004034   -0.000009838
+   5   C   :   -0.000089427    0.000203266   -0.000037795
+   6   C   :   -0.000147705    0.000180228   -0.000027940
+   7   C   :    0.000018147   -0.000255308    0.000054622
+   8   O   :    0.000034777    0.000100039   -0.000024697
+   9   N   :   -0.000063307   -0.000136913    0.000035021
+  10   C   :   -0.000050195   -0.000106243    0.000027446
+  11   C   :   -0.000095540   -0.000020620    0.000012039
+  12   O   :   -0.000068327    0.000174286   -0.000033005
+  13   N   :    0.000007222   -0.000143784    0.000030972
+  14   C   :    0.000163121   -0.000038955   -0.000004455
+  15   H   :   -0.000123110    0.000091472    0.000070786
+  16   H   :   -0.000135358    0.000057576   -0.000083127
+  17   H   :    0.000041788   -0.000058592    0.000009632
+  18   H   :    0.000012380    0.000023832   -0.000006169
+  19   H   :    0.000011190   -0.000061336    0.000034189
+  20   H   :    0.000007900   -0.000070280   -0.000006661
+  21   H   :    0.000177515    0.000043132   -0.000023550
+  22   H   :    0.000033622    0.000007729   -0.000004066
+  23   H   :   -0.000016918    0.000042118   -0.000028494
+  24   H   :   -0.000013812    0.000050748    0.000010492
+
+Difference to translation invariance:
+           :    0.0000000000   -0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000   -0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0008327402
+RMS gradient                       ...    0.0000981394
+MAX gradient                       ...    0.0003528027
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074736344 Eh
+Current gradient norm                   ....     0.000832740 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0082
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000013572            0.0000050000      YES
+          RMS gradient        0.0000981394            0.0001000000      YES
+          MAX gradient        0.0003528027            0.0003000000      NO
+          RMS step            0.0009707893            0.0020000000      YES
+          MAX step            0.0036220504            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (17.910 %)
+Making the step                 :      0.000 s (22.388 %)
+Storing new data                :      0.000 s (10.448 %)
+Checking convergence            :      0.000 s (49.254 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  23            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074737978277
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :    0.000070903   -0.000326193    0.000066180
+   2   N   :   -0.000175483    0.000127519   -0.000014098
+   3   C   :    0.000181597    0.000347703   -0.000090836
+   4   N   :    0.000153591   -0.000008749   -0.000010295
+   5   C   :    0.000032263    0.000002997   -0.000003279
+   6   C   :   -0.000100108    0.000074071   -0.000008420
+   7   C   :    0.000019271   -0.000238471    0.000050679
+   8   O   :   -0.000048601    0.000210619   -0.000042330
+   9   N   :   -0.000071090   -0.000162420    0.000041258
+  10   C   :    0.000022855   -0.000031016    0.000005098
+  11   C   :   -0.000163800   -0.000126882    0.000040809
+  12   O   :   -0.000093321    0.000202813   -0.000037248
+  13   N   :    0.000093345   -0.000330383    0.000065228
+  14   C   :    0.000068568    0.000094050   -0.000026291
+  15   H   :   -0.000114213    0.000095914    0.000078183
+  16   H   :   -0.000127826    0.000058233   -0.000092931
+  17   H   :    0.000023129   -0.000045720    0.000008290
+  18   H   :    0.000068146   -0.000005315   -0.000004195
+  19   H   :    0.000023239   -0.000048935    0.000029527
+  20   H   :    0.000020116   -0.000057435   -0.000009483
+  21   H   :    0.000135275    0.000051821   -0.000022103
+  22   H   :    0.000011915   -0.000000511   -0.000000501
+  23   H   :   -0.000014693    0.000058721   -0.000008803
+  24   H   :   -0.000015079    0.000057568   -0.000014440
+
+Difference to translation invariance:
+           :   -0.0000000000   -0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000   -0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0009173700
+RMS gradient                       ...    0.0001081131
+MAX gradient                       ...    0.0003477031
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074737978 Eh
+Current gradient norm                   ....     0.000917370 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0092
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000016343            0.0000050000      YES
+          RMS gradient        0.0001081131            0.0001000000      NO
+          MAX gradient        0.0003477031            0.0003000000      NO
+          RMS step            0.0010882711            0.0020000000      YES
+          MAX step            0.0040471509            0.0040000000      NO
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s (19.048 %)
+Making the step                 :      0.000 s (23.810 %)
+Storing new data                :      0.000 s ( 9.524 %)
+Checking convergence            :      0.000 s (47.619 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  24            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074739636166
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000090733   -0.000155956    0.000041547
+   2   N   :   -0.000104483    0.000157260   -0.000026223
+   3   C   :    0.000143439    0.000327300   -0.000083290
+   4   N   :    0.000107110    0.000009116   -0.000010592
+   5   C   :    0.000155115   -0.000191113    0.000029797
+   6   C   :    0.000012603   -0.000066623    0.000013502
+   7   C   :   -0.000010158   -0.000097234    0.000021894
+   8   O   :   -0.000100937    0.000204006   -0.000036688
+   9   N   :   -0.000075065   -0.000110283    0.000030102
+  10   C   :    0.000079469    0.000038638   -0.000014725
+  11   C   :   -0.000183231   -0.000171593    0.000052157
+  12   O   :   -0.000072933    0.000149094   -0.000026993
+  13   N   :    0.000127118   -0.000370211    0.000071332
+  14   C   :    0.000023969    0.000157886   -0.000036819
+  15   H   :   -0.000092635    0.000086225    0.000053993
+  16   H   :   -0.000102541    0.000058799   -0.000070457
+  17   H   :   -0.000007558   -0.000040358    0.000009545
+  18   H   :    0.000106011   -0.000036153   -0.000000430
+  19   H   :    0.000033432   -0.000037755    0.000019148
+  20   H   :    0.000031388   -0.000043269   -0.000006391
+  21   H   :    0.000088652    0.000040507   -0.000015912
+  22   H   :   -0.000030654   -0.000012089    0.000005398
+  23   H   :   -0.000018074    0.000053608   -0.000001953
+  24   H   :   -0.000019304    0.000050198   -0.000017942
+
+Difference to translation invariance:
+           :    0.0000000000    0.0000000000    0.0000000000
+
+Difference to rotation invariance:
+           :    0.0000000000    0.0000000000   -0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0008529667
+RMS gradient                       ...    0.0001005231
+MAX gradient                       ...    0.0003702109
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074739636 Eh
+Current gradient norm                   ....     0.000852967 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0076
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000016579            0.0000050000      YES
+          RMS gradient        0.0001005231            0.0001000000      NO
+          MAX gradient        0.0003702109            0.0003000000      NO
+          RMS step            0.0008977672            0.0020000000      YES
+          MAX step            0.0032845301            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+The optimization has not yet converged - more geometry cycles are needed
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 5.340 %)
+Making the step                 :      0.000 s ( 7.282 %)
+Storing new data                :      0.000 s ( 2.913 %)
+Checking convergence            :      0.000 s (84.466 %)
+Total time                      :      0.000 s
+
+Time for energy+gradient        :      0.000 s
+Time for complete geometry iter :      0.001 s
+
+         *************************************************************
+         *                GEOMETRY OPTIMIZATION CYCLE  25            *
+         *************************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074740909021
+-------------------------   --------------------
+
+------------------
+CARTESIAN GRADIENT
+------------------
+
+   1   C   :   -0.000245530    0.000067045    0.000004713
+   2   N   :    0.000047128    0.000141816   -0.000034827
+   3   C   :    0.000087300    0.000179977   -0.000046411
+   4   N   :    0.000028252    0.000020364   -0.000006833
+   5   C   :    0.000190665   -0.000268831    0.000044135
+   6   C   :    0.000131280   -0.000158612    0.000024251
+   7   C   :   -0.000050839    0.000069498   -0.000011478
+   8   O   :   -0.000103703    0.000092970   -0.000012068
+   9   N   :   -0.000067758   -0.000007139    0.000006810
+  10   C   :    0.000101365    0.000045580   -0.000018004
+  11   C   :   -0.000131343   -0.000112447    0.000035023
+  12   O   :   -0.000026991    0.000044841   -0.000007670
+  13   N   :    0.000100751   -0.000245439    0.000045973
+  14   C   :   -0.000025984    0.000081483   -0.000016005
+  15   H   :   -0.000071801    0.000064172    0.000020396
+  16   H   :   -0.000076139    0.000052144   -0.000034234
+  17   H   :   -0.000049922   -0.000042649    0.000013401
+  18   H   :    0.000102588   -0.000049524    0.000002772
+  19   H   :    0.000033225   -0.000025384    0.000014746
+  20   H   :    0.000031441   -0.000030194   -0.000007574
+  21   H   :    0.000048837    0.000027851   -0.000009974
+  22   H   :   -0.000017110   -0.000028416    0.000007858
+  23   H   :   -0.000016962    0.000042830    0.000003604
+  24   H   :   -0.000018750    0.000038065   -0.000018605
+
+Difference to translation invariance:
+           :   -0.0000000000    0.0000000000   -0.0000000000
+
+Difference to rotation invariance:
+           :   -0.0000000000   -0.0000000000    0.0000000000
+
+Norm of the Cartesian gradient     ...    0.0007023220
+RMS gradient                       ...    0.0000827694
+MAX gradient                       ...    0.0002688313
+------------------------------------------------------------------------------
+                         ORCA GEOMETRY RELAXATION STEP
+------------------------------------------------------------------------------
+
+Reading the OPT-File                    .... done
+Number of atoms                         ....  24
+Number of degrees of freedom            ....  72
+Current Energy                          ....  -680.074740909 Eh
+Current gradient norm                   ....     0.000702322 Eh/bohr
+Maximum allowed component of the step   ....  0.300
+Maximum norm of the step                ....  1.000
+Reading initial model Hessian           ....  done
+Computing the step (L-BFGS)             ....  done
+The final step size in Cartesian is     .... 0.0053
+Updating trust radius                   .... (E down, ||g|| down)
+The new trust radius is                 .... 1.000
+Storing new coordinates                 .... done
+
+                                .--------------------.
+          ----------------------|Geometry convergence|-------------------------
+          Item                value                   Tolerance       Converged
+          ---------------------------------------------------------------------
+          Energy change      -0.0000012729            0.0000050000      YES
+          RMS gradient        0.0000827694            0.0001000000      YES
+          MAX gradient        0.0002688313            0.0003000000      YES
+          RMS step            0.0006290725            0.0020000000      YES
+          MAX step            0.0022554447            0.0040000000      YES
+          -------------------------------------------------------------------------
+
+                    ***********************HURRAY********************
+                    ***        THE OPTIMIZATION HAS CONVERGED     ***
+                    *************************************************
+
+Geometry step timings:
+Preparation and reading OPT file:      0.000 s ( 8.088 %)
+Making the step                 :      0.000 s (11.765 %)
+Storing new data                :      0.000 s ( 4.412 %)
+Checking convergence            :      0.000 s (75.000 %)
+Total time                      :      0.000 s
+                 *******************************************************
+                 *** FINAL ENERGY EVALUATION AT THE STATIONARY POINT ***
+                 ***               (AFTER   25 CYCLES)               ***
+                 *******************************************************
+SURFF file surff_mol.surff.tmp will be read
+Reading SURFF file           ... done (0.000 sec)
+
+Estimated max. memory needed for the run:
+	Current memory load  86 MB
+	SURFF base data      0 MB
+	Memory per thread    0 MB
+	Total memory needed  86 MB
+
+
+			          _____ __  ______  ____________
+			         / ___// / / / __ |/ ____/ ____/
+			         |__ |/ / / / /_/ / /_  / /     
+			        ___/ / /_/ / __ _/ __/ / __/    
+			       /____/|____/_/ |_/_/   /_/       
+			                                        
+			 A Simple, Universal and Robust Force Field
+			                version 1.0.0           
+			                                        
+Calculating SURFF energy and gradient:
+--------------------------------------
+
+Merging clusters             ... done (0.000 sec)
+Bond contributions           ... done (0.000 sec)
+Angle contributions          ... done (0.000 sec)
+Torsion contributions        ... done (0.000 sec)
+Improper contributions       ... done (0.000 sec)
+Electrostatic contributions  ... done (0.000 sec)
+Dispersion contributions     ... done (0.000 sec)
+
+Maximum memory used 88 MB
+
+Total time for SURFF run: 0.000 sec
+
+-------------------------   --------------------
+FINAL SINGLE POINT ENERGY      -680.074741788972
+-------------------------   --------------------
+                                *** OPTIMIZATION RUN DONE ***
+
+
+--------------------------------
+SUGGESTED CITATIONS FOR THIS RUN
+--------------------------------
+
+Below you find a list of papers that are relevant to this ORCA run
+We neither can nor want to force you to cite these papers, but we appreciate if you do
+You receive ORCA, which is the product of decades of hard work by many enthusiastic individuals, for free
+The only thing we kindly ask in return is that you cite our papers,
+We deeply appreciate it, if you show your appreciation for ORCA by not just citing the generic ORCA reference.
+
+Please note that relegating all ORCA citations to the supporting information does *not* help us.
+SI sections are not indexed - citations you put there will not count into any citation statistics
+But we need these citations in order to attract the funding resources that allow us to do what we are doing
+
+Therefore, if you are a happy ORCA user, please consider citing a few of the papers listed below in the main body of your paper
+
+In addition to the list printed below, the program has created the file surff_mol.bibtex that contains the list in bibtex format
+You can import this file easily into all common literature databanks and citation aid programs
+
+It goes without saying that in many instances, there are alternative algorithms to achieve similar
+results as the ones you have gotten from ORCA. It is, of course, also the case that in some instances
+ORCA just re-implements algorithms worked out by others. We are fully aware of that and we are also
+fully appreciative of our colleagues work. Hence this citation list should not be read as indicating
+that the listed papers, which are focused on our own work, are the only ones worth citing. It simply
+meant to make it easier for users to cite ORCA specific papers. It is not a substitute for doing your
+own literature research and citing the relevant literature in a scientifically appropriate manner.
+
+List of essential papers. We consider these as the minimum necessary citations
+
+  1. Neese, F.
+     Software update: the ORCA program system, version 6.0
+     WIRES Comput. Molec. Sci. 2025 15(1), e70019
+     doi.org/10.1002/wcms.70019
+
+List of suggested additional citations. These are papers that are important in the 'surrounding' of 
+of this run, or papers that preceded the highly important papers. If you like your results we are grateful for a citation.
+
+  1. Neese, F.
+     The ORCA program system
+     WIRES Comput. Molec. Sci. 2012 2(1), 73-78
+     doi.org/10.1002/wcms.81
+  2. Neese, F.
+     Software update: the ORCA program system, version 4.0
+     WIRES Comput. Molec. Sci. 2018 8(1), 1-6
+     doi.org/10.1002/wcms.1327
+  3. Neese, F.; Wennmohs, F.; Becker, U.; Riplinger, C.
+     The ORCA quantum chemistry program package
+     J. Chem. Phys. 2020 152(22), 224108
+     doi.org/10.1063/5.0004608
+  4. Neese, F.
+     Software update: The ORCA program system—Version 5.0
+     WIRES Comput. Molec. Sci. 2022 12(1), e1606
+     doi.org/10.1002/wcms.1606
+
+List of optional additional citations
+
+  1. Neese, F.
+     Approximate second-order SCF convergence for spin unrestricted wavefunctions
+     Chem. Phys. Lett. 2000 325(1-3), 93-98
+     doi.org/10.1016/s0009-2614(00)00662-x
+
+Timings for individual modules:
+
+Sum of individual times          ...        0.007 sec (=   0.000 min)
+Geometry relaxation              ...        0.007 sec (=   0.000 min) 100.0 %
+                             ****ORCA TERMINATED NORMALLY****
+TOTAL RUN TIME: 0 days 0 hours 0 minutes 0 seconds 89 msec

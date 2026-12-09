@@ -114,6 +114,7 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 - **DLPNO 精度**：选择 DLPNO 方法时，**计算设置**提供 **DLPNO 精度**（`默认（NormalPNO）`、`LoosePNO`、`NormalPNO`、`TightPNO`，以及仅限 ORCA 7 闭壳层的 `NormalPNO/2026`、`TightPNO/2026`，耗时约为标准预设的 2–4 倍）。
 - **过渡态搜索（DHS，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**提供 **过渡态搜索（DHS）**（`DHS-TS` 与 `%dhs product`，可选 `OptimizeInitials true`），共用 NEB 的产物结构选择器；完成后建议在过渡态结构上再算一次频率（`Freq`）确认虚频。
 - **溶剂化自由能（`GSOLV`，ORCA 7）**：目标版本为 ORCA 7 且使用 `CPCM`（单点、`Opt` 或 `Opt + Freq`，不含 SMD、`%cpcm`、TD-DFT、多尺度或 XTB）时，**计算设置**在溶剂旁提供 **溶剂化自由能（GSOLV，ORCA 7）** 复选框；输出里的 `SOLVATION FREE ENERGY (GSOLV)` 块会被解析并在**信息**面板以 Eh 和 kcal/mol 显示。
+- **SURFF 力场（`SURFF` / `L-Opt`，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**的方法列表提供 `SURFF`（支持单点能和 `L-Opt` 结构优化，固定拓扑，无基组/色散/溶剂），并可选 **从 .mol 文件读取成键拓扑（`* MolFile`）** 写出同名 `.mol` 文件；输出不含坐标块时会自动回退读取同目录的 `.xyz` / `_trj.xyz`。
 - **`orca_plot`**：轨道、电子密度和 TD-DFT 差分/跃迁密度同时支持 ORCA 6.1 和 7.0。ORCA 7 调整了交互菜单编号，Orcanvas 会先读取菜单再按实际编号作答。
 
 ### 版本差异提醒
