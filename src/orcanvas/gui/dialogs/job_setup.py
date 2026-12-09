@@ -61,12 +61,13 @@ from orcanvas.inputgen.catalog import (
     OPT_CONVERGENCE,
     OPT_CONVERGENCE_TASKS,
     SCF_CONVERGENCE,
+    SCF_SOLVERS,
     SOLVATION_MODELS,
     SOLVENTS,
     TASKS,
 )
 from orcanvas.inputgen.from_input import spec_from_input_text
-from orcanvas.inputgen.versions import default_auxjk
+from orcanvas.inputgen.versions import available, default_auxjk, target_major
 from orcanvas.inputgen.multiscale import MODES as MS_MODES
 from orcanvas.inputgen.multiscale import (
     QM2_METHODS,
@@ -261,6 +262,10 @@ class JobSetupDialog(QDialog):
         for s in SCF_CONVERGENCE:
             self.combo_scf.addItem(tr("job.default") if s == "default" else s, s)
         a.addRow(tr("job.scf"), self.combo_scf)
+        self.combo_scf_solver = QComboBox()
+        for s in SCF_SOLVERS:
+            self.combo_scf_solver.addItem(tr("job.scf_solver.default") if not s else s, s)
+        a.addRow(tr("job.scf_solver"), self.combo_scf_solver)
         self.chk_use_gpu = QCheckBox(tr("job.gpu.use"))
         a.addRow(self.chk_use_gpu)
         self.lbl_gpu_warn = QLabel(tr("iss.gpu_note"))
@@ -592,8 +597,8 @@ class JobSetupDialog(QDialog):
         self._constraints: list[Constraint] = list(spec.constraints)
         self._load_spec(spec)
 
-        for w in (self.combo_task, self.combo_disp, self.combo_solv, self.combo_scf, self.combo_grid,
-                  self.combo_optconv, self.combo_orca, self.combo_target_version):
+        for w in (self.combo_task, self.combo_disp, self.combo_solv, self.combo_scf, self.combo_scf_solver,
+                  self.combo_grid, self.combo_optconv, self.combo_orca, self.combo_target_version):
             w.currentIndexChanged.connect(self._refresh)
         self.edit_blocks.textChanged.connect(self._refresh)
         self.chk_edit_text.toggled.connect(self._on_edit_text)
@@ -759,6 +764,7 @@ class JobSetupDialog(QDialog):
             self.spin_charge.setValue(spec.charge)
             self.spin_mult.setValue(spec.multiplicity)
             self.combo_scf.setCurrentIndex(max(0, self.combo_scf.findData(spec.scf)))
+            self.combo_scf_solver.setCurrentIndex(max(0, self.combo_scf_solver.findData(spec.scf_solver)))
             self.chk_use_gpu.setChecked(spec.use_gpu)
             default_jk = default_auxjk(spec.basis)
             auxjk = spec.auxjk.strip()
@@ -822,6 +828,7 @@ class JobSetupDialog(QDialog):
             charge=self.spin_charge.value(),
             multiplicity=self.spin_mult.value(),
             scf=str(self.combo_scf.currentData()),
+            scf_solver=str(self.combo_scf_solver.currentData() or "") if self.combo_scf_solver.isEnabled() else "",
             grid=str(self.combo_grid.currentData()),
             opt_convergence=str(self.combo_optconv.currentData()),
             nprocs=self.spin_nprocs.value(),
@@ -1024,6 +1031,16 @@ class JobSetupDialog(QDialog):
         if self._building:
             return
         self._update_orca_target_ui()
+        smartscf_allowed = available("smartscf", target_major(self._resolved_orca_version))
+        self.combo_scf_solver.setEnabled(smartscf_allowed)
+        if smartscf_allowed:
+            self.combo_scf_solver.setToolTip("")
+        else:
+            self.combo_scf_solver.setToolTip(tr("iss.smartscf_needs_orca7"))
+            if self.combo_scf_solver.currentIndex() != 0:
+                self.combo_scf_solver.blockSignals(True)
+                self.combo_scf_solver.setCurrentIndex(0)
+                self.combo_scf_solver.blockSignals(False)
         g_errs = gpu_errors(self.combo_method.currentText().strip(), self._resolved_orca_version)
         gpu_allowed = not g_errs
         self.chk_use_gpu.setEnabled(gpu_allowed)
@@ -1219,6 +1236,7 @@ class JobSetupDialog(QDialog):
         merged = apply_template(self.spec(), tpl)
         merged.use_gpu = rb.spec.use_gpu
         merged.auxjk = rb.spec.auxjk
+        merged.scf_solver = rb.spec.scf_solver
         self._load_spec(merged)
         self.combo_tpl.setCurrentIndex(0)
         self._refresh()

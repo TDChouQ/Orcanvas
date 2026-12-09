@@ -20,6 +20,7 @@ def test_fixture_set_is_present():
         "h2o_optfreq.out", "paths/hcn_irc.out", "paths/hcn_irc_fwd.out",
         "failures/bad_keyword.out", "failures/h2o_scf_fail.out", "failures/intcheck_error.out",
         "failures/xtb_missing.out", "failures/killed_opt.out", "methods/m1_cpcm_optfreq.out",
+        "methods/water_smartscf.out",
         "gpu/caf_rijcosx.out", "gpu/caf_rijk_cpu.out", "gpu/caf_rijk_gpu.out", "gpu/caf_engrad_gpu.out",
     }
 

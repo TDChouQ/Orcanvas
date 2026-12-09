@@ -16,6 +16,7 @@ from orcanvas.inputgen.catalog import (
     METHOD_BY_KEYWORD,
     OPT_CONVERGENCE,
     OPT_CONVERGENCE_TASKS,
+    SCF_SOLVERS,
     TASKS,
 )
 from orcanvas.inputgen.versions import (
@@ -64,6 +65,8 @@ class JobSpec:
     charge: int = 0
     multiplicity: int = 1
     scf: str = "default"  # default | TightSCF | VeryTightSCF
+    #: ORCA 7 SCF solver: "" = ORCA's default (LeanSCF) | "SmartSCF" | "SmartSCF(AH)"
+    scf_solver: str = ""
     grid: str = "default"  # default | DefGrid3
     opt_convergence: str = "default"  # default | LooseOpt | TightOpt | VeryTightOpt
     nprocs: int = 4
@@ -174,6 +177,10 @@ def _gpu_conflicting_keywords(extra_keywords: str) -> list[str]:
 
 def _gpu_active(spec: JobSpec) -> bool:
     return spec.use_gpu and available("useGPU", target_major(spec.orca_version))
+
+
+def _scf_solver_active(spec: JobSpec) -> bool:
+    return spec.scf_solver in SCF_SOLVERS[1:] and available("smartscf", target_major(spec.orca_version))
 
 
 def _uses_p86(spec: JobSpec) -> bool:
@@ -331,6 +338,13 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
     issues.extend(Issue(lv, code, params) for lv, code, params in
                   _ms_issues(spec, mol.natoms if mol is not None else None, base=index_base, **ms_kw))
     issues.extend(_block_issues(spec))
+    if spec.scf_solver:
+        if spec.scf_solver not in SCF_SOLVERS:
+            issues.append(Issue("error", "bad_scf_solver", {"value": spec.scf_solver}))
+        else:
+            if not available("smartscf", target_major(spec.orca_version)):
+                issues.append(Issue("error", "smartscf_needs_orca7"))
+            issues.append(Issue("info", "smartscf_note"))
     if spec.use_gpu:
         for code, params in gpu_errors(spec.method, spec.orca_version):
             issues.append(Issue("error", code, params))
@@ -499,6 +513,8 @@ def keyword_line(spec: JobSpec) -> str:
     words.extend(task_words)
     if spec.scf != "default":
         words.append(spec.scf)
+    if _scf_solver_active(spec):
+        words.append(spec.scf_solver)
     if spec.grid != "default":
         words.append(spec.grid)
     extra = spec.extra_keywords.strip().lstrip("!").strip()

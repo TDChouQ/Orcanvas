@@ -48,13 +48,15 @@ Windows and WSL.
 - [x] **Cluster GPU directives**: remote job scripts request one GPU when the input uses `UseGPU true`
   (Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"`; Tianhe shows a note to
   add the GPU directive under extra directives).
+- [x] **ORCA 7 SCF solver**: **SCF solver** (`Default (LeanSCF)`, `SmartSCF`, `SmartSCF(AH)`) in
+  Calculation Setup (ORCA 7 only), with `.inp` read-back and `SMARTSCF CONVERGED` output reading.
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 
 ## Still open
 
-- [ ] Calculation dialog controls for ORCA-7-only input options: `SmartSCF`, `RI-JK` (without GPU)
-  analytic frequencies, `NormalPNO/2026`, `DHS-TS`, `GSOLV`, and `SURFF` / `L-Opt` (reading existing
-  ORCA 7 inputs and keeping these options as written already works).
+- [ ] Calculation dialog controls for ORCA-7-only input options: `RI-JK` (without GPU) analytic
+  frequencies, `NormalPNO/2026`, `DHS-TS`, `GSOLV`, and `SURFF` / `L-Opt` (reading existing ORCA 7
+  inputs and keeping these options as written already works).
 - [ ] Remote GPU runs have not been tested on a real cluster yet (scheduler directives are unit- and
   mock-tested).

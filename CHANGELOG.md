@@ -20,6 +20,9 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   `%method UseGPU true`. Not offered for ORCA 6, range-separated hybrids (`wB97X-D4`, `wB97M-V`,
   `CAM-B3LYP`, `wB97X-3c`), or methods other than HF / single-reference DFT. Checked on caffeine
   PBE0/def2-SVP (matches the hand-written reference input to 1e-9 Eh).
+- **ORCA 7 SCF solver choice** in **Calculation Setup**: **SCF solver** (`Default (LeanSCF)`, `SmartSCF`,
+  `SmartSCF(AH)`), enabled only when targeting ORCA 7, with `.inp` read-back and `SMARTSCF CONVERGED`
+  output reading.
 - **Cluster GPU requests**: when an input uses `UseGPU true`, remote job scripts request one GPU —
   Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"` (for Tianhe the GPU
   directive is not known; add it under extra directives).

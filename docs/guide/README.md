@@ -166,6 +166,8 @@ the default.
   `MOIST`/`GSOLV`, `SURFF`, `UseGPU`) and keeps these words as written when reading an ORCA 7 `.inp`
   back. RI-MP2 with `def2-QZVP` writes `def2-QZVPP/C` (`def2-QZVP/C` does not exist in ORCA 6.1.1 or
   7.0.0).
+- **SCF solver (ORCA 7)**: **Calculation Setup** offers **SCF solver** (`Default (LeanSCF)`, `SmartSCF`,
+  `SmartSCF(AH)`) when targeting ORCA 7 (orbital-gradient convergence check, slightly higher memory).
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
 

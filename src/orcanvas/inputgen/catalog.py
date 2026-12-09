@@ -96,6 +96,8 @@ SOLVENTS: tuple[str, ...] = (
 SOLVATION_MODELS: tuple[str, ...] = ("none", "CPCM", "SMD")
 
 SCF_CONVERGENCE: tuple[str, ...] = ("default", "TightSCF", "VeryTightSCF")
+#: SCF solver choice: "" = ORCA's default (LeanSCF); SmartSCF / SmartSCF(AH) are ORCA 7 only
+SCF_SOLVERS: tuple[str, ...] = ("", "SmartSCF", "SmartSCF(AH)")
 INTEGRATION_GRIDS: tuple[str, ...] = ("default", "DefGrid3")
 #: geometry-optimisation convergence: the keyword replaces "Opt" (ORCA: LooseOpt/TightOpt/VeryTightOpt)
 OPT_CONVERGENCE: tuple[str, ...] = ("default", "LooseOpt", "TightOpt", "VeryTightOpt")

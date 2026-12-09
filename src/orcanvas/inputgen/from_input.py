@@ -39,6 +39,7 @@ from orcanvas.inputgen.catalog import (
     METHOD_BY_KEYWORD,
     OPT_CONVERGENCE_TASKS,
     SCF_CONVERGENCE,
+    SCF_SOLVERS,
     TASKS,
 )
 from orcanvas.inputgen.versions import FEATURE_SIMPLE_KEYWORDS
@@ -480,6 +481,8 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
             spec.nprocs = int(_PAL_RE.match(w).group(1))
         elif any(up == x.upper() for x in SCF_CONVERGENCE[1:]) and spec.scf == "default":
             spec.scf = next(x for x in SCF_CONVERGENCE if x.upper() == up)
+        elif any(up == x.upper() for x in SCF_SOLVERS[1:]) and not spec.scf_solver:
+            spec.scf_solver = next(x for x in SCF_SOLVERS[1:] if x.upper() == up)
         elif any(up == x.upper() for x in INTEGRATION_GRIDS[1:]) and spec.grid == "default":
             spec.grid = next(x for x in INTEGRATION_GRIDS if x.upper() == up)
         else:
