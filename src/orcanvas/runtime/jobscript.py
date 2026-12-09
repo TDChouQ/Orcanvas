@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import difflib
 import re
+from typing import Sequence
 
 #: directive prefix of each scheduler
 _PREFIX = {"slurm": "#SBATCH", "tianhe": "#SBATCH", "pbs": "#PBS", "lsf": "#BSUB", "dsub": "#DSUB", "jsub": "#JSUB"}
@@ -32,6 +33,27 @@ _INP_HELPER = re.compile(r"^\s*\w+=.*\.inp\b")
 _ORCA_BIN = re.compile(r"""(?:^|[\s"'])((?:[^\s"';&|]*/)?orca)(?=["']?\s|["']?$)""")
 _VERSION = re.compile(r"(?:ORCA_VERSION=|orca[/._-])(\d+\.\d+(?:\.\d+)?)", re.I)
 _SCRATCH = re.compile(r"\$\{?(TMPDIR|SCRATCH|SLURM_TMPDIR|LOCAL_SCRATCH)\}?")
+#: directive-body tokens that already request a GPU (Slurm, PBS Pro, Torque, LSF)
+_GPU_DIRECTIVE = re.compile(
+    r"(?:^|\s)--gres(?:=|\s+)gpu\b"
+    r"|(?:^|\s)--gpus(?:[\s=-]|$)"
+    r"|\bngpus="
+    r"|:gpus="
+    r"|(?:^|\s)-gpu(?=\s|$)",
+    re.I,
+)
+
+
+def has_gpu_request(lines: Sequence[str]) -> bool:
+    """True when any scheduler directive in ``lines`` already asks for a GPU (comments ignored)."""
+    for ln in lines:
+        m = _DIRECTIVE.match(ln)
+        if not m:
+            continue
+        body, _ = _split_comment(ln[m.end():])
+        if _GPU_DIRECTIVE.search(body):
+            return True
+    return False
 
 
 @dataclass
@@ -223,8 +245,9 @@ def parse_job_script(text: str) -> ParsedJobScript:
     return p
 
 
-def adapt_header(p: ParsedJobScript, *, job_name: str, nprocs: int, mem_mb: int) -> tuple[list[str], list[str], list[str]]:
-    """The template's directive lines with the job name and core count set; ``(lines, notes, check)``."""
+def adapt_header(p: ParsedJobScript, *, job_name: str, nprocs: int, mem_mb: int,
+                 use_gpu: bool = False, scheduler: str | None = None) -> tuple[list[str], list[str], list[str]]:
+    """The template's directive lines with the job name, core count and optional GPU set; ``(lines, notes, check)``."""
     out, notes, check = [], [], []
     sched = p.scheduler
     named = cores = False
@@ -290,6 +313,41 @@ def adapt_header(p: ParsedJobScript, *, job_name: str, nprocs: int, mem_mb: int)
             sched, f"{prefix} --ntasks={nprocs}")
         out.insert(last + 1, add)
         notes.append("cores_added")
+    if use_gpu and not has_gpu_request(out):
+        gpu_sched = scheduler or sched
+        if gpu_sched == "slurm":
+            last = max((i for i, ln in enumerate(out) if _DIRECTIVE.match(ln)), default=len(out) - 1)
+            out.insert(last + 1, f"{prefix or '#SBATCH'} --gres=gpu:1")
+            notes.append("gpu_added")
+        elif gpu_sched == "lsf":
+            last = max((i for i, ln in enumerate(out) if _DIRECTIVE.match(ln)), default=len(out) - 1)
+            out.insert(last + 1, f'{prefix or "#BSUB"} -gpu "num=1"')
+            notes.append("gpu_added")
+        elif gpu_sched == "pbs":
+            added = False
+            for i, ln in enumerate(out):
+                m = _DIRECTIVE.match(ln)
+                if not m:
+                    continue
+                body, comment = _split_comment(ln[m.end():])
+                if re.search(r"\bselect=[^\s,]+", body):
+                    new_body = re.sub(r"(\bselect=[^\s,]+)", r"\1:ngpus=1", body, count=1)
+                    out[i] = ln[:m.end()] + new_body + comment
+                    added = True
+                    break
+                if re.search(r"\bnodes=[^\s,]+", body):
+                    new_body = re.sub(r"(\bnodes=[^\s,]+)", r"\1:gpus=1", body, count=1)
+                    out[i] = ln[:m.end()] + new_body + comment
+                    added = True
+                    break
+            if added:
+                notes.append("gpu_added")
+            else:
+                # no select=/nodes= chunk to extend: a stand-alone GPU line is not a verified PBS syntax,
+                # so leave it to the user instead of guessing
+                check.append("gpu_syntax_unknown")
+        elif gpu_sched in ("tianhe", "dsub", "jsub"):
+            check.append("gpu_syntax_unknown")
     # memory: never changed, but compared with what ORCA will use
     f = p.fields
     if sched in ("slurm", "tianhe"):
@@ -328,14 +386,16 @@ def set_omp_one(env: list[str]) -> list[str]:
 
 
 def adapt_job_script(p: ParsedJobScript, *, job_name: str, nprocs: int, mem_mb: int,
-                     pre_lines: list[str], post_lines: list[str]) -> AdaptedJobScript:
+                     pre_lines: list[str], post_lines: list[str],
+                     use_gpu: bool = False, scheduler: str | None = None) -> AdaptedJobScript:
     """Template header and environment around Orcanvas's run block.
 
     ``pre_lines`` (change to the submit folder, end marker, traps) come before the template's
     environment lines, ``post_lines`` (ORCA path, scratch, the runs, ``exit``) after them; the
     template's lines after its last program call go just before the final ``exit``.
     """
-    header, notes, check = adapt_header(p, job_name=job_name, nprocs=nprocs, mem_mb=mem_mb)
+    header, notes, check = adapt_header(p, job_name=job_name, nprocs=nprocs, mem_mb=mem_mb,
+                                        use_gpu=use_gpu, scheduler=scheduler)
     env = set_omp_one(p.env_lines)
     post = list(post_lines)
     tail = [ln for ln in p.trailing_lines]

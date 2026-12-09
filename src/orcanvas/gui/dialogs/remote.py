@@ -36,7 +36,9 @@ from orcanvas.runtime.remote import (
     RemoteSession,
     _new_id,
     file_references,
+    gpu_directive_notes,
     input_resources,
+    input_uses_gpu,
     job_script,
     template_job_script,
 )
@@ -513,17 +515,18 @@ class RemoteSubmitDialog(QDialog):
     def _mark_edited(self) -> None:
         self._script_edited = True
 
-    def _plan(self) -> tuple[list[Path], list[Path], int, int, list[str], list[str]]:
+    def _plan(self) -> tuple[list[Path], list[Path], int, int, bool, list[str], list[str]]:
         from orcanvas.runtime.jobs import followup_of
 
         text = read_text(self.inp)
         n, mb = input_resources(text)
+        use_gpu = input_uses_gpu(text)
         problems: list[str] = []
         fu = followup_of(self.inp, problems)
         chain = [fu] if fu is not None else []
         found, missing = file_references(self.inp)
         uploads = [u for u in found if u not in chain]
-        return uploads, chain, n, mb, missing, problems
+        return uploads, chain, n, mb, use_gpu, missing, problems
 
     def _refresh(self) -> None:
         p = self.profile
@@ -532,7 +535,7 @@ class RemoteSubmitDialog(QDialog):
             self.lbl_info.setText(tr("rem.no_servers"))
             return
         try:
-            uploads, chain, n, mb, missing, fu_problems = self._plan()
+            uploads, chain, n, mb, use_gpu, missing, fu_problems = self._plan()
         except OSError as exc:
             self.lbl_info.setText(str(exc))
             self.btn_submit.setEnabled(False)
@@ -551,7 +554,8 @@ class RemoteSubmitDialog(QDialog):
             lines.append("<span style='color:#dc2626'>" + "；".join(tr(f"rem.prob.{c}") for c in bad) + "</span>")
         self._diff = ""
         if p.job_template.strip():
-            res = template_job_script(p, self.inp.name, n, mb, [u.name for u in uploads], [c.name for c in chain])
+            res = template_job_script(p, self.inp.name, n, mb, [u.name for u in uploads], [c.name for c in chain],
+                                      use_gpu=use_gpu)
             self._diff = res.diff
             lines.append(tr("rem.tpl.used"))
             for msg in template_messages(res.notes):
@@ -560,7 +564,10 @@ class RemoteSubmitDialog(QDialog):
                 lines.append(warn.format(msg))
             text = res.text
         else:
-            text = job_script(p, self.inp.name, n, mb, [u.name for u in uploads], [c.name for c in chain])
+            for msg in template_messages(gpu_directive_notes(p, use_gpu)):
+                lines.append(warn.format(msg))
+            text = job_script(p, self.inp.name, n, mb, [u.name for u in uploads], [c.name for c in chain],
+                              use_gpu=use_gpu)
         self.btn_diff.setVisible(bool(self._diff))
         self.lbl_info.setText("<br>".join(lines))
         self.btn_submit.setEnabled(not bad)
@@ -724,10 +731,14 @@ class RemoteBatchSubmitDialog(QDialog):
         from orcanvas.runtime.jobs import followup_of
 
         self._blocked: set[int] = set()
+        self._any_gpu = False
         for row, inp in enumerate(self.inputs):
             self._cell(row, 0, inp.name, str(inp))
             try:
-                n, mb = input_resources(read_text(inp))
+                text = read_text(inp)
+                n, mb = input_resources(text)
+                if input_uses_gpu(text):
+                    self._any_gpu = True
                 found, missing = file_references(inp)
                 fu = followup_of(inp)
             except OSError as exc:
@@ -760,6 +771,18 @@ class RemoteBatchSubmitDialog(QDialog):
         lines = [tr("rem.batch_info", n=len(self.inputs) - len(self._blocked))]
         if p.job_template.strip():
             lines.append(tr("rem.tpl.used"))
+        if self._any_gpu:
+            notes = gpu_directive_notes(p, True)
+            if p.job_template.strip():
+                from orcanvas.runtime.jobscript import has_gpu_request, parse_job_script
+
+                parsed = parse_job_script(p.job_template)
+                if has_gpu_request(parsed.header_lines):
+                    notes = []
+                elif parsed.scheduler == "tianhe" and not notes:
+                    notes = ["gpu_syntax_unknown"]
+            for msg in template_messages(notes):
+                lines.append(f"<span style='color:#b45309'>{msg}</span>")
         if bad:
             lines.append("<span style='color:#dc2626'>" + "；".join(tr(f"rem.prob.{c}") for c in bad) + "</span>")
         self.lbl_info.setText("<br>".join(lines))

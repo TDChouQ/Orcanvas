@@ -234,10 +234,14 @@ def strip_comments(text: str) -> str:
 _PAL_BLOCK = re.compile(r"%pal\b.*?\bnprocs\s*=?\s*(\d+)", re.I | re.S)
 _PAL_KEYWORD = re.compile(r"^\s*!.*?\bPAL(\d+)\b", re.I | re.M)
 _MAXCORE = re.compile(r"^\s*%maxcore\s+(\d+)", re.I | re.M)
+_METHOD_BLOCK = re.compile(r"(?:^|\s)%method\b((?:(?!(?:^|\n)\s*%\w).)*?)\bend\b", re.I | re.S)
+_USEGPU_VAL = re.compile(r"\busegpu\s*=?\s*(true|false)\b", re.I)
 _XYZFILE = re.compile(r"^\s*\*\s*(?:xyzfile|gzmtfile|pdbfile)\s+-?\d+\s+\d+\s+(\S+)", re.I | re.M)
 _QUOTED = re.compile(r'"([^"\n]+)"')
 _WRITES = re.compile(r"\b(dump|%base|base)\b", re.I)
 _FILE_EXT = re.compile(r"\.(xyz|hess|gbw|uno|qro|nto|pdb|gzmt|mol|mol2|sdf|inp|bas|txt|cube|opt|allxyz)$", re.I)
+#: note code reported when an input uses the GPU on a scheduler whose GPU directive syntax is unknown
+GPU_SYNTAX_UNKNOWN_NOTE = "gpu_syntax_unknown"
 
 
 def input_resources(text: str) -> tuple[int, int]:
@@ -250,6 +254,25 @@ def input_resources(text: str) -> tuple[int, int]:
         n = max(1, int(m.group(1)))
     mc = _MAXCORE.search(clean)
     return n, (int(mc.group(1)) if mc else ORCA_DEFAULT_MAXCORE)
+
+
+def input_uses_gpu(text: str) -> bool:
+    """True when an ORCA input's ``%method`` block sets ``UseGPU true`` (comments ignored)."""
+    clean = strip_comments(text)
+    for m in _METHOD_BLOCK.finditer(clean):
+        val = False
+        for um in _USEGPU_VAL.finditer(m.group(1)):
+            val = um.group(1).lower() == "true"
+        if val:
+            return True
+    return False
+
+
+def gpu_directive_notes(profile: RemoteProfile, use_gpu: bool) -> list[str]:
+    """Note codes about GPU directives for ``profile`` (empty when nothing needs attention)."""
+    if use_gpu and profile.scheduler == "tianhe":
+        return [GPU_SYNTAX_UNKNOWN_NOTE]
+    return []
 
 
 def file_references(inp: str | Path) -> tuple[list[Path], list[str]]:
@@ -309,8 +332,14 @@ def _pbs_name(stem: str) -> str:
     return name[:15]
 
 
-def _directives(profile: RemoteProfile, stem: str, nprocs: int, mem_mb: int) -> list[str]:
+def _directives(profile: RemoteProfile, stem: str, nprocs: int, mem_mb: int, use_gpu: bool = False) -> list[str]:
     s = profile.scheduler
+    extra = [ln.rstrip() for ln in profile.extra_directives.splitlines() if ln.strip()]
+    need_gpu = False
+    if use_gpu:
+        from orcanvas.runtime.jobscript import has_gpu_request
+
+        need_gpu = not has_gpu_request(extra)
     lines: list[str] = []
     if family(s) == "slurm":
         lines += [f"#SBATCH --job-name={stem[:60]}", "#SBATCH --nodes=1", f"#SBATCH --ntasks={nprocs}",
@@ -318,6 +347,8 @@ def _directives(profile: RemoteProfile, stem: str, nprocs: int, mem_mb: int) -> 
                   f"#SBATCH --output={stem}.job.log",
                   # warn the script 2 min before the time limit, so it can stop ORCA and copy back
                   "#SBATCH --signal=B:TERM@120"]
+        if need_gpu and s == "slurm":
+            lines.append("#SBATCH --gres=gpu:1")
         if profile.queue.strip():
             lines.append(f"#SBATCH --partition={profile.queue.strip()}")
         if profile.account.strip():
@@ -325,9 +356,11 @@ def _directives(profile: RemoteProfile, stem: str, nprocs: int, mem_mb: int) -> 
     elif s in ("pbs", "torque"):
         lines.append(f"#PBS -N {_pbs_name(stem)}")
         if s == "pbs":
-            lines.append(f"#PBS -l select=1:ncpus={nprocs}:mpiprocs={nprocs}:mem={mem_mb}mb")
+            gpu = ":ngpus=1" if need_gpu else ""
+            lines.append(f"#PBS -l select=1:ncpus={nprocs}:mpiprocs={nprocs}:mem={mem_mb}mb{gpu}")
         else:
-            lines += [f"#PBS -l nodes=1:ppn={nprocs}", f"#PBS -l mem={mem_mb}mb"]
+            gpu = ":gpus=1" if need_gpu else ""
+            lines += [f"#PBS -l nodes=1:ppn={nprocs}{gpu}", f"#PBS -l mem={mem_mb}mb"]
         lines += [f"#PBS -l walltime={profile.walltime.strip()}", "#PBS -j oe", f"#PBS -o {stem}.job.log"]
         if profile.queue.strip():
             lines.append(f"#PBS -q {profile.queue.strip()}")
@@ -338,11 +371,13 @@ def _directives(profile: RemoteProfile, stem: str, nprocs: int, mem_mb: int) -> 
                   f"#BSUB -W {_lsf_walltime(profile.walltime)}", f"#BSUB -o {stem}.job.log", f"#BSUB -e {stem}.job.log",
                   # TERM 2 min before the run limit, so the script can stop ORCA and copy back
                   "#BSUB -wa TERM", "#BSUB -wt 2"]
+        if need_gpu:
+            lines.append('#BSUB -gpu "num=1"')
         if profile.queue.strip():
             lines.append(f"#BSUB -q {profile.queue.strip()}")
         if profile.account.strip():
             lines.append(f"#BSUB -P {profile.account.strip()}")
-    lines += [ln.rstrip() for ln in profile.extra_directives.splitlines() if ln.strip()]
+    lines += extra
     return lines
 
 
@@ -367,7 +402,7 @@ def marker_name(stem: str) -> str:
 
 
 def job_script(profile: RemoteProfile, inp_name: str, nprocs: int = 1, maxcore_mb: int = ORCA_DEFAULT_MAXCORE,
-               uploads: Sequence[str] = (), chain: Sequence[str] = ()) -> str:
+               uploads: Sequence[str] = (), chain: Sequence[str] = (), use_gpu: bool = False) -> str:
     """The bash script that runs ``inp_name`` (then each of ``chain``) on the remote side.
 
     * Memory asked of the scheduler is ``nprocs × maxcore × 1.25`` (ORCA's %maxcore is a
@@ -385,22 +420,22 @@ def job_script(profile: RemoteProfile, inp_name: str, nprocs: int = 1, maxcore_m
       and environment lines are used instead (see :func:`template_job_script`).
     """
     if profile.job_template.strip():
-        return template_job_script(profile, inp_name, nprocs, maxcore_mb, uploads, chain).text
+        return template_job_script(profile, inp_name, nprocs, maxcore_mb, uploads, chain, use_gpu=use_gpu).text
     stem = PurePosixPath(inp_name).stem
     mem_mb = int(max(1, nprocs) * max(1, maxcore_mb) * 1.25 + 0.5)
     pre, post = _run_block(profile, inp_name, chain, uploads, f"ORCA={shlex.quote(profile.orca_path.strip())}")
     env = [ln.rstrip() for ln in profile.env_setup.splitlines() if ln.strip()]
-    out = ["#!/bin/bash -l", *_directives(profile, stem, nprocs, mem_mb), "", "# written by Orcanvas",
+    out = ["#!/bin/bash -l", *_directives(profile, stem, nprocs, mem_mb, use_gpu=use_gpu), "", "# written by Orcanvas",
            *pre, *env, *post]
     return "\n".join(out) + "\n"
 
 
 def template_job_script(profile: RemoteProfile, inp_name: str, nprocs: int = 1,
                         maxcore_mb: int = ORCA_DEFAULT_MAXCORE, uploads: Sequence[str] = (),
-                        chain: Sequence[str] = ()):
-    """The job script made from the user's own template: its directives (job name and core
-    count set), its environment lines as written, Orcanvas's run block in place of its ORCA
-    call.  Returns :class:`orcanvas.runtime.jobscript.AdaptedJobScript` (text, diff, notes)."""
+                        chain: Sequence[str] = (), use_gpu: bool = False):
+    """The job script made from the user's own template: its directives (job name, core
+    count and optional GPU set), its environment lines as written, Orcanvas's run block in place
+    of its ORCA call.  Returns :class:`orcanvas.runtime.jobscript.AdaptedJobScript` (text, diff, notes)."""
     from orcanvas.runtime.jobscript import adapt_job_script, parse_job_script
 
     parsed = parse_job_script(profile.job_template)
@@ -411,7 +446,9 @@ def template_job_script(profile: RemoteProfile, inp_name: str, nprocs: int = 1,
         orca = profile.orca_path.strip()
     orca_line = f'ORCA="{orca}"' if "$" in orca else f"ORCA={shlex.quote(orca)}"
     pre, post = _run_block(profile, inp_name, chain, uploads, orca_line, scheduler=parsed.orcanvas_scheduler)
-    res = adapt_job_script(parsed, job_name=stem[:60], nprocs=nprocs, mem_mb=mem_mb, pre_lines=pre, post_lines=post)
+    gpu_sched = "tianhe" if (profile.scheduler == "tianhe" and parsed.scheduler == "slurm") else None
+    res = adapt_job_script(parsed, job_name=stem[:60], nprocs=nprocs, mem_mb=mem_mb, pre_lines=pre, post_lines=post,
+                           use_gpu=use_gpu, scheduler=gpu_sched)
     if orca != profile.orca_path.strip():
         res.notes.append(f"orca_from_template:{orca}")
     if parsed.orcanvas_scheduler and parsed.orcanvas_scheduler != profile.scheduler:
@@ -771,8 +808,9 @@ class RemoteSession:
         if not remote.startswith("/") or not _SAFE_REMOTE.match(remote):
             raise RemoteError("bad_remote_dir", remote or out.strip()[-200:])
         nprocs, maxcore = input_resources(text)
+        use_gpu = input_uses_gpu(text)
         script = script_text if script_text is not None else job_script(
-            p, f"{stem}.inp", nprocs, maxcore, [u.name for u in uploads], [c.name for c in chain])
+            p, f"{stem}.inp", nprocs, maxcore, [u.name for u in uploads], [c.name for c in chain], use_gpu=use_gpu)
         with tempfile.TemporaryDirectory(prefix="orcanvas_ssh_") as tmp:
             (Path(tmp) / "job.sh").write_bytes(script.replace("\r\n", "\n").encode("utf-8"))
             self.upload(tmp, ["job.sh"], remote)
