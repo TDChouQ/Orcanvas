@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 from typing import Any, Mapping
 
+from orcanvas.runtime.orca_installs import OrcaInstall, major_of
 from orcanvas.runtime.remote import RemoteProfile
 from orcanvas.runtime.tools import ToolConfig
 
@@ -19,7 +20,7 @@ VALID_DISPLAY_STYLES: tuple[str, ...] = ("ball_and_stick", "stick", "spacefill",
 DEFAULT_BACKGROUND_COLOR: str = "#e9eef5"
 VALID_ENERGY_UNITS: tuple[str, ...] = ("Eh", "kcal/mol", "kJ/mol", "eV")
 #: Version of the settings file layout; bump when keys change meaning.
-SETTINGS_VERSION: int = 1
+SETTINGS_VERSION: int = 2
 
 
 def _is_valid_hex_color(value: str) -> bool:
@@ -55,6 +56,24 @@ def _profiles(raw) -> list[RemoteProfile]:
     return out
 
 
+def _orca_installs(raw: Any) -> list[OrcaInstall]:
+    out: list[OrcaInstall] = []
+    if isinstance(raw, list):
+        seen_ids: set[str] = set()
+        for item in raw:
+            if not isinstance(item, Mapping) or not isinstance(item.get("tool"), Mapping):
+                continue
+            try:
+                inst = OrcaInstall.from_dict(item)
+            except (TypeError, ValueError):
+                continue
+            if inst.id in seen_ids:
+                inst = OrcaInstall(name=inst.name, tool=inst.tool, version=inst.version)
+            seen_ids.add(inst.id)
+            out.append(inst)
+    return out
+
+
 @dataclass
 class Settings:
     """User preferences and external-tool configurations."""
@@ -76,6 +95,12 @@ class Settings:
     open_in_new_tab: bool = True
     #: machines / clusters reached over SSH (Calculate > Remote Servers)
     remote_profiles: list[RemoteProfile] = field(default_factory=list)
+    #: configured local / WSL ORCA installations (tools["orca"] mirrors the default)
+    orca_installs: list[OrcaInstall] = field(default_factory=list)
+    #: id of the default ORCA installation
+    default_orca: str = ""
+    #: id of the ORCA installation last chosen in the calculation dialog / runner
+    last_orca: str = ""
 
     def __post_init__(self) -> None:
         if self.language not in _VALID_LANGUAGES:
@@ -91,6 +116,56 @@ class Settings:
         for key in DEFAULT_TOOL_KEYS:
             self.tools.setdefault(key, ToolConfig())
         self.recent_files = list(self.recent_files)[:MAX_RECENT_FILES]
+        self._sync_orca_state()
+
+    def _sync_orca_state(self) -> None:
+        """Keep ``default_orca``, ``last_orca`` and the ``tools['orca']`` mirror consistent."""
+        ids = [inst.id for inst in self.orca_installs]
+        if ids:
+            if self.default_orca not in ids:
+                self.default_orca = ids[0]
+            if self.last_orca and self.last_orca not in ids:
+                self.last_orca = ""
+            default = self.default_orca_install()
+            if default is not None:
+                self.tools["orca"] = ToolConfig.from_dict(default.tool.to_dict())
+        else:
+            self.default_orca = ""
+            self.last_orca = ""
+
+    def orca_install(self, install_id: str | None) -> OrcaInstall | None:
+        """Return the configured ORCA installation with ``install_id``, or None."""
+        if not install_id:
+            return None
+        for inst in self.orca_installs:
+            if inst.id == install_id:
+                return inst
+        return None
+
+    def default_orca_install(self) -> OrcaInstall | None:
+        """Return the default ORCA installation (first remaining if default_orca is missing)."""
+        if not self.orca_installs:
+            return None
+        return self.orca_install(self.default_orca) or self.orca_installs[0]
+
+    def remove_orca_install(self, install_id: str) -> bool:
+        """Remove an ORCA installation by id; promotes the first remaining to default."""
+        before = len(self.orca_installs)
+        self.orca_installs = [i for i in self.orca_installs if i.id != install_id]
+        if len(self.orca_installs) == before:
+            return False
+        if not self.orca_installs:
+            self.tools["orca"] = ToolConfig()
+        self._sync_orca_state()
+        return True
+
+    def set_default_orca(self, install_id: str) -> bool:
+        """Set the default ORCA installation by id and update ``tools['orca']``."""
+        if self.orca_install(install_id) is None:
+            return False
+        self.default_orca = install_id
+        self._sync_orca_state()
+        return True
 
     def add_recent_file(self, path: str | Path) -> None:
         """Insert a path at the top of ``recent_files``, deduplicated and capped at 15."""
@@ -101,6 +176,11 @@ class Settings:
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize settings to a JSON-compatible dictionary."""
+        self._sync_orca_state()
+        tools_dict = {k: v.to_dict() for k, v in self.tools.items()}
+        default = self.default_orca_install()
+        if default is not None:
+            tools_dict["orca"] = default.tool.to_dict()
         return {
             "version": SETTINGS_VERSION,
             "language": self.language,
@@ -108,13 +188,16 @@ class Settings:
             "energy_unit": self.energy_unit,
             "display_style": self.display_style,
             "background_color": self.background_color,
-            "tools": {k: v.to_dict() for k, v in self.tools.items()},
+            "tools": tools_dict,
             "recent_files": list(self.recent_files)[:MAX_RECENT_FILES],
             "low_priority_jobs": bool(self.low_priority_jobs),
             "show_bond_orders": bool(self.show_bond_orders),
             "nmr_references": {str(k): float(v) for k, v in self.nmr_references.items()},
             "open_in_new_tab": bool(self.open_in_new_tab),
             "remote_profiles": [p.to_dict() for p in self.remote_profiles],
+            "orca_installs": [i.to_dict() for i in self.orca_installs],
+            "default_orca": self.default_orca,
+            "last_orca": self.last_orca,
         }
 
     @classmethod
@@ -151,6 +234,29 @@ class Settings:
         else:
             recent_files = []
 
+        if "orca_installs" not in data:
+            # Migrate version-1 settings: lift a configured tools["orca"] into one install
+            orca_tool = tools.get("orca", ToolConfig())
+            if orca_tool.path.strip():
+                migrated = OrcaInstall(
+                    name="ORCA",
+                    tool=ToolConfig.from_dict(orca_tool.to_dict()),
+                    version="",
+                )
+                orca_installs = [migrated]
+                default_orca = migrated.id
+                last_orca = migrated.id
+            else:
+                orca_installs = []
+                default_orca = ""
+                last_orca = ""
+        else:
+            orca_installs = _orca_installs(data.get("orca_installs"))
+            raw_default = data.get("default_orca", "")
+            default_orca = raw_default if isinstance(raw_default, str) else ""
+            raw_last = data.get("last_orca", "")
+            last_orca = raw_last if isinstance(raw_last, str) else ""
+
         return cls(
             language=language,
             atom_index_base=atom_index_base,
@@ -164,6 +270,9 @@ class Settings:
             nmr_references=_float_dict(data.get("nmr_references", {})),
             open_in_new_tab=bool(data.get("open_in_new_tab", True)),
             remote_profiles=_profiles(data.get("remote_profiles", [])),
+            orca_installs=orca_installs,
+            default_orca=default_orca,
+            last_orca=last_orca,
         )
 
     @classmethod

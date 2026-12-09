@@ -139,6 +139,16 @@ class RemoteProfilesDialog(QDialog):
         self.ed_orca = QLineEdit()
         self.ed_orca.setPlaceholderText("/opt/orca_6_1_1/orca")
         self.ed_orca.setToolTip(tr("rem.f.orca_tip"))
+        self._detected_ver = ""
+        ver_row = QHBoxLayout()
+        self.cb_orca_ver = QComboBox()
+        self.cb_orca_ver.addItem(tr("rem.orca_ver.auto"), "")
+        self.cb_orca_ver.addItem(tr("rem.orca_ver.6"), "6")
+        self.cb_orca_ver.addItem(tr("rem.orca_ver.7"), "7")
+        self.lbl_orca_ver = QLabel()
+        self.lbl_orca_ver.setStyleSheet("color:#475569")
+        ver_row.addWidget(self.cb_orca_ver)
+        ver_row.addWidget(self.lbl_orca_ver, 1)
         self.ed_env = QPlainTextEdit()
         self.ed_env.setPlaceholderText("module load orca/6.1.1")
         self.ed_env.setToolTip(tr("rem.f.env_tip"))
@@ -164,6 +174,7 @@ class RemoteProfilesDialog(QDialog):
         form.addRow(tr("rem.f.key"), key_row)
         form.addRow(tr("rem.f.scheduler"), self.cb_sched)
         form.addRow(tr("rem.f.orca"), self.ed_orca)
+        form.addRow(tr("rem.f.orca_version"), ver_row)
         form.addRow(tr("rem.f.env"), self.ed_env)
         form.addRow(tr("rem.f.dir"), self.ed_dir)
         form.addRow(tr("rem.f.queue"), self.ed_queue)
@@ -207,7 +218,9 @@ class RemoteProfilesDialog(QDialog):
         self.btn_tpl.clicked.connect(self._import_template)
         self.btn_tpl_clear.clicked.connect(lambda: self._set_template(""))
         self.ed_name.textEdited.connect(self._name_edited)
+        self.ed_orca.textEdited.connect(self._orca_path_edited)
         self.cb_sched.currentIndexChanged.connect(self._sched_changed)
+        self.cb_orca_ver.currentIndexChanged.connect(self._update_orca_ver_label)
 
         for p in self.profiles:
             self.list.addItem(p.name)
@@ -236,6 +249,8 @@ class RemoteProfilesDialog(QDialog):
         p.scratch_dir = self.ed_scratch.text().strip()
         p.extra_directives = self.ed_extra.toPlainText().strip()
         p.job_template = self._template
+        ver_choice = str(self.cb_orca_ver.currentData() or "")
+        p.orca_version = ver_choice if ver_choice in ("6", "7") else self._detected_ver
 
     def _load(self, p: RemoteProfile) -> None:
         self.ed_name.setText(p.name)
@@ -253,7 +268,27 @@ class RemoteProfilesDialog(QDialog):
         self.ed_scratch.setText(p.scratch_dir)
         self.ed_extra.setPlainText(p.extra_directives)
         self._set_template(p.job_template, adopt=False)
+        if p.orca_version in ("6", "7"):
+            self._detected_ver = ""
+            self.cb_orca_ver.setCurrentIndex(max(0, self.cb_orca_ver.findData(p.orca_version)))
+        else:
+            self._detected_ver = p.orca_version
+            self.cb_orca_ver.setCurrentIndex(0)
+        self._update_orca_ver_label()
         self._sched_changed()
+
+    def _orca_path_edited(self, _text: str) -> None:
+        self._detected_ver = ""
+        self._update_orca_ver_label()
+
+    def _update_orca_ver_label(self) -> None:
+        is_auto = not str(self.cb_orca_ver.currentData() or "")
+        self.lbl_orca_ver.setVisible(is_auto)
+        if is_auto:
+            if self._detected_ver:
+                self.lbl_orca_ver.setText(tr("rem.orca_ver.detected", v=self._detected_ver))
+            else:
+                self.lbl_orca_ver.setText(tr("rem.orca_ver.unknown"))
 
     def _select(self, row: int) -> None:
         self._store()
@@ -383,8 +418,25 @@ class RemoteProfilesDialog(QDialog):
             self.lbl_status.setText(remote_error_text(err, p))
             return
         word = {"ok": tr("rem.test.ok_word")}
-        self.lbl_status.setText(tr("rem.test.ok", **{k: word.get(v, tr("rem.test.missing_word"))
-                                                    for k, v in res.items() if k != "login"}))
+        status = tr(
+            "rem.test.ok",
+            **{
+                k: word.get(res.get(k, ""), tr("rem.test.missing_word"))
+                for k in ("orca", "scheduler", "mpi", "dir")
+            },
+        )
+        ver = str(res.get("orca_version", "") or "").strip()
+        if ver:
+            status += " " + tr("tool.orca_version", v=ver)
+            for idx, live in enumerate(self.profiles):
+                if live.id == p.id:
+                    live.orca_version = ver
+                    if idx == self._current:
+                        self._detected_ver = ver
+                        self.cb_orca_ver.setCurrentIndex(0)
+                        self._update_orca_ver_label()
+                    break
+        self.lbl_status.setText(status)
 
     def _accept(self) -> None:
         self._store()

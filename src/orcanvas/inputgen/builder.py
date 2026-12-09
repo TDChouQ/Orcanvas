@@ -105,6 +105,8 @@ class JobSpec:
     mult_total: int | None = None
     ff_file: str = ""                     # ORCAFF.prms for QM/MM and QM/QM2/MM
     embedding: str = ""                   # "" (electrostatic, ORCA's default) | mechanical
+    #: Target ORCA version (e.g. "7.0.0", "7", "6"); carried for version-aware input generation
+    orca_version: str = ""
 
 
 @dataclass

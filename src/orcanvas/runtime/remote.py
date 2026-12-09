@@ -39,6 +39,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from orcanvas.io.textenc import encoding_of, read_text
+from orcanvas.runtime.tools import _PROGRAM_VERSION
 
 SCHEDULERS: tuple[str, ...] = ("slurm", "tianhe", "pbs", "torque", "lsf", "direct")
 #: (submit, queue, accounting, cancel) commands of the Slurm-like schedulers
@@ -115,6 +116,8 @@ class RemoteProfile:
     #: the user's own submission script that works on this cluster; when set, job scripts
     #: keep its directives and environment lines (see :mod:`orcanvas.runtime.jobscript`)
     job_template: str = ""
+    #: detected ORCA version (e.g. "7.0.0") or manual major override ("6" / "7"); "" = unknown
+    orca_version: str = ""
     #: stable identity: jobs keep finding their server after it is renamed
     id: str = field(default_factory=_new_id)
 
@@ -125,6 +128,7 @@ class RemoteProfile:
             self.port = int(self.port)
         except (TypeError, ValueError):
             self.port = 22
+        self.orca_version = self.orca_version.strip() if isinstance(self.orca_version, str) else ""
         if not self.id:
             self.id = _new_id()
 
@@ -676,22 +680,51 @@ class RemoteSession:
 
     # ------------------------------------------------------------------ high-level steps
     def test(self) -> dict[str, str]:
-        """Log in and report what is there: login, orca, scheduler, mpi, dir (ok/missing)."""
+        """Log in and report what is there: login, orca, scheduler, mpi, dir (ok/missing),
+        plus ``orca_version`` when ``<orca_path> --version`` prints a Program Version banner."""
         p = self.profile
         sched = _SUBMIT_CMD[p.scheduler]
+        orca_q = shlex.quote(p.orca_path.strip() or "/nonexistent")
         lines = ['echo "@@login=ok"']
         lines += [ln.rstrip() for ln in p.env_setup.splitlines() if ln.strip()]
-        lines += [f'test -x {shlex.quote(p.orca_path.strip() or "/nonexistent")} && echo "@@orca=ok" || echo "@@orca=missing"',
-                  f'command -v {sched} >/dev/null 2>&1 && echo "@@scheduler=ok" || echo "@@scheduler=missing"',
-                  'command -v mpirun >/dev/null 2>&1 && echo "@@mpi=ok" || echo "@@mpi=missing"',
-                  f'mkdir -p {_rpath(p.remote_dir)} 2>/dev/null && test -w {_rpath(p.remote_dir)} '
-                  '&& echo "@@dir=ok" || echo "@@dir=missing"']
+        lines += [
+            f'if test -x {orca_q}; then '
+            'echo "@@orca=ok"; '
+            '_td=$(mktemp -d 2>/dev/null); '
+            'echo "@@orca_ver_begin"; '
+            f'(cd "${{_td:-/tmp}}" && '
+            f'if command -v timeout >/dev/null 2>&1; then timeout 15 {orca_q} --version </dev/null 2>&1; '
+            f'else {orca_q} --version </dev/null 2>&1; fi) || true; '
+            'echo "@@orca_ver_end"; '
+            '[ -n "$_td" ] && rm -rf "$_td"; '
+            'else echo "@@orca=missing"; fi',
+            f'command -v {sched} >/dev/null 2>&1 && echo "@@scheduler=ok" || echo "@@scheduler=missing"',
+            'command -v mpirun >/dev/null 2>&1 && echo "@@mpi=ok" || echo "@@mpi=missing"',
+            f'mkdir -p {_rpath(p.remote_dir)} 2>/dev/null && test -w {_rpath(p.remote_dir)} '
+            '&& echo "@@dir=ok" || echo "@@dir=missing"',
+        ]
         out = self.run("\n".join(lines) + "\n", 60)
         res = {"login": "missing", "orca": "missing", "scheduler": "missing", "mpi": "missing", "dir": "missing"}
+        in_ver = False
+        ver_lines: list[str] = []
         for line in out.splitlines():
-            m = re.match(r"^@@(\w+)=(\w+)\s*$", line.strip())
+            stripped = line.strip()
+            if stripped == "@@orca_ver_begin":
+                in_ver = True
+                continue
+            if stripped == "@@orca_ver_end":
+                in_ver = False
+                continue
+            if in_ver:
+                ver_lines.append(line)
+                continue
+            m = re.match(r"^@@(\w+)=(\w+)\s*$", stripped)
             if m and m.group(1) in res:
                 res[m.group(1)] = m.group(2)
+        ver_text = "\n".join(ver_lines) if ver_lines else (out if res["orca"] == "ok" else "")
+        vm = _PROGRAM_VERSION.search(ver_text)
+        if vm:
+            res["orca_version"] = vm.group(1)
         return res
 
     def plan(self, inp: str | Path) -> tuple[list[Path], list[Path], list[str]]:

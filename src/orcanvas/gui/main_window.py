@@ -311,6 +311,8 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
                 initial_spec = None
         from orcanvas.inputgen.templates import TEMPLATE_FILE_NAME
 
+        pre_inst = self._settings.orca_install(self._settings.last_orca) or self._settings.default_orca_install()
+        res_cfg = pre_inst.tool if pre_inst is not None else self._settings.tools.get("orca")
         dlg = JobSetupDialog(
             mol,
             default_dir=doc.path.parent,
@@ -319,26 +321,72 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
             multiplicity=mult,
             selected_atoms=lambda: list(self.viewer.selected_atoms),
             index_base=self._settings.atom_index_base,
-            resources=machine_resources(self._settings.tools.get("orca")),
+            resources=machine_resources(res_cfg),
             templates_path=self._settings_path.parent / TEMPLATE_FILE_NAME,
             initial_spec=initial_spec,
             initial_notes=notes,
+            orca_installs=self._settings.orca_installs,
+            default_orca=self._settings.default_orca,
+            last_orca=self._settings.last_orca,
+            remote_profiles=self._settings.remote_profiles,
             parent=self,
         )
         dlg.run_requested.connect(self.run_input_file)
-        dlg.remote_requested.connect(self.submit_remote)
+        dlg.remote_requested.connect(lambda p, d=dlg: self.submit_remote(p, profile_name=d.selected_remote_name))
         dlg.setModal(False)
         dlg.show()
         self._job_dialog = dlg  # keep a reference while it is open
 
-    def run_input_file(self, path: str | None = None) -> None:
-        """Run an ORCA input with the configured ORCA (asks for a file when ``path`` is None)."""
+    def _pick_orca_install(self) -> str | None:
+        """Ask the user which configured ORCA installation to use; returns its id or None on cancel."""
+        from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
+
+        dlg = QDialog(self)
+        dlg.setWindowTitle(tr("jobs.pick_orca_title"))
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(QLabel(tr("jobs.pick_orca_prompt")))
+        combo = QComboBox(dlg)
+        unknown = tr("job.orca.version_unknown")
+        for inst in self._settings.orca_installs:
+            name = inst.name.strip() or tr("settings.orca.unnamed")
+            ver = inst.version.strip() or unknown
+            combo.addItem(f"{name} ({ver})", inst.id)
+        default_inst = self._settings.default_orca_install()
+        if default_inst is not None:
+            idx = combo.findData(default_inst.id)
+            if idx >= 0:
+                combo.setCurrentIndex(idx)
+        lay.addWidget(combo)
+        btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dlg)
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        lay.addWidget(btns)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return str(combo.currentData() or "")
+
+    def run_input_file(self, path: str | None = None, install_id: str | None = None) -> None:
+        """Run an ORCA input with the chosen/default ORCA (asks for a file when ``path`` is None)."""
         if not path:
             start = str(self._doc.path.parent) if self._doc is not None else str(Path.cwd())
             path, _ = QFileDialog.getOpenFileName(self, tr("jobs.run_inp_title"), start, tr("job.save_filter"))
             if not path:
                 return
-        cfg = self._settings.tools.get("orca")
+            if not install_id and len(self._settings.orca_installs) > 1:
+                picked = self._pick_orca_install()
+                if picked is None:
+                    return
+                install_id = picked
+
+        inst = self._settings.orca_install(install_id) if install_id else None
+        if inst is None:
+            inst = self._settings.default_orca_install()
+        if inst is not None:
+            cfg = inst.tool
+            chosen_id = inst.id
+        else:
+            cfg = self._settings.tools.get("orca")
+            chosen_id = ""
         if cfg is None or not cfg.path.strip():
             self._ask_configure_orca()
             return
@@ -347,6 +395,9 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         problems: list[str] = []
         then = followup_of(path, problems)
         if self.jobs_panel.submit(path, cfg, low_priority=self._settings.low_priority_jobs, then=then) is not None:
+            if chosen_id and self._settings.last_orca != chosen_id:
+                self._settings.last_orca = chosen_id
+                self._save_settings_silent()
             if problems:
                 QMessageBox.warning(self, tr("jobs.start_failed_title"),
                                     tr("jobs.followup_mismatch", name=Path(path).stem + "_sp.inp"))
@@ -364,7 +415,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._save_settings_silent()
         return True
 
-    def submit_remote(self, path: str | None = None) -> None:
+    def submit_remote(self, path: str | None = None, profile_name: str | None = None) -> None:
         """Calculate → Submit to Remote: send an ORCA input to a server over SSH."""
         from orcanvas.gui.dialogs.remote import RemoteSubmitDialog
 
@@ -381,7 +432,12 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
                 path, _ = QFileDialog.getOpenFileName(self, tr("rem.submit_title"), start, tr("job.save_filter"))
                 if not path:
                     return
-        dlg = RemoteSubmitDialog(path, self._settings.remote_profiles, self, last_profile=self._last_remote)
+        dlg = RemoteSubmitDialog(
+            path,
+            self._settings.remote_profiles,
+            self,
+            last_profile=profile_name or self._last_remote,
+        )
         dlg.submitted.connect(self._remote_submitted)
         dlg.exec()
 

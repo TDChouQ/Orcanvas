@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
@@ -81,6 +81,8 @@ from orcanvas.inputgen.templates import (
     template_from_spec,
 )
 from orcanvas.io.textenc import read_text
+from orcanvas.runtime.orca_installs import OrcaInstall
+from orcanvas.runtime.remote import RemoteProfile
 from orcanvas.runtime.tools import suggest_safe_basename, validate_input_basename
 
 
@@ -113,9 +115,9 @@ _LAST_SPEC: JobSpec | None = None
 
 
 class JobSetupDialog(QDialog):
-    """Form + live preview. Emits :attr:`run_requested` with the saved input path."""
+    """Form + live preview. Emits :attr:`run_requested` with ``(path, install_id)``."""
 
-    run_requested = Signal(str)
+    run_requested = Signal(str, str)
     remote_requested = Signal(str)
 
     def __init__(
@@ -133,6 +135,11 @@ class JobSetupDialog(QDialog):
         initial_spec: JobSpec | None = None,
         initial_notes: list | None = None,
         index_base: int = 0,
+        orca_installs: Sequence[OrcaInstall] = (),
+        default_orca: str = "",
+        last_orca: str = "",
+        remote_profiles: Sequence[RemoteProfile] = (),
+        initial_remote: str = "",
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -143,6 +150,9 @@ class JobSetupDialog(QDialog):
         self._default_dir = default_dir
         self._default_stem = default_stem
         self._selected_atoms = selected_atoms or (lambda: [])
+        self._orca_installs: list[OrcaInstall] = list(orca_installs)
+        self._remote_profiles: list[RemoteProfile] = list(remote_profiles)
+        self._resolved_orca_version: str = "7"
         #: number of the first atom as the user sees it (Settings → atom numbering), used by every
         #: atom-number field of this dialog; the spec and the input always count from 0 as ORCA does
         self._base = 1 if index_base == 1 else 0
@@ -169,6 +179,24 @@ class JobSetupDialog(QDialog):
         for b in (self.btn_tpl_save, self.btn_tpl_delete, self.btn_read_inp):
             tpl_row.addWidget(b)
         root.addLayout(tpl_row)
+
+        orca_row = QHBoxLayout()
+        self.lbl_run_with = QLabel(tr("job.orca.run_with"))
+        self.combo_orca = QComboBox()
+        self.combo_orca.setMinimumWidth(220)
+        self.lbl_target_version = QLabel(tr("job.orca.target_version"))
+        self.combo_target_version = QComboBox()
+        self.combo_target_version.addItem(tr("job.orca.target_6"), "6")
+        self.combo_target_version.addItem(tr("job.orca.target_7"), "7")
+        self.combo_target_version.setCurrentIndex(self.combo_target_version.findData("7"))
+        orca_row.addWidget(self.lbl_run_with)
+        orca_row.addWidget(self.combo_orca)
+        orca_row.addWidget(self.lbl_target_version)
+        orca_row.addWidget(self.combo_target_version)
+        orca_row.addStretch(1)
+        root.addLayout(orca_row)
+        self._populate_orca_combo(default_orca=default_orca, last_orca=last_orca, initial_remote=initial_remote)
+
         split = QSplitter(Qt.Orientation.Horizontal)
         root.addWidget(split, 1)
 
@@ -504,6 +532,9 @@ class JobSetupDialog(QDialog):
         self.chk_edit_text.setToolTip(tr("job.edit_text_tip"))
         pv_head.addWidget(self.chk_edit_text)
         pv.addLayout(pv_head)
+        self.lbl_orca_version = QLabel("")
+        self.lbl_orca_version.setStyleSheet("color:#334155;")
+        pv.addWidget(self.lbl_orca_version)
         self.preview = QPlainTextEdit()
         self.preview.setReadOnly(True)
         mono = QFont("Consolas")
@@ -541,7 +572,7 @@ class JobSetupDialog(QDialog):
         self._load_spec(spec)
 
         for w in (self.combo_task, self.combo_disp, self.combo_solv, self.combo_scf, self.combo_grid,
-                  self.combo_optconv):
+                  self.combo_optconv, self.combo_orca, self.combo_target_version):
             w.currentIndexChanged.connect(self._refresh)
         self.edit_blocks.textChanged.connect(self._refresh)
         self.chk_edit_text.toggled.connect(self._on_edit_text)
@@ -596,6 +627,100 @@ class JobSetupDialog(QDialog):
         self.btn_remote.clicked.connect(lambda: self._save(run=False, remote=True))
         self.btn_close.clicked.connect(self.reject)
         self._refresh()
+
+    # ------------------------------------------------------------------ ORCA target selection
+    def _populate_orca_combo(self, *, default_orca: str = "", last_orca: str = "", initial_remote: str = "") -> None:
+        self.combo_orca.clear()
+        unknown = tr("job.orca.version_unknown")
+        for inst in self._orca_installs:
+            name = inst.name.strip() or tr("settings.orca.unnamed")
+            ver = inst.version.strip() or unknown
+            self.combo_orca.addItem(f"{name} ({ver})", f"local:{inst.id}")
+        for prof in self._remote_profiles:
+            ver = prof.orca_version.strip() or unknown
+            self.combo_orca.addItem(tr("job.orca.remote_item", name=prof.name, ver=ver), f"remote:{prof.id}")
+
+        sel_idx = -1
+        if initial_remote:
+            for i in range(self.combo_orca.count()):
+                data = str(self.combo_orca.itemData(i) or "")
+                if data.startswith("remote:"):
+                    item_id = data.split(":", 1)[1]
+                    prof = next((p for p in self._remote_profiles if p.id == item_id), None)
+                    if prof is not None and (prof.id == initial_remote or prof.name == initial_remote):
+                        sel_idx = i
+                        break
+        if sel_idx < 0 and last_orca:
+            sel_idx = self.combo_orca.findData(f"local:{last_orca}")
+        if sel_idx < 0 and default_orca:
+            sel_idx = self.combo_orca.findData(f"local:{default_orca}")
+        if sel_idx < 0 and self.combo_orca.count() > 0:
+            sel_idx = 0
+        if sel_idx >= 0:
+            self.combo_orca.setCurrentIndex(sel_idx)
+
+    @property
+    def selected_orca_id(self) -> str:
+        """Selected local ORCA installation id, or ``""`` when none or a remote server is selected."""
+        if self.combo_orca.count() > 0:
+            data = str(self.combo_orca.currentData() or "")
+            if data.startswith("local:"):
+                return data.split(":", 1)[1]
+        return ""
+
+    @property
+    def selected_remote_profile(self) -> RemoteProfile | None:
+        """Selected remote server profile, or None when a local install / manual target is active."""
+        if self.combo_orca.count() > 0:
+            data = str(self.combo_orca.currentData() or "")
+            if data.startswith("remote:"):
+                rid = data.split(":", 1)[1]
+                return next((p for p in self._remote_profiles if p.id == rid), None)
+        return None
+
+    @property
+    def selected_remote_name(self) -> str:
+        prof = self.selected_remote_profile
+        return prof.name if prof is not None else ""
+
+    @property
+    def target_orca_version(self) -> str:
+        return self._resolved_orca_version
+
+    def _update_orca_target_ui(self) -> None:
+        has_choices = self.combo_orca.count() > 0
+        self.lbl_run_with.setVisible(has_choices)
+        self.combo_orca.setVisible(has_choices)
+
+        if not has_choices:
+            show_target = True
+            ver = str(self.combo_target_version.currentData() or "7")
+            label = tr("job.orca.written_for", v=ver)
+        else:
+            data = str(self.combo_orca.currentData() or "")
+            detected = ""
+            if data.startswith("local:"):
+                lid = data.split(":", 1)[1]
+                inst = next((i for i in self._orca_installs if i.id == lid), None)
+                detected = inst.version.strip() if inst is not None else ""
+            elif data.startswith("remote:"):
+                rid = data.split(":", 1)[1]
+                prof = next((p for p in self._remote_profiles if p.id == rid), None)
+                detected = prof.orca_version.strip() if prof is not None else ""
+            if detected:
+                show_target = False
+                ver = detected
+                label = tr("job.orca.written_for", v=ver)
+            else:
+                show_target = True
+                ver = str(self.combo_target_version.currentData() or "7")
+                label = tr("job.orca.written_for_unknown", v=ver)
+
+        self.lbl_target_version.setVisible(show_target)
+        self.combo_target_version.setVisible(show_target)
+        self.combo_target_version.setEnabled(show_target)
+        self.lbl_orca_version.setText(label)
+        self._resolved_orca_version = ver
 
     # ------------------------------------------------------------------ spec <-> form
     def _load_spec(self, spec: JobSpec) -> None:
@@ -697,6 +822,7 @@ class JobSetupDialog(QDialog):
             md_thermostat=str(self.combo_md_thermo.currentData()),
             md_timecon_fs=self.spin_md_tau.value(),
             md_dump_stride=self.spin_md_stride.value(),
+            orca_version=self._resolved_orca_version,
             **self._ms_fields(),
         )
 
@@ -850,6 +976,7 @@ class JobSetupDialog(QDialog):
     def _refresh(self) -> None:
         if self._building:
             return
+        self._update_orca_target_ui()
         spec = self.spec()
         info = METHOD_BY_KEYWORD.get(spec.method.upper())
         composite = info.composite if info is not None else False
@@ -915,7 +1042,7 @@ class JobSetupDialog(QDialog):
         self.lbl_issues.setText("<br>".join(lines))
         has_error = any(i.level == "error" for i in issues)
         self.btn_save.setEnabled(not has_error)
-        self.btn_run.setEnabled(not has_error)
+        self.btn_run.setEnabled(not has_error and self.selected_remote_profile is None)
         self.btn_remote.setEnabled(not has_error)
 
     # ------------------------------------------------------------------ editing the text directly
@@ -1129,8 +1256,9 @@ class JobSetupDialog(QDialog):
         _LAST_SPEC.qm_atoms, _LAST_SPEC.active_atoms, _LAST_SPEC.qm2_atoms = [], [], []   # atom-specific
         _LAST_SPEC.multiscale, _LAST_SPEC.ff_file = "", ""
         _LAST_SPEC.charge_total = _LAST_SPEC.mult_total = None
+        _LAST_SPEC.orca_version = ""
         if run:
-            self.run_requested.emit(str(p))
+            self.run_requested.emit(str(p), self.selected_orca_id)
             self.accept()
         elif remote:
             self.accept()

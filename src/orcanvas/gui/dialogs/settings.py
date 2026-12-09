@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -33,6 +34,7 @@ from PySide6.QtWidgets import (
 from orcanvas import orca_versions
 from orcanvas.gui.i18n import tr
 from orcanvas.gui.icons import make_icon
+from orcanvas.runtime.orca_installs import OrcaInstall
 from orcanvas.runtime.settings import DEFAULT_BACKGROUND_COLOR, Settings
 from orcanvas.runtime.tools import (
     ToolConfig,
@@ -63,17 +65,25 @@ def derive_companion_tool_path(orca_path: str, tool_name: str, mode: str) -> str
     return str(p.parent / f"{tool_name}{suffix}")
 
 
-def _translated_check(cfg: ToolConfig, with_version: bool = False) -> tuple[bool, str]:
-    """Run :func:`check_tool_status` and translate its result code for display; for ORCA
-    also say which version it is (and whether Orcanvas is checked against it)."""
+def _translated_check_with_version(cfg: ToolConfig, with_version: bool = False) -> tuple[bool, str, str]:
+    """Run :func:`check_tool_status` and translate its result code; also returns detected ORCA version."""
     ok, code, params = check_tool_status(cfg)
     msg = tr(f"tool.{code}", **params).strip()
+    detected = ""
     if ok and with_version:
         ver = orca_version(cfg)
         if ver:
+            detected = ver
             msg += " " + tr("tool.orca_version", v=ver)
             if not orca_versions.is_tested(ver):
                 msg += " " + tr("tool.orca_untested", tested=orca_versions.TESTED_LABEL)
+    return ok, msg, detected
+
+
+def _translated_check(cfg: ToolConfig, with_version: bool = False) -> tuple[bool, str]:
+    """Run :func:`check_tool_status` and translate its result code for display; for ORCA
+    also say which version it is (and whether Orcanvas is checked against it)."""
+    ok, msg, _ = _translated_check_with_version(cfg, with_version=with_version)
     return ok, msg
 
 
@@ -97,6 +107,9 @@ class _ToolWorker(QThread):
 class _ToolConfigGroup(QGroupBox):
     """Configuration widget group for a single external executable."""
 
+    #: emitted when a check detects an ORCA version: ``(context_id, version)``
+    version_detected = Signal(str, str)
+
     def __init__(
         self,
         tool_key: str,
@@ -111,6 +124,7 @@ class _ToolConfigGroup(QGroupBox):
         self.tool_key = tool_key
         self._wsl_placeholder = wsl_placeholder
         self._is_orca = is_orca
+        self._context_id: str = ""
         self._workers: list[_ToolWorker] = []
 
         outer = QVBoxLayout(self)
@@ -279,21 +293,39 @@ class _ToolConfigGroup(QGroupBox):
         else:
             self.lbl_status.setStyleSheet("color: #334155;")
 
+    def clear_status(self) -> None:
+        self.lbl_status.setText("")
+        self.lbl_status.setVisible(False)
+        if self.log_box is not None and self.btn_toggle_log is not None:
+            self.log_box.clear()
+            self.log_box.setVisible(False)
+            self.btn_toggle_log.setChecked(False)
+            self.btn_toggle_log.setVisible(False)
+
     def _run_check_tool(self) -> None:
         cfg = self.to_config()
+        ctx_id = self._context_id
         self.btn_test.setEnabled(False)
         self._set_status(tr("settings.tool.testing"), ok=None)
+        detected: list[str] = [""]
 
-        worker = _ToolWorker(lambda: _translated_check(cfg, with_version=self._is_orca), self)
-        worker.finished_result.connect(self._on_check_done)
+        def _do_check() -> tuple[bool, str]:
+            ok, msg, ver = _translated_check_with_version(cfg, with_version=self._is_orca)
+            detected[0] = ver
+            return ok, msg
+
+        worker = _ToolWorker(_do_check, self)
+        worker.finished_result.connect(lambda ok, msg, d=detected, cid=ctx_id: self._on_check_done(ok, msg, d[0], cid))
         worker.finished.connect(lambda: self._cleanup_worker(worker))
         self._workers.append(worker)
         worker.start()
 
-    def _on_check_done(self, ok: bool, msg: str) -> None:
+    def _on_check_done(self, ok: bool, msg: str, version: str = "", context_id: str = "") -> None:
         self.btn_test.setEnabled(True)
         key = "settings.tool.test_ok" if ok else "settings.tool.test_fail"
         self._set_status(tr(key, msg=msg), ok=ok)
+        if ok and version:
+            self.version_detected.emit(context_id, version)
 
     def _run_orca_test_job(self) -> None:
         cfg = self.to_config()
@@ -440,14 +472,63 @@ class SettingsDialog(QDialog):
         tools_layout.setContentsMargins(10, 10, 10, 10)
         tools_layout.setSpacing(10)
 
+        self._orca_installs: list[OrcaInstall] = []
+        self._default_orca: str = ""
+        self._current_orca_row: int = -1
+        self._draft_version: str = ""
+        self._loading_orca: bool = False
+
         self.tool_groups: dict[str, _ToolConfigGroup] = {}
-        for key, title, wsl_ph in _TOOL_SPECS:
+
+        # ORCA installations list + editor
+        self.orca_section = QGroupBox(tr("settings.orca.group"), tools_container)
+        orca_sec_lay = QVBoxLayout(self.orca_section)
+        orca_sec_lay.setContentsMargins(10, 8, 10, 8)
+        orca_sec_lay.setSpacing(6)
+
+        self.orca_list = QListWidget()
+        self.orca_list.setMaximumHeight(115)
+        orca_sec_lay.addWidget(self.orca_list)
+
+        orca_btns = QHBoxLayout()
+        self.btn_orca_add = QPushButton(tr("settings.orca.add"))
+        self.btn_orca_remove = QPushButton(tr("settings.orca.remove"))
+        self.btn_orca_default = QPushButton(tr("settings.orca.set_default"))
+        orca_btns.addWidget(self.btn_orca_add)
+        orca_btns.addWidget(self.btn_orca_remove)
+        orca_btns.addWidget(self.btn_orca_default)
+        orca_btns.addStretch(1)
+        orca_sec_lay.addLayout(orca_btns)
+
+        name_form = QFormLayout()
+        name_form.setSpacing(5)
+        name_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.edit_orca_name = QLineEdit()
+        self.edit_orca_name.setPlaceholderText(tr("settings.orca.name_placeholder"))
+        name_form.addRow(tr("settings.orca.name"), self.edit_orca_name)
+        orca_sec_lay.addLayout(name_form)
+
+        orca_key, orca_title, orca_ph = _TOOL_SPECS[0]
+        orca_grp = _ToolConfigGroup(
+            orca_key,
+            orca_title,
+            orca_ph,
+            self._distros,
+            is_orca=True,
+            parent=self.orca_section,
+        )
+        self.tool_groups[orca_key] = orca_grp
+        orca_sec_lay.addWidget(orca_grp)
+        tools_layout.addWidget(self.orca_section)
+
+        # Companion tools
+        for key, title, wsl_ph in _TOOL_SPECS[1:]:
             grp = _ToolConfigGroup(
                 key,
                 title,
                 wsl_ph,
                 self._distros,
-                is_orca=(key == "orca"),
+                is_orca=False,
                 parent=tools_container,
             )
             self.tool_groups[key] = grp
@@ -456,11 +537,20 @@ class SettingsDialog(QDialog):
         tools_scroll.setWidget(tools_container)
         self.tabs.addTab(tools_scroll, tr("settings.tab_tools"))
 
+        # Connect ORCA list / editor signals
+        self.orca_list.currentRowChanged.connect(self._on_orca_row_changed)
+        self.btn_orca_add.clicked.connect(self._add_orca_install)
+        self.btn_orca_remove.clicked.connect(self._remove_orca_install)
+        self.btn_orca_default.clicked.connect(self._set_default_orca)
+        self.edit_orca_name.textEdited.connect(self._on_orca_field_edited)
+        orca_grp.edit_path.textEdited.connect(self._on_orca_field_edited)
+        orca_grp.combo_mode.currentIndexChanged.connect(self._on_orca_field_edited)
+        orca_grp.version_detected.connect(self._on_orca_version_detected)
+
         # Connect auto-fill from ORCA group
-        orca_grp = self.tool_groups["orca"]
         if orca_grp.btn_autofill is not None:
             orca_grp.btn_autofill.clicked.connect(self.autofill_companion_tools)
-        orca_grp.edit_path.editingFinished.connect(self.autofill_companion_tools)
+        orca_grp.edit_path.editingFinished.connect(self._autofill_if_default)
 
         # Dialog button box: OK / Cancel / Apply
         self.button_box = QDialogButtonBox(
@@ -487,6 +577,167 @@ class SettingsDialog(QDialog):
         if 0 <= initial_tab < self.tabs.count():
             self.tabs.setCurrentIndex(initial_tab)
 
+    # ------------------------------------------------------------------ ORCA installations
+    def _format_orca_item(self, inst: OrcaInstall) -> str:
+        name = inst.name.strip() or tr("settings.orca.unnamed")
+        mode_lbl = tr("settings.orca.mode_wsl") if inst.tool.mode == "wsl" else tr("settings.orca.mode_native")
+        parts = [p for p in (inst.version.strip(), mode_lbl) if p]
+        badge = tr("settings.orca.default_badge") if inst.id == self._default_orca else ""
+        return f"{name} ({', '.join(parts)}){badge}"
+
+    def _refresh_orca_list_labels(self) -> None:
+        for row, inst in enumerate(self._orca_installs):
+            item = self.orca_list.item(row)
+            if item is not None:
+                item.setText(self._format_orca_item(inst))
+                item.setToolTip(inst.tool.path)
+
+    def _update_orca_buttons(self) -> None:
+        has_sel = 0 <= self._current_orca_row < len(self._orca_installs)
+        self.btn_orca_remove.setEnabled(has_sel)
+        is_def = has_sel and self._orca_installs[self._current_orca_row].id == self._default_orca
+        self.btn_orca_default.setEnabled(has_sel and not is_def)
+
+    def _store_current_orca(self) -> None:
+        if not 0 <= self._current_orca_row < len(self._orca_installs):
+            return
+        inst = self._orca_installs[self._current_orca_row]
+        new_tool = self.tool_groups["orca"].to_config()
+        if new_tool.path != inst.tool.path or new_tool.mode != inst.tool.mode:
+            inst.version = ""
+        inst.name = self.edit_orca_name.text().strip() or tr("settings.orca.unnamed")
+        inst.tool = new_tool
+        item = self.orca_list.item(self._current_orca_row)
+        if item is not None:
+            item.setText(self._format_orca_item(inst))
+            item.setToolTip(inst.tool.path)
+
+    def _load_orca_into_editor(self, inst: OrcaInstall | None) -> None:
+        self._loading_orca = True
+        try:
+            orca_grp = self.tool_groups["orca"]
+            if inst is None:
+                orca_grp._context_id = ""
+                self.edit_orca_name.setText("")
+                orca_grp.load_config(ToolConfig())
+            else:
+                orca_grp._context_id = inst.id
+                self.edit_orca_name.setText(inst.name)
+                orca_grp.load_config(inst.tool)
+            orca_grp.clear_status()
+        finally:
+            self._loading_orca = False
+
+    def _on_orca_row_changed(self, row: int) -> None:
+        if self._loading_orca:
+            return
+        self._store_current_orca()
+        self._current_orca_row = row
+        if 0 <= row < len(self._orca_installs):
+            self._load_orca_into_editor(self._orca_installs[row])
+        else:
+            self._load_orca_into_editor(None)
+        self._update_orca_buttons()
+
+    def _on_orca_field_edited(self, *_args) -> None:
+        if self._loading_orca:
+            return
+        if 0 <= self._current_orca_row < len(self._orca_installs):
+            inst = self._orca_installs[self._current_orca_row]
+            new_tool = self.tool_groups["orca"].to_config()
+            if new_tool.path != inst.tool.path or new_tool.mode != inst.tool.mode:
+                inst.version = ""
+            inst.name = self.edit_orca_name.text().strip()
+            inst.tool = new_tool
+            item = self.orca_list.item(self._current_orca_row)
+            if item is not None:
+                item.setText(self._format_orca_item(inst))
+                item.setToolTip(inst.tool.path)
+        else:
+            self._draft_version = ""
+
+    def _on_orca_version_detected(self, context_id: str, version: str) -> None:
+        ver = version.strip()
+        if not ver:
+            return
+        if context_id:
+            for row, inst in enumerate(self._orca_installs):
+                if inst.id == context_id:
+                    if row == self._current_orca_row:
+                        inst.tool = self.tool_groups["orca"].to_config()
+                    inst.version = ver
+                    item = self.orca_list.item(row)
+                    if item is not None:
+                        item.setText(self._format_orca_item(inst))
+                        item.setToolTip(inst.tool.path)
+                    return
+        elif not self._orca_installs:
+            self._draft_version = ver
+
+    def _unique_orca_name(self) -> str:
+        base = tr("settings.orca.unnamed")
+        existing = {i.name.strip() for i in self._orca_installs}
+        if base not in existing:
+            return base
+        n = 2
+        while f"{base} {n}" in existing:
+            n += 1
+        return f"{base} {n}"
+
+    def _add_orca_install(self) -> None:
+        self._store_current_orca()
+        inst = OrcaInstall(name=self._unique_orca_name(), tool=ToolConfig())
+        self._orca_installs.append(inst)
+        if not self._default_orca:
+            self._default_orca = inst.id
+        self.orca_list.addItem(self._format_orca_item(inst))
+        self.orca_list.setCurrentRow(len(self._orca_installs) - 1)
+        self.edit_orca_name.setFocus()
+        self.edit_orca_name.selectAll()
+
+    def _remove_orca_install(self) -> None:
+        row = self._current_orca_row
+        if not 0 <= row < len(self._orca_installs):
+            return
+        removed = self._orca_installs.pop(row)
+        self._current_orca_row = -1
+        self._loading_orca = True
+        try:
+            self.orca_list.takeItem(row)
+        finally:
+            self._loading_orca = False
+        if removed.id == self._default_orca:
+            self._default_orca = self._orca_installs[0].id if self._orca_installs else ""
+        self._refresh_orca_list_labels()
+        if self._orca_installs:
+            new_row = min(row, len(self._orca_installs) - 1)
+            self._current_orca_row = new_row
+            self._loading_orca = True
+            try:
+                self.orca_list.setCurrentRow(new_row)
+            finally:
+                self._loading_orca = False
+            self._load_orca_into_editor(self._orca_installs[new_row])
+        else:
+            self._draft_version = ""
+            self._load_orca_into_editor(None)
+        self._update_orca_buttons()
+
+    def _set_default_orca(self) -> None:
+        if not 0 <= self._current_orca_row < len(self._orca_installs):
+            return
+        self._store_current_orca()
+        self._default_orca = self._orca_installs[self._current_orca_row].id
+        self._refresh_orca_list_labels()
+        self._update_orca_buttons()
+
+    def _autofill_if_default(self) -> None:
+        if not self._orca_installs or (
+            0 <= self._current_orca_row < len(self._orca_installs)
+            and self._orca_installs[self._current_orca_row].id == self._default_orca
+        ):
+            self.autofill_companion_tools()
+
     # ------------------------------------------------------------------ data sync
     def _load_settings(self, s: Settings) -> None:
         self._set_combo_by_data(self.combo_lang, s.language)
@@ -496,15 +747,68 @@ class SettingsDialog(QDialog):
         self._set_combo_by_data(self.combo_style, s.display_style)
         self._set_bg_color(s.background_color)
 
-        for key, grp in self.tool_groups.items():
+        self._orca_installs = [OrcaInstall.from_dict(i.to_dict()) for i in s.orca_installs]
+        self._default_orca = s.default_orca
+        if not self._orca_installs:
+            legacy_orca = s.tools.get("orca", ToolConfig())
+            if legacy_orca.path.strip():
+                inst = OrcaInstall(
+                    name=tr("settings.orca.unnamed"),
+                    tool=ToolConfig.from_dict(legacy_orca.to_dict()),
+                    version="",
+                )
+                self._orca_installs = [inst]
+                self._default_orca = inst.id
+        if self._orca_installs and not any(i.id == self._default_orca for i in self._orca_installs):
+            self._default_orca = self._orca_installs[0].id
+
+        self._loading_orca = True
+        try:
+            self.orca_list.clear()
+            for inst in self._orca_installs:
+                self.orca_list.addItem(self._format_orca_item(inst))
+            self._refresh_orca_list_labels()
+            if self._orca_installs:
+                sel = next((idx for idx, i in enumerate(self._orca_installs) if i.id == self._default_orca), 0)
+                self._current_orca_row = sel
+                self.orca_list.setCurrentRow(sel)
+            else:
+                self._current_orca_row = -1
+        finally:
+            self._loading_orca = False
+
+        if 0 <= self._current_orca_row < len(self._orca_installs):
+            self._load_orca_into_editor(self._orca_installs[self._current_orca_row])
+        else:
+            self._load_orca_into_editor(None)
+        self._update_orca_buttons()
+
+        for key in ("orca_plot", "orca_vpot", "orca_2mkl"):
+            grp = self.tool_groups[key]
             cfg = s.tools.get(key, ToolConfig())
             grp.load_config(cfg)
 
     def to_settings(self) -> Settings:
         """Build a new :class:`Settings` snapshot reflecting the current UI fields."""
-        tools = {k: grp.to_config() for k, grp in self.tool_groups.items()}
-        # Apply auto-fill convenience for empty companion tools if ORCA path is filled
-        orca_cfg = tools.get("orca", ToolConfig())
+        self._store_current_orca()
+        installs = [OrcaInstall.from_dict(i.to_dict()) for i in self._orca_installs]
+        default_id = self._default_orca
+        if not installs:
+            draft_cfg = self.tool_groups["orca"].to_config()
+            if draft_cfg.path:
+                draft_name = self.edit_orca_name.text().strip() or tr("settings.orca.unnamed")
+                draft = OrcaInstall(name=draft_name, tool=draft_cfg, version=self._draft_version)
+                installs = [draft]
+                default_id = draft.id
+
+        default_inst = next((i for i in installs if i.id == default_id), installs[0] if installs else None)
+        orca_cfg = ToolConfig.from_dict(default_inst.tool.to_dict()) if default_inst is not None else ToolConfig()
+
+        tools: dict[str, ToolConfig] = {"orca": orca_cfg}
+        for comp in ("orca_plot", "orca_vpot", "orca_2mkl"):
+            tools[comp] = self.tool_groups[comp].to_config()
+
+        # Apply auto-fill convenience for empty companion tools from the default ORCA install
         if orca_cfg.path:
             for comp in ("orca_plot", "orca_vpot", "orca_2mkl"):
                 comp_cfg = tools.get(comp, ToolConfig())
@@ -514,8 +818,10 @@ class SettingsDialog(QDialog):
                         path=derive_companion_tool_path(orca_cfg.path, comp, orca_cfg.mode),
                         distro=orca_cfg.distro,
                         env_setup=orca_cfg.env_setup,
+                        mount_root=orca_cfg.mount_root,
                     )
 
+        last_orca = self._original.last_orca if any(i.id == self._original.last_orca for i in installs) else ""
         return Settings(
             language=str(self.combo_lang.currentData() or "auto"),
             atom_index_base=int(self.combo_base.currentData() or 0),
@@ -525,11 +831,23 @@ class SettingsDialog(QDialog):
             tools=tools,
             recent_files=list(self._original.recent_files),
             low_priority_jobs=self.chk_low_priority.isChecked(),
+            show_bond_orders=self._original.show_bond_orders,
+            nmr_references=dict(self._original.nmr_references),
+            open_in_new_tab=self._original.open_in_new_tab,
+            remote_profiles=list(self._original.remote_profiles),
+            orca_installs=installs,
+            default_orca=default_inst.id if default_inst is not None else "",
+            last_orca=last_orca,
         )
 
     def autofill_companion_tools(self) -> None:
-        """Populate empty ``orca_plot`` / ``orca_2mkl`` fields from the ORCA config."""
-        orca_cfg = self.tool_groups["orca"].to_config()
+        """Populate empty ``orca_plot`` / ``orca_vpot`` / ``orca_2mkl`` fields from the ORCA config."""
+        self._store_current_orca()
+        default_inst = next((i for i in self._orca_installs if i.id == self._default_orca),
+                            self._orca_installs[0] if self._orca_installs else None)
+        orca_cfg = default_inst.tool if default_inst is not None else self.tool_groups["orca"].to_config()
+        if not orca_cfg.path:
+            orca_cfg = self.tool_groups["orca"].to_config()
         if not orca_cfg.path:
             return
         for comp in ("orca_plot", "orca_vpot", "orca_2mkl"):
@@ -542,6 +860,7 @@ class SettingsDialog(QDialog):
                         path=derived,
                         distro=orca_cfg.distro,
                         env_setup=orca_cfg.env_setup,
+                        mount_root=orca_cfg.mount_root,
                     )
                 )
 
