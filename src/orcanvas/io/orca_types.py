@@ -239,3 +239,7 @@ class OrcaResult:
     n_jobs: int = 1
     #: Job-type keywords found on the ``!`` lines, upper-case (e.g. ``["FREQ", "OPT"]``, ``["GOAT"]``).
     job_types: list[str] = field(default_factory=list)
+    #: Integral approximation from the last SCF settings block: ``"RIJCOSX"``, ``"RI-JK"``, ``"RI-J"``, or ``""``.
+    integral_approx: str = ""
+    #: True when the output ran on a GPU (``"SETTING UP GPU DATA"`` section present).
+    uses_gpu: bool = False

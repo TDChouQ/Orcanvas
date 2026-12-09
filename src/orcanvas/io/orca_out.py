@@ -1,4 +1,4 @@
-"""Single-pass streaming parser for ORCA 6.1 ``.out`` / ``.log`` files.
+"""Single-pass streaming parser for ORCA 6 and 7 ``.out`` / ``.log`` files.
 
 The result types live in :mod:`orcanvas.io.orca_types` and the block readers in
 :mod:`orcanvas.io.orca_out_blocks`; they are re-exported here for convenience.
@@ -88,6 +88,8 @@ _SCAN_DEF_RE = re.compile(
 _JOB_KEYWORDS = {"SP", "ENGRAD", "FREQ", "NUMFREQ", "MD", "SCAN", "TDDFT", "NMR", "EPR", "CASSCF"}
 _ERR_TERM_RE = re.compile(r"ORCA finished by error termination in (\S+)")
 _ORCA_ERROR_RE = re.compile(r"Error \(([A-Z_]+)\):\s*(.*)")
+_RIJCOSX_ON_RE = re.compile(r"RIJ-COSX\s*\(HFX calculated with COS-X\)\)?\s*\.+\s*on\b")
+_RIJK_ON_RE = re.compile(r"RI-JK\s*\(J\+K treated both via RI\)\s*\.+\s*on\b")
 
 
 def _add_error(result: OrcaResult, code: str, detail: str = "") -> None:
@@ -102,7 +104,7 @@ _SUMMARY_MAX_LINES = 5000
 
 
 def parse_orca_output(path: str | Path) -> OrcaResult:
-    """Parse an ORCA 6.1 ``.out`` / ``.log`` file in a single streaming pass.
+    """Parse an ORCA 6 / 7 ``.out`` / ``.log`` file in a single streaming pass.
 
     Safe on incomplete, running, or crashed jobs: whatever was written is returned and
     ``terminated_normally`` is False.
@@ -189,6 +191,24 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
                 m_err = _ORCA_ERROR_RE.search(line)
                 if m_err and m_err.group(2).strip() not in ("", "... aborting the run"):
                     _add_error(result, "orca_error", f"{m_err.group(1)}: {m_err.group(2)}")
+                continue
+
+            # ---------------------------------------------------------------- SCF settings / GPU
+            if line.strip() == "SCF SETTINGS":
+                result.integral_approx = ""
+                continue
+            if "RI-approximation to the Coulomb term is turned on" in line:
+                if not result.integral_approx:
+                    result.integral_approx = "RI-J"
+                continue
+            if "RIJ-COSX" in line and _RIJCOSX_ON_RE.search(line):
+                result.integral_approx = "RIJCOSX"
+                continue
+            if "RI-JK" in line and _RIJK_ON_RE.search(line):
+                result.integral_approx = "RI-JK"
+                continue
+            if "SETTING UP GPU DATA" in line:
+                result.uses_gpu = True
                 continue
 
             # ---------------------------------------------------------------- optimisation

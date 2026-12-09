@@ -64,6 +64,8 @@ class OutputFacts:
     gcp: bool = False
     ri_j: bool = False
     cosx: bool = False
+    ri_jk: bool = False
+    gpu: bool = False
     aux_reported: list[str] = field(default_factory=list)   # "Your calculation utilizes the auxiliary basis: X"
     basis_reported: list[str] = field(default_factory=list)  # "Your calculation utilizes the basis: X"
     #: citation lines ORCA prints under "Your calculation utilizes the (auxiliary) basis: X"
@@ -100,7 +102,7 @@ BASIS_RE = re.compile(
 #: keywords that never name a method (task, accuracy, output, resources …)
 _NOT_METHOD = re.compile(
     r"^(PAL\d+|MINIPRINT|NORMALPRINT|LARGEPRINT|PRINTBASIS|PRINTMOS|KEEPDENS|MOREAD|NOAUTOSTART|AUTOAUX|"
-    r"RIJCOSX|RIJK|RIJONX|NORI|NOCOSX|RI|UKS|RKS|UHF|RHF|ROHF|ROKS|SLOWCONV|VERYSLOWCONV|KDIIS|SOSCF|NOSOSCF|"
+    r"RIJCOSX|RI-?JK|RIJONX|NORI|NOCOSX|RI|UKS|RKS|UHF|RHF|ROHF|ROKS|SLOWCONV|VERYSLOWCONV|KDIIS|SOSCF|NOSOSCF|"
     r"TRAH|NOTRAH|NOITER|LARGEPRINT|NOPOP|ALLPOP|HIRSHFELD|CHELPG|MBIS|NBO|UNO|UCO|D2|D3|D3BJ|D3ZERO|D30|D4|"
     r"NOFROZENCORE|FROZENCORE|NUMGRAD|ANGRAD|XYZFILE|PDBFILE|KEEPINTS|DIRECT|CONV|LARGEINTEGRATION|"
     r"GRIDX\d|FINALGRID\d|DEFGRID\d|GCP\(.*\)|BOHRS|ANGS)$", re.IGNORECASE)
@@ -332,8 +334,17 @@ def facts_from_text(text: str, path: str | Path = "") -> OutputFacts:
     elif "(D4)" in text and "dispersion correction" in text:
         f.dispersion = "D4"
     f.gcp = "geometrical counterpoise correction gCP" in text
-    f.ri_j = "RI-approximation to the Coulomb term is turned on" in text
-    f.cosx = bool(re.search(r"RIJ-COSX \(HFX calculated with COS-X\)\)\.+\s*on", text))
+    f.ri_jk = bool(re.search(r"RI-JK\s*\(J\+K treated both via RI\)\s*\.+\s*on\b", text))
+    if f.ri_jk:
+        f.ri_j = False
+        f.cosx = False
+    else:
+        f.ri_j = "RI-approximation to the Coulomb term is turned on" in text
+        f.cosx = bool(re.search(r"RIJ-COSX \(HFX calculated with COS-X\)\)?\s*\.+\s*on\b", text))
+    f.gpu = (
+        "SETTING UP GPU DATA" in text
+        or any(re.search(r"\busegpu\s+true\b", j.blocks.get("method", ""), re.I) for j in f.jobs)
+    )
     for m in re.finditer(r"Your calculation utilizes the (auxiliary )?basis: ([^\s,]+),?\n((?:\s{2,}\S.*\n)*)", text):
         name = m.group(2)
         lst = f.aux_reported if (m.group(1) or "/" in name) else f.basis_reported

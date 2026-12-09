@@ -74,10 +74,10 @@ def test_untested_orca_version_is_noted(tmp_path):
     text = (DATA / "h2o_optfreq.out").read_text(encoding="utf-8")
     assert "Program Version 6.1.1" in text
     p = tmp_path / "h2o_optfreq.out"
-    p.write_text(text.replace("Program Version 6.1.1", "Program Version 7.0.0", 1), encoding="utf-8")
+    p.write_text(text.replace("Program Version 6.1.1", "Program Version 8.0.0", 1), encoding="utf-8")
     doc = load_file(p)
     note = next(n for n in doc.notes if n.code == "orca_version_untested")
-    assert note.params["v"] == "7.0.0" and doc.result.final_energy is not None
+    assert note.params["v"] == "8.0.0" and doc.result.final_energy is not None
     assert not any(n.code == "orca_version_untested" for n in load_file(DATA / "h2o_optfreq.out").notes)
 
 
@@ -105,10 +105,11 @@ def test_orca_version_of_the_program(tmp_path):
     if sys.platform == "win32":
         pytest.skip("fake program is a shell script")
     fake = tmp_path / "orca"
-    fake.write_text("#!/bin/sh\necho '                 Program Version 7.0.0  -   RELEASE  -'\n")
+    fake.write_text("#!/bin/sh\necho '                 Program Version 8.0.0  -   RELEASE  -'\n")
     fake.chmod(0o755)
-    assert orca_version(ToolConfig(mode="native", path=str(fake))) == "7.0.0"
-    assert not orca_versions.is_tested("7.0.0") and orca_versions.is_tested("6.1.1")
+    assert orca_version(ToolConfig(mode="native", path=str(fake))) == "8.0.0"
+    assert not orca_versions.is_tested("8.0.0")
+    assert orca_versions.is_tested("7.0.0") and orca_versions.is_tested("6.1.1")
     assert orca_version(ToolConfig(mode="native", path=str(tmp_path / "missing"))) is None
     fake.write_text("#!/bin/sh\necho 'no banner'\n")
     assert orca_version(ToolConfig(mode="native", path=str(fake))) is None
@@ -138,12 +139,12 @@ def test_settings_test_button_names_the_version(tmp_path, qtbot):
     if sys.platform == "win32":
         pytest.skip("fake program is a shell script")
     fake = tmp_path / "orca"
-    fake.write_text("#!/bin/sh\necho 'Program Version 7.0.1  -  RELEASE  -'\n")
+    fake.write_text("#!/bin/sh\necho 'Program Version 8.0.1  -  RELEASE  -'\n")
     fake.chmod(0o755)
     ok, msg = _translated_check(ToolConfig(mode="native", path=str(fake)), with_version=True)
-    assert ok and "7.0.1" in msg and "6.0 / 6.1" in msg
+    assert ok and "8.0.1" in msg and "6.0 / 6.1 / 7.0" in msg
     ok, msg = _translated_check(ToolConfig(mode="native", path=str(fake)))
-    assert "7.0.1" not in msg
+    assert "8.0.1" not in msg
 
 
 def test_big_utf16_trajectory_is_read_whole(tmp_path):
