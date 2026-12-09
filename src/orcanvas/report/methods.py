@@ -336,8 +336,17 @@ class _Planner:
     def _program(self, facts: list[OutputFacts]) -> None:
         versions = sorted({f.version for f in facts if f.version}, key=lambda v: [int(x) for x in v.split(".")])
         major = int(versions[-1].split(".")[0]) if versions else 0
-        main = {6: "orca6", 5: "orca5", 4: "orca4"}.get(major, "orca2012" if major else "")
-        refs = ([main] if main else []) + [k for k in self.orca_refs("program") if k != main]
+        if major in (6, 7):
+            base = ["orca2012", "orca6"]
+        elif major == 5:
+            base = ["orca5"]
+        elif major == 4:
+            base = ["orca4"]
+        elif major:
+            base = ["orca2012"]
+        else:
+            base = []
+        refs = base + [k for k in self.orca_refs("program") if k not in base]
         if not versions:
             self.note("no_version")
             self.add("All calculations were carried out with the ORCA program package.",

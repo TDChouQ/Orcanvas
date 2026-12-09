@@ -15,6 +15,9 @@ from orcanvas.report.references import (Ref, format_acs, format_gbt, ref, ref_fr
 
 DATA = Path(__file__).parent / "data" / "orca611"
 METH = DATA / "methods"
+DATA7 = Path(__file__).parent / "data" / "orca700"
+METH7 = DATA7 / "methods"
+GPU7 = DATA7 / "gpu"
 
 
 def _cited_numbers(text: str) -> set[int]:
@@ -99,12 +102,12 @@ def test_facts_from_minimal_text():
 def test_report_of_an_opt_freq_run():
     rep = build_report([facts_from_file(METH / "m1_cpcm_optfreq.out")], "concise")
     _check_numbering(rep)
-    assert [r.key for r in rep.refs] == ["orca6", "becke93", "lyp", "d3", "d3bj", "def2", "cosx2009", "cosx2021",
-                                         "def2j", "cpcm_barone", "qrrho"]
-    assert "ORCA program package (version 6.1.1) [1]" in rep.en
+    assert [r.key for r in rep.refs] == ["orca2012", "orca6", "becke93", "lyp", "d3", "d3bj", "def2", "cosx2009",
+                                         "cosx2021", "def2j", "cpcm_barone", "qrrho"]
+    assert "ORCA program package (version 6.1.1) [1,2]" in rep.en
     assert "were performed at the B3LYP-D3(BJ)/def2-SVP level of theory" in rep.en
     assert "absence of imaginary frequencies" in rep.en and "298.15 K and 1 atm" in rep.en
-    assert "所有计算均使用 ORCA 程序包（6.1.1 版）完成[1]。" in rep.zh
+    assert "所有计算均使用 ORCA 程序包（6.1.1 版）完成[1,2]。" in rep.zh
     assert "B3LYP-D3(BJ)/def2-SVP 水平下进行" in rep.zh and "溶剂为水" in rep.zh
     assert rep.notes == []
 
@@ -171,7 +174,7 @@ def test_unknown_things_become_notes_not_text():
     codes = {c for c, _ in rep.notes}
     assert "unknown_method" in codes
     assert "FancyFunctional2030" in rep.en      # named, but no invented description or citation
-    assert [r.key for r in rep.refs] == ["orca6"]
+    assert [r.key for r in rep.refs] == ["orca2012", "orca6"]
 
 
 def test_every_example_output_builds():
@@ -242,7 +245,7 @@ def test_methods_dialog(qapp, tmp_path, monkeypatch):
         dlg.add_paths([METH / "m1_cpcm_optfreq.out", METH / "m2_smd_sp.out", METH / "m1_cpcm_optfreq.out"])
         assert dlg.files.count() == 2
         assert "B3LYP-D3(BJ)/def2-SVP" in dlg.page_zh.body.toPlainText()
-        assert dlg.page_en.refs.toPlainText().startswith("[1] Neese, F. Software Update")
+        assert dlg.page_en.refs.toPlainText().startswith("[1] Neese, F. The ORCA program system")
         assert dlg.page_zh.refs.toPlainText().startswith("[1] NEESE F.")
         assert "Gibbs" in dlg.notes.text()
         n_std = len(dlg.report.refs)
@@ -281,3 +284,25 @@ def test_tools_menu_opens_it(qtbot, tmp_path):
         assert "PBE0-D4/def2-TZVP" in dlg.page_en.body.toPlainText()
     finally:
         dlg.close()
+
+
+# ---------------------------------------------------------------------------------------- ORCA 7 (E1 / E2 / E3)
+def test_e1_orca_citations_6_7_and_older():
+    for path, ver in ((METH / "m1_cpcm_optfreq.out", "6.1.1"), (METH7 / "m1_cpcm_optfreq.out", "7.0.0")):
+        for scope in M.SCOPES:
+            rep = build_report([facts_from_file(path)], scope)
+            _check_numbering(rep)
+            assert [r.key for r in rep.refs[:2]] == ["orca2012", "orca6"]
+            assert f"version {ver}" in rep.en
+            assert f"{ver} 版" in rep.zh
+
+    # ORCA 5 and 4 keep their existing single-paper rule
+    for ver, expected in (("5.0.4", "orca5"), ("4.2.1", "orca4")):
+        text = (
+            f"Program Version {ver}\nINPUT FILE\n====\n"
+            "|  1> ! B3LYP def2-SVP D3BJ\n|  2> * xyz 0 1\n|  3> H 0 0 0\n|  4> *\n"
+            "****END OF INPUT****\nORCA TERMINATED NORMALLY"
+        )
+        rep = build_report([facts_from_text(text)], "concise")
+        assert rep.refs[0].key == expected
+        assert "orca2012" not in [r.key for r in rep.refs]
