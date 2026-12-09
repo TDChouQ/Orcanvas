@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -146,6 +147,16 @@ class ToolCancelled(RuntimeError):
     """The user cancelled a running external tool."""
 
 
+class ToolOutputLimitExceeded(RuntimeError):
+    """The external tool wrote more stdout/stderr than allowed (likely a runaway loop)."""
+
+    def __init__(self, limit: int, stdout: str = "", stderr: str = "") -> None:
+        super().__init__(f"tool output exceeded {limit} bytes")
+        self.limit = limit
+        self.stdout = stdout
+        self.stderr = stderr
+
+
 def _kill_tree(proc: subprocess.Popen, cfg: ToolConfig, sid_file: Path | None) -> None:
     """Stop ``proc`` and everything it started (WSL: the whole Linux session)."""
     if cfg.mode == "wsl" and sid_file is not None:
@@ -176,15 +187,133 @@ def _kill_tree(proc: subprocess.Popen, cfg: ToolConfig, sid_file: Path | None) -
         pass
 
 
+def _run_tool_bounded(
+    proc: subprocess.Popen,
+    cmd: list[str],
+    cfg: ToolConfig,
+    sid_file: Path | None,
+    input_text: str | None,
+    timeout: float,
+    cancel,
+    max_output_bytes: int,
+) -> subprocess.CompletedProcess:
+    """Drive ``proc`` while capping total captured stdout+stderr bytes."""
+    lock = threading.Lock()
+    out_chunks: list[bytes] = []
+    err_chunks: list[bytes] = []
+    total = 0
+    overflow = threading.Event()
+
+    def _writer() -> None:
+        if proc.stdin is None:
+            return
+        try:
+            if input_text:
+                proc.stdin.write(input_text.encode("utf-8"))
+        except OSError:
+            pass
+        finally:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+
+    def _reader(stream, sink: list[bytes]) -> None:
+        nonlocal total
+        if stream is None:
+            return
+        chunk_size = min(4096, max(1, max_output_bytes))
+        try:
+            while True:
+                data = stream.read(chunk_size)
+                if not data:
+                    break
+                with lock:
+                    if total >= max_output_bytes:
+                        overflow.set()
+                        break
+                    remaining = max_output_bytes - total
+                    if len(data) > remaining:
+                        sink.append(data[:remaining])
+                        total = max_output_bytes
+                        overflow.set()
+                        break
+                    sink.append(data)
+                    total += len(data)
+        except (OSError, ValueError):
+            pass
+
+    t_in = threading.Thread(target=_writer, daemon=True) if input_text is not None else None
+    t_out = threading.Thread(target=_reader, args=(proc.stdout, out_chunks), daemon=True)
+    t_err = threading.Thread(target=_reader, args=(proc.stderr, err_chunks), daemon=True)
+    t_out.start()
+    t_err.start()
+    if t_in is not None:
+        t_in.start()
+
+    def _decode() -> tuple[str, str]:
+        with lock:
+            o = b"".join(out_chunks)
+            e = b"".join(err_chunks)
+        return (
+            o.decode("utf-8", errors="replace").replace("\r\n", "\n"),
+            e.decode("utf-8", errors="replace").replace("\r\n", "\n"),
+        )
+
+    def _cleanup_killed() -> None:
+        try:
+            proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            pass
+        for s in (proc.stdout, proc.stderr):
+            if s is not None:
+                try:
+                    s.close()
+                except OSError:
+                    pass
+        t_out.join(timeout=1.0)
+        t_err.join(timeout=1.0)
+        if t_in is not None:
+            t_in.join(timeout=1.0)
+
+    deadline = time.monotonic() + timeout
+    while True:
+        if overflow.is_set():
+            _kill_tree(proc, cfg, sid_file)
+            _cleanup_killed()
+            out_s, err_s = _decode()
+            raise ToolOutputLimitExceeded(max_output_bytes, out_s, err_s)
+        if cancel is not None and cancel():
+            _kill_tree(proc, cfg, sid_file)
+            _cleanup_killed()
+            raise ToolCancelled(cfg.path)
+        if time.monotonic() > deadline:
+            _kill_tree(proc, cfg, sid_file)
+            _cleanup_killed()
+            raise subprocess.TimeoutExpired(cmd, timeout)
+        if proc.poll() is not None and not t_out.is_alive() and not t_err.is_alive():
+            break
+        time.sleep(0.05)
+
+    if t_in is not None:
+        t_in.join(timeout=1.0)
+    out_s, err_s = _decode()
+    if overflow.is_set():
+        raise ToolOutputLimitExceeded(max_output_bytes, out_s, err_s)
+    return subprocess.CompletedProcess(cmd, proc.returncode, out_s, err_s)
+
+
 def run_tool(cfg: ToolConfig, args: Sequence[str], cwd: str | Path, *, input_text: str | None = None,
-             timeout: float = 600.0, cancel=None, low_priority: bool = True) -> subprocess.CompletedProcess:
+             timeout: float = 600.0, cancel=None, low_priority: bool = True,
+             max_output_bytes: int | None = None) -> subprocess.CompletedProcess:
     """Run an external tool (native or WSL) and return its output, like ``subprocess.run``.
 
     Unlike ``subprocess.run`` it can be stopped: ``cancel()`` is polled about five times a second
     and, when it returns True, the tool and every process it started are killed (in WSL the
     whole Linux session, so no ``orca_plot`` is left running) and :class:`ToolCancelled` is
     raised. ``subprocess.TimeoutExpired`` is raised after ``timeout`` seconds, also after
-    killing the tool.
+    killing the tool. When ``max_output_bytes`` is set, the tool is killed and
+    :class:`ToolOutputLimitExceeded` is raised if combined stdout+stderr exceeds that limit.
     """
     cwd = Path(cwd)
     sid_file: Path | None = None
@@ -198,6 +327,18 @@ def run_tool(cfg: ToolConfig, args: Sequence[str], cwd: str | Path, *, input_tex
     kwargs: dict[str, Any] = dict(_win_subprocess_kwargs(low_priority=low_priority))
     if sys.platform != "win32":
         kwargs["start_new_session"] = True
+    if max_output_bytes is not None:
+        proc = subprocess.Popen(cmd, cwd=str(cwd) if cfg.mode == "native" else None,
+                                stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0, **kwargs)
+        try:
+            return _run_tool_bounded(proc, cmd, cfg, sid_file, input_text, timeout, cancel, max_output_bytes)
+        finally:
+            if sid_file is not None:
+                try:
+                    sid_file.unlink(missing_ok=True)
+                except OSError:
+                    pass
     proc = subprocess.Popen(cmd, cwd=str(cwd) if cfg.mode == "native" else None,
                             stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,

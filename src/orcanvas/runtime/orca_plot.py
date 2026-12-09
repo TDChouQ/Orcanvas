@@ -1,31 +1,54 @@
-"""Make orbital cube files with ORCA 6.1's ``orca_plot`` (interactive mode, answers on stdin).
+"""Make orbital and density cube files with ORCA's ``orca_plot`` (interactive mode, answers on stdin).
 
-Menu of ``orca_plot job.gbw -i`` in ORCA 6.1 (checked against 6.1.1): 2 = orbital number,
-3 = operator (0 alpha / 1 beta), 4 = number of grid points per axis, 11 = generate,
-12 = exit. The default plot type is an MO plot and the default format is cube; the file
-is written next to the ``.gbw`` as ``<stem>.mo<N><a|b>.cube``. Orbital numbers are
-0-based, as in ORCA's orbital-energy table.
+``orca_plot job.gbw -i`` renumbered its main menu between ORCA 6 and ORCA 7 because ORCA 7.0.0
+inserted item 5 ("Enter grid boundaries"), shifting all later entries by one:
 
-TD-DFT: 6 = difference densities, 7 = transition densities (see :func:`plot_cis_density`).
-Other gbw-format orbital files (``.nto``, ``.uno``, ``.unso``, ``.qro``) are plotted like the
-``.gbw`` (see :func:`plot_mo_cube`).
+- ORCA 6.1.1: 1 = plot type, 2 = orbital number, 3 = operator (0 alpha / 1 beta),
+  4 = grid intervals, 5 = output format, 6 = CIS/TD-DFT difference densities,
+  7 = CIS/TD-DFT transition densities, 8 = AO vs MO, 9 = list densities,
+  10 = density algebra, 11 = generate the plot, 12 = exit.
+- ORCA 7.0.0: 1 = plot type, 2 = orbital number, 3 = operator (0 alpha / 1 beta),
+  4 = grid intervals, 5 = grid boundaries, 6 = output format,
+  7 = CIS/TD-DFT difference densities, 8 = CIS/TD-DFT transition densities,
+  9 = AO vs MO, 10 = list densities, 11 = density algebra, 12 = generate the plot,
+  13 = exit.
 
-Densities: 1 = plot type, then 2 (SCF electron density → ``<stem>.eldens.cube``) or
-3 (spin density → ``<stem>.spindens.cube``), then ``y`` to accept the density file it
-proposes (``<stem>.scfp`` / ``<stem>.scfr``). Any other answer is taken as a file name, and
-when that file does not exist orca_plot silently falls back to the *total* density, so
-the ``y`` matters. These need the ``.densitiesinfo`` file that ORCA 6 writes next to the
-``.gbw``.
+Rather than guessing by version, Orcanvas probes ``orca_plot <gbw> -i`` once per configured
+tool (sending ``13\\n12\\n`` so ORCA 7 exits on 13 and ORCA 6.1.1 exits on 12), parses the main
+menu block between ``1 - Enter type of plot`` and ``exit this program`` into a role-to-number
+mapping, and caches it in the process.
+
+The sub-dialogs and output file names are the same in ORCA 6.1.1 and 7.0.0:
+
+- Molecular orbitals (default plot type, default format cube): ``<stem>.mo<N><a|b>.cube`` next
+  to the ``.gbw``, with 0-based orbital numbers as in ORCA's orbital-energy table. Other
+  gbw-format orbital files (``.nto``, ``.uno``, ``.unso``, ``.qro``) are plotted the same way
+  (see :func:`plot_mo_cube`).
+- SCF densities: plot type ``2`` (``(scf) electron density`` → ``<stem>.eldens.cube``) or ``3``
+  (spin density → ``<stem>.spindens.cube``), then ``y`` to accept the proposed density file
+  (``<stem>.scfp`` / ``<stem>.scfr``). Any other answer is taken as a file name, and when that
+  file does not exist ``orca_plot`` silently falls back to the *total* density, so ``y``
+  matters. These need the ``.densitiesinfo`` file ORCA writes next to the ``.gbw``.
+- TD-DFT/CIS densities: the difference/transition density dialog asks
+  ``Is this the one you want (y/n)?`` for ``<stem>.cis``, then the state list, and writes
+  ``<stem>.cisdpNN.cube`` / ``<stem>.cistpNN.cube`` (see :func:`plot_cis_density`).
 """
 
 from __future__ import annotations
 
 import re
 import subprocess
+import threading
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from orcanvas.io.cube import read_cube_header_shape
-from orcanvas.runtime.tools import ToolCancelled, ToolConfig, run_tool
+from orcanvas.runtime.tools import (
+    ToolCancelled,
+    ToolConfig,
+    ToolOutputLimitExceeded,
+    run_tool,
+)
 
 
 class OrcaPlotError(RuntimeError):
@@ -35,24 +58,180 @@ class OrcaPlotError(RuntimeError):
         self.detail = detail
 
 
-#: the menu entries the answers rely on (orca_plot 6.1.1); checked against what orca_plot printed,
-#: so a version that renumbers its menu fails loudly instead of plotting something else
-EXPECTED_MENU: dict[int, str] = {
-    1: "type of plot", 2: "no of orbital", 3: "operator", 4: "grid intervals",
-    6: "difference densit", 7: "transition densit", 11: "generate the plot", 12: "exit",
+#: role -> case-insensitive substring expected in ``orca_plot``'s main menu (ORCA 6.1.1 & 7.0.0)
+EXPECTED_MENU: dict[str, str] = {
+    "type": "type of plot",
+    "orbital": "no of orbital",
+    "operator": "operator",
+    "grid": "grid intervals",
+    "diff": "difference densit",
+    "trans": "transition densit",
+    "generate": "generate the plot",
+    "exit": "exit",
 }
-_MENU_RE = re.compile(r"^\s*(\d{1,2})\s+-\s+(.+?)\s*$", re.MULTILINE)
+#: ORCA 6.1.1 menu numbering, kept as default for callers/tests that pass no menu mapping
+DEFAULT_MENU: dict[str, int] = {
+    "type": 1,
+    "orbital": 2,
+    "operator": 3,
+    "grid": 4,
+    "diff": 6,
+    "trans": 7,
+    "generate": 11,
+    "exit": 12,
+}
+_MENU_RE = re.compile(r"^\s*(\d{1,2})\s+-\s+(.+?)\s*$")
+#: 13 exits ORCA 7 at once; ORCA 6.1.1 ignores invalid 13 and exits on 12
+_PROBE_INPUT = "13\n12\n"
+_PROBE_TIMEOUT = 30.0
+#: normal orca_plot stdout is <15 KB; cap at 1 MiB so an EOF-looping binary cannot exhaust memory
+_MAX_PLOT_OUTPUT_BYTES = 1024 * 1024
+
+_MENU_CACHE_LOCK = threading.Lock()
+_MENU_CACHE: dict[tuple[str, str, str, str], dict[str, int]] = {}
+
+
+def _menu_cache_key(cfg: ToolConfig) -> tuple[str, str, str, str]:
+    return (cfg.mode, cfg.path.strip(), cfg.distro.strip(), cfg.env_setup.strip())
+
+
+def clear_menu_cache() -> None:
+    """Clear the cached ``orca_plot`` menu mappings (intended for tests)."""
+    with _MENU_CACHE_LOCK:
+        _MENU_CACHE.clear()
+
+
+def _extract_main_menu(stdout: str) -> dict[int, str]:
+    """Return ``{number: lower_text}`` for the first main menu block in ``stdout``.
+
+    Reads only the block starting at ``1 - Enter type of plot`` and ending at
+    ``... - exit this program`` (stopping early at a non-menu line or a restarted list if
+    ``exit`` is missing), so later sub-menus such as the plot-type list never overwrite it.
+    """
+    lines = (stdout or "").splitlines()
+    start: int | None = None
+    for i, line in enumerate(lines):
+        m = _MENU_RE.match(line)
+        if m and int(m.group(1)) == 1 and EXPECTED_MENU["type"] in m.group(2).lower():
+            start = i
+            break
+    if start is None:
+        # Fallback when item 1 ("type of plot") itself was altered or removed.
+        for i, line in enumerate(lines):
+            m = _MENU_RE.match(line)
+            if m and any(frag in m.group(2).lower() for frag in EXPECTED_MENU.values()):
+                j = i
+                while j > 0:
+                    prev = lines[j - 1]
+                    if not prev.strip() or _MENU_RE.match(prev):
+                        j -= 1
+                    else:
+                        break
+                start = j
+                break
+    if start is None:
+        return {}
+    menu: dict[int, str] = {}
+    last_num = -1
+    for line in lines[start:]:
+        if not line.strip():
+            continue
+        m = _MENU_RE.match(line)
+        if not m:
+            break
+        num = int(m.group(1))
+        text = m.group(2).lower()
+        if num <= last_num:
+            break
+        menu[num] = text
+        last_num = num
+        if "exit this program" in text:
+            break
+    return menu
+
+
+def _match_roles(entries: dict[int, str]) -> tuple[dict[str, int], list[str]]:
+    roles: dict[str, int] = {}
+    missing: list[str] = []
+    for role, frag in EXPECTED_MENU.items():
+        found = [num for num, text in entries.items() if frag in text]
+        if len(found) == 1:
+            roles[role] = found[0]
+        else:
+            missing.append(role)
+    return roles, missing
+
+
+def parse_menu(stdout: str) -> dict[str, int]:
+    """Parse ``orca_plot``'s main menu into ``{role: number}``; raise :class:`OrcaPlotError`
+    with code ``"menu"`` if the menu is absent or any required role is missing."""
+    entries = _extract_main_menu(stdout)
+    if not entries:
+        raise OrcaPlotError("menu", "no menu printed")
+    roles, missing = _match_roles(entries)
+    if missing:
+        summary = "; ".join(f"{role}: missing '{EXPECTED_MENU[role]}'" for role in missing)
+        printed = "\n".join(f"  {n} - {text}" for n, text in entries.items())
+        raise OrcaPlotError("menu", f"{summary}\n{printed}")
+    return roles
 
 
 def menu_mismatch(stdout: str) -> str:
-    """'' when orca_plot's printed menu has the entries Orcanvas answers, else what differs
+    """'' when orca_plot's printed menu has every expected role, else what is missing
     (also '' when no menu was printed, e.g. a stand-in program in tests)."""
-    menu = {int(n): text.lower() for n, text in _MENU_RE.findall(stdout or "")}
-    if not menu:
+    entries = _extract_main_menu(stdout)
+    if not entries:
         return ""
-    bad = [f"{n}: expected '{want}', got '{menu.get(n, '—')}'" for n, want in EXPECTED_MENU.items()
-           if want not in menu.get(n, "")]
-    return "; ".join(bad)
+    _, missing = _match_roles(entries)
+    if not missing:
+        return ""
+    return "; ".join(f"{role}: missing '{EXPECTED_MENU[role]}'" for role in missing)
+
+
+def probe_menu(cfg: ToolConfig, gbw: Path, *, timeout: float = _PROBE_TIMEOUT,
+               cancel=None) -> dict[str, int] | None:
+    """Run ``orca_plot <gbw> -i`` with exit choices and parse its main menu.
+
+    Returns ``{role: number}``, or ``None`` when the executable printed no menu at all
+    (e.g. a stand-in test script). Raises :class:`OrcaPlotError` (code ``"menu"``) when a
+    printed menu is missing any expected role.
+    """
+    probe_timeout = min(timeout, _PROBE_TIMEOUT)
+    try:
+        proc = run_tool(cfg, [gbw.name, "-i"], gbw.parent, input_text=_PROBE_INPUT,
+                        timeout=probe_timeout, cancel=cancel,
+                        max_output_bytes=_MAX_PLOT_OUTPUT_BYTES)
+        stdout = proc.stdout
+    except ToolCancelled as exc:
+        raise OrcaPlotError("cancelled") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise OrcaPlotError("timeout", str(probe_timeout)) from exc
+    except ToolOutputLimitExceeded as exc:
+        # Even if an unknown version looped on EOF, the first block still holds its menu.
+        if _extract_main_menu(exc.stdout):
+            return parse_menu(exc.stdout)
+        raise OrcaPlotError("failed", str(exc)) from exc
+    except OSError as exc:
+        raise OrcaPlotError("failed", str(exc)) from exc
+    if not _extract_main_menu(stdout):
+        return None
+    return parse_menu(stdout)
+
+
+def get_menu(cfg: ToolConfig, gbw: Path, *, timeout: float = _PROBE_TIMEOUT,
+             cancel=None) -> dict[str, int]:
+    """Return the cached role-to-number menu for ``cfg``, probing ``orca_plot`` once if needed."""
+    key = _menu_cache_key(cfg)
+    with _MENU_CACHE_LOCK:
+        cached = _MENU_CACHE.get(key)
+    if cached is not None:
+        return dict(cached)
+    probed = probe_menu(cfg, gbw, timeout=timeout, cancel=cancel)
+    if probed is None:
+        return dict(DEFAULT_MENU)
+    with _MENU_CACHE_LOCK:
+        _MENU_CACHE[key] = dict(probed)
+    return dict(probed)
 
 
 def mo_cube_path(gbw: str | Path, index: int, spin: str = "alpha") -> Path:
@@ -60,10 +239,13 @@ def mo_cube_path(gbw: str | Path, index: int, spin: str = "alpha") -> Path:
     return g.with_name(f"{g.stem}.mo{index}{'a' if spin == 'alpha' else 'b'}.cube")
 
 
-def mo_answers(index: int, spin: str = "alpha", grid: int = 60) -> str:
+def mo_answers(index: int, spin: str = "alpha", grid: int = 60,
+               menu: Mapping[str, int] | None = None) -> str:
     """Keyboard answers for one orbital plot, then exit."""
+    m = DEFAULT_MENU if menu is None else menu
     op = 0 if spin == "alpha" else 1
-    return f"2\n{index}\n3\n{op}\n4\n{grid}\n11\n12\n"
+    return (f"{m['orbital']}\n{index}\n{m['operator']}\n{op}\n"
+            f"{m['grid']}\n{grid}\n{m['generate']}\n{m['exit']}\n")
 
 
 DENSITY_KINDS = {"eldens": 2, "spindens": 3}
@@ -74,15 +256,28 @@ def density_cube_path(gbw: str | Path, kind: str) -> Path:
     return g.with_name(f"{g.stem}.{kind}.cube")
 
 
-def density_answers(kind: str, grid: int = 60) -> str:
+def density_answers(kind: str, grid: int = 60,
+                    menu: Mapping[str, int] | None = None) -> str:
     """Answers for the SCF electron density (``eldens``) or spin density (``spindens``)."""
     # after the type, orca_plot offers the density file named in .densitiesinfo
     # ("default name ... ch3.scfp. Is this the one you want (y/n)?"): answer y
-    return f"1\n{DENSITY_KINDS[kind]}\ny\n4\n{grid}\n11\n12\n"
+    m = DEFAULT_MENU if menu is None else menu
+    return (f"{m['type']}\n{DENSITY_KINDS[kind]}\ny\n"
+            f"{m['grid']}\n{grid}\n{m['generate']}\n{m['exit']}\n")
+
+
+def cis_answers(kind: str, vector: int, grid: int = 60,
+                menu: Mapping[str, int] | None = None) -> str:
+    """Answers for a TD-DFT/CIS difference (``diff``) or transition (``trans``) density."""
+    if kind not in ("diff", "trans"):
+        raise ValueError(kind)
+    m = DEFAULT_MENU if menu is None else menu
+    code = m["diff"] if kind == "diff" else m["trans"]
+    return f"{m['grid']}\n{grid}\n{code}\ny\n{vector}\n{m['exit']}\n"
 
 
 def densities_available(gbw: str | Path) -> bool:
-    """orca_plot 6.1 needs the ``.densitiesinfo`` file ORCA writes next to the ``.gbw``."""
+    """orca_plot needs the ``.densitiesinfo`` file ORCA writes next to the ``.gbw``."""
     return Path(gbw).with_suffix(".densitiesinfo").is_file()
 
 
@@ -109,7 +304,8 @@ def _hold_name(out: Path) -> Path:
     return hold
 
 
-def _run_plot(cfg: ToolConfig, g: Path, answers: str, out: Path, grid: int, reuse: bool, timeout: float,
+def _run_plot(cfg: ToolConfig, g: Path, make_answers: Callable[[Mapping[str, int]], str],
+              out: Path, grid: int, reuse: bool, timeout: float,
               cancel=None, final: Path | None = None) -> Path:
     """Run orca_plot so that it writes ``out``; never deletes a cube that is already there.
 
@@ -134,12 +330,24 @@ def _run_plot(cfg: ToolConfig, g: Path, answers: str, out: Path, grid: int, reus
         out.rename(held)
     result = out
     try:
+        menu = get_menu(cfg, g, timeout=timeout, cancel=cancel)
+        answers = make_answers(menu)
+        # Repeat the exit choice so one unexpected prompt cannot leave orca_plot looping on EOF.
+        stdin_text = answers + f"{menu['exit']}\n" * 2
         try:
-            proc = run_tool(cfg, [g.name, "-i"], g.parent, input_text=answers, timeout=timeout, cancel=cancel)
+            proc = run_tool(cfg, [g.name, "-i"], g.parent, input_text=stdin_text, timeout=timeout,
+                            cancel=cancel, max_output_bytes=_MAX_PLOT_OUTPUT_BYTES)
         except ToolCancelled as exc:
             raise OrcaPlotError("cancelled") from exc
         except subprocess.TimeoutExpired as exc:
             raise OrcaPlotError("timeout", str(timeout)) from exc
+        except ToolOutputLimitExceeded as exc:
+            if out.is_file():
+                out.unlink()
+            changed = menu_mismatch(exc.stdout)
+            if changed:
+                raise OrcaPlotError("menu_changed", changed) from exc
+            raise OrcaPlotError("failed", str(exc)) from exc
         except OSError as exc:
             raise OrcaPlotError("failed", str(exc)) from exc
         changed = menu_mismatch(proc.stdout)
@@ -158,9 +366,16 @@ def _run_plot(cfg: ToolConfig, g: Path, answers: str, out: Path, grid: int, reus
         elif held is not None:
             out.replace(own)
             result = own
+    except BaseException:
+        if held is None and out.is_file():
+            try:
+                out.unlink()
+            except OSError:
+                pass
+        raise
     finally:
         if held is not None:
-            if out.exists():      # a partial file from a cancelled run
+            if out.exists():      # a partial file from a cancelled or failed run
                 try:
                     out.unlink()
                 except OSError:
@@ -186,12 +401,12 @@ def plot_mo_cube(cfg: ToolConfig, gbw: str | Path, index: int, spin: str = "alph
     ``gbw`` may be any gbw-format orbital file (``.gbw``, ``.nto``, ``.uno``, ``.unso``,
     ``.qro``). An existing cube with the same grid that is newer than the file is reused
     unless ``reuse`` is False. Raises :class:`OrcaPlotError` (codes: ``not_configured``,
-    ``no_gbw``, ``failed``, ``timeout``, ``no_output``).
+    ``no_gbw``, ``menu``, ``menu_changed``, ``failed``, ``timeout``, ``no_output``).
     """
     g = Path(gbw)
     final = orbital_file_cube_path(g, index, spin)
     out = mo_cube_path(g, index, spin)
-    return _run_plot(cfg, g, mo_answers(index, spin, grid), out, grid, reuse, timeout, cancel,
+    return _run_plot(cfg, g, lambda m: mo_answers(index, spin, grid, m), out, grid, reuse, timeout, cancel,
                      final=None if final == out else final)
 
 
@@ -211,18 +426,18 @@ def plot_cis_density(cfg: ToolConfig, gbw: str | Path, state: int, kind: str = "
     """TD-DFT/CIS difference density (``kind="diff"``: excited minus ground state) or
     transition density (``"trans"``) of ``state``; needs the ``.cis`` file next to the ``.gbw``.
 
-    orca_plot menu (6.1.1): 6 = difference densities, 7 = transition densities; it proposes
-    ``<stem>.cis`` (answer y), asks for the state list and writes ``<stem>.cisdpNN.cube`` /
-    ``<stem>.cistpNN.cube`` at once."""
+    ``orca_plot`` proposes ``<stem>.cis`` (answer ``y``), asks for the state list and writes
+    ``<stem>.cisdpNN.cube`` / ``<stem>.cistpNN.cube`` at once (menu items 6/7 in ORCA 6.1.1,
+    7/8 in ORCA 7.0.0, discovered by probing the menu).
+    """
     g = Path(gbw)
     if kind not in ("diff", "trans"):
         raise ValueError(kind)
     if g.is_file() and not g.with_suffix(".cis").is_file():
         raise OrcaPlotError("no_cis", g.with_suffix(".cis").name)
     vec = cis_state_number(state, tda)
-    code = 6 if kind == "diff" else 7
-    answers = f"4\n{grid}\n{code}\ny\n{vec}\n12\n"
-    return _run_plot(cfg, g, answers, cis_cube_path(g, kind, vec), grid, reuse, timeout, cancel)
+    return _run_plot(cfg, g, lambda m: cis_answers(kind, vec, grid, m), cis_cube_path(g, kind, vec),
+                     grid, reuse, timeout, cancel)
 
 
 def plot_density_cube(cfg: ToolConfig, gbw: str | Path, kind: str = "eldens", *,
@@ -233,8 +448,8 @@ def plot_density_cube(cfg: ToolConfig, gbw: str | Path, kind: str = "eldens", *,
         raise ValueError(kind)
     if not densities_available(g) and g.is_file():
         raise OrcaPlotError("no_densities", str(g.with_suffix(".densitiesinfo").name))
-    return _run_plot(cfg, g, density_answers(kind, grid), density_cube_path(g, kind), grid, reuse, timeout,
-                     cancel)
+    return _run_plot(cfg, g, lambda m: density_answers(kind, grid, m), density_cube_path(g, kind),
+                     grid, reuse, timeout, cancel)
 
 
 # --------------------------------------------------------------------------- electrostatic potential

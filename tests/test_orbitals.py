@@ -485,7 +485,7 @@ def test_orca_plot_menu_is_checked(tmp_path):
     assert menu_mismatch(MENU_611) == "" and menu_mismatch("no menu at all") == ""
     moved = MENU_611.replace("6 - Plot CIS/TD-DFT difference", "6 - Plot something else").replace(
         "11 - Generate the plot", "11 - Set grid").replace("12 - exit this program", "12 - Generate the plot")
-    assert "6:" in menu_mismatch(moved) and "11:" in menu_mismatch(moved)
+    assert "diff" in menu_mismatch(moved) and "exit" in menu_mismatch(moved)
     if sys.platform == "win32":
         pytest.skip("the stand-in program is a shell script")
     gbw = tmp_path / "job.gbw"
@@ -496,4 +496,4 @@ def test_orca_plot_menu_is_checked(tmp_path):
     exe.chmod(0o755)
     with pytest.raises(OrcaPlotError) as err:
         plot_mo_cube(ToolConfig(mode="native", path=str(exe)), gbw, 4, reuse=False)
-    assert err.value.code == "menu_changed" and not (tmp_path / "job.mo4a.cube").exists()
+    assert err.value.code == "menu" and not (tmp_path / "job.mo4a.cube").exists()
