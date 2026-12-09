@@ -177,6 +177,10 @@ the default.
 - **TS search (DHS, ORCA 7)**: **Calculation Setup** offers **TS search (DHS)** (`DHS-TS` with `%dhs product`
   and optional `OptimizeInitials true`, ORCA 7 only), reusing the NEB product picker; run a `Freq` job on
   the resulting TS structure afterwards to confirm one imaginary mode.
+- **Solvation free energy (`GSOLV`, ORCA 7)**: **Calculation Setup** offers **Solvation free energy (GSOLV,
+  ORCA 7)** next to the solvent for ORCA 7 + `CPCM` single-point, `Opt`, and `Opt + Freq` jobs (no SMD,
+  `%cpcm`, TD-DFT, multiscale, or XTB), and the **Info** panel displays the parsed `dGsolv` in Eh and
+  kcal/mol.
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
 

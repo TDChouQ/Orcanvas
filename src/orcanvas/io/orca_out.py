@@ -32,6 +32,7 @@ from orcanvas.io.orca_out_blocks import (
     match_orbital_file,
     parse_cd_table,
     parse_goat_ensemble,
+    parse_gsolv_block,
     parse_j_total,
     parse_mode_table,
     parse_nto_block,
@@ -388,6 +389,17 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
                 val = _float_after_colon(line)
                 if val is not None:
                     result.solvation_energy = val
+                continue
+            if line.strip() == "SOLVATION FREE ENERGY (GSOLV)":
+                gsolv = parse_gsolv_block(it)
+                if "gas_eh" in gsolv:
+                    result.gsolv_gas_eh = gsolv["gas_eh"]
+                if "solution_eh" in gsolv:
+                    result.gsolv_solution_eh = gsolv["solution_eh"]
+                if "gsolv_eh" in gsolv:
+                    result.gsolv_eh = gsolv["gsolv_eh"]
+                if "thermal_eh" in gsolv:
+                    result.gsolv_thermal_eh = gsolv["thermal_eh"]
                 continue
 
             # ---------------------------------------------------------------- vibrations

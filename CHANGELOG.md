@@ -32,6 +32,10 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
 - **DHS-TS transition-state search (ORCA 7)** in **Calculation Setup**: **TS search (DHS)** (`DHS-TS`,
   `%dhs product "<stem>_dhs_end.xyz"`, optional `OptimizeInitials true`), reusing the NEB product picker
   and validation, disabled on ORCA 6, with `.inp` read-back.
+- **Solvation free energy (`GSOLV`, ORCA 7)** in **Calculation Setup** and **Info panel**: checkbox
+  **Solvation free energy (GSOLV, ORCA 7)** next to the solvent (enabled for ORCA 7 + `CPCM` on
+  single-point, `Opt`, or `Opt + Freq` jobs without `%cpcm`, multiscale, or XTB), with `.inp` read-back
+  and `SOLVATION FREE ENERGY (GSOLV)` output parsing shown in the **Info** panel (Eh and kcal/mol).
 - **Cluster GPU requests**: when an input uses `UseGPU true`, remote job scripts request one GPU —
   Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"` (for Tianhe the GPU
   directive is not known; add it under extra directives).

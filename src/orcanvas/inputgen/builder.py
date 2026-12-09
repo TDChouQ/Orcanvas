@@ -10,6 +10,7 @@ from orcanvas.core.molecule import Molecule
 from orcanvas.inputgen.blocks import Block, split_blocks
 from orcanvas.inputgen.catalog import (
     CONSTRAINT_TASKS,
+    GSOLV_TASKS,
     INTEGRAL_APPROXIMATIONS,
     IRC_DIRECTIONS,
     MAX_NROOTS,
@@ -65,6 +66,8 @@ class JobSpec:
     dispersion: str = "auto"  # auto | none | D3BJ | D3ZERO | D4
     solvation: str = "none"  # none | CPCM | SMD
     solvent: str = "water"
+    #: ORCA 7 solvation free energy in one run (GSOLV, CPCM + MOIST)
+    gsolv: bool = False
     charge: int = 0
     multiplicity: int = 1
     scf: str = "default"  # default | TightSCF | VeryTightSCF
@@ -216,6 +219,61 @@ def _computes_analytic_hessian(spec: JobSpec) -> bool:
 
 def _scf_solver_active(spec: JobSpec) -> bool:
     return spec.scf_solver in SCF_SOLVERS[1:] and available("smartscf", target_major(spec.orca_version))
+
+
+def _gsolv_active(spec: JobSpec) -> bool:
+    """True when the builder adds ``GSOLV`` to the ``!`` line (ORCA 7 + CPCM)."""
+    return (
+        spec.gsolv
+        and available("moist", target_major(spec.orca_version))
+        and spec.solvation == "CPCM"
+    )
+
+
+def _is_xtb_method(method: str) -> bool:
+    """True when ``method`` is an XTB / GFN tight-binding method (incompatible with MOIST/GSOLV)."""
+    up = method.strip().upper()
+    if not up:
+        return False
+    info = METHOD_BY_KEYWORD.get(up)
+    if info is not None and info.family == "semiempirical":
+        return True
+    return "XTB" in up or up.startswith("GFN")
+
+
+def gsolv_errors(
+    *,
+    orca_version: str,
+    solvation: str,
+    solvent: str,
+    task: str,
+    method: str,
+    multiscale: str = "",
+    extra_blocks: str = "",
+) -> list[tuple[str, dict]]:
+    """Return ``[(issue_code, params), ...]`` explaining why ``GSOLV`` is not allowed."""
+    errs: list[tuple[str, dict]] = []
+    if not available("moist", target_major(orca_version)):
+        errs.append(("gsolv_needs_orca7", {}))
+    if solvation == "SMD":
+        errs.append(("gsolv_no_smd", {}))
+    elif solvation != "CPCM" or not solvent.strip():
+        errs.append(("gsolv_needs_cpcm", {}))
+    if extra_blocks.strip():
+        blocks, _ = split_blocks(extra_blocks)
+        if any(b.name == "cpcm" for b in blocks):
+            errs.append(("gsolv_no_cpcm_block", {}))
+    if task == "freq":
+        errs.append(("gsolv_freq_needs_opt", {}))
+    elif task == "tddft":
+        errs.append(("gsolv_no_tddft", {}))
+    elif task not in GSOLV_TASKS:
+        errs.append(("gsolv_unsupported_task", {"task": task}))
+    if multiscale:
+        errs.append(("gsolv_no_multiscale", {}))
+    if _is_xtb_method(method):
+        errs.append(("gsolv_no_xtb", {"method": method}))
+    return errs
 
 
 def is_dlpno_method(method: str) -> bool:
@@ -439,6 +497,19 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
     issues.extend(Issue(lv, code, params) for lv, code, params in
                   _ms_issues(spec, mol.natoms if mol is not None else None, base=index_base, **ms_kw))
     issues.extend(_block_issues(spec))
+    if spec.gsolv:
+        for code, params in gsolv_errors(
+            orca_version=spec.orca_version,
+            solvation=spec.solvation,
+            solvent=spec.solvent,
+            task=spec.task,
+            method=spec.method,
+            multiscale=spec.multiscale,
+            extra_blocks=spec.extra_blocks,
+        ):
+            issues.append(Issue("error", code, params))
+        if spec.task == "opt_freq":
+            issues.append(Issue("info", "gsolv_opt_freq_numfreq"))
     if spec.scf_solver:
         if spec.scf_solver not in SCF_SOLVERS:
             issues.append(Issue("error", "bad_scf_solver", {"value": spec.scf_solver}))
@@ -640,6 +711,8 @@ def keyword_line(spec: JobSpec) -> str:
         words.append("RI-JK")
     if spec.solvation in ("CPCM", "SMD"):
         words.append(f"{spec.solvation}({spec.solvent})")
+    if _gsolv_active(spec):
+        words.append("GSOLV")
     task_words = list(TASKS.get(spec.task, ()))
     if spec.opt_convergence != "default" and spec.task in OPT_CONVERGENCE_TASKS:
         task_words = [spec.opt_convergence if w == "Opt" else w for w in task_words]

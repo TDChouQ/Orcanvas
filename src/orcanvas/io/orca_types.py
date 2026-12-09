@@ -209,6 +209,11 @@ class OrcaResult:
     step_energies: list[float] = field(default_factory=list)
     symmetry_number: int | None = None
     solvation_energy: float | None = None  # "CPCM Dielectric" in Eh
+    #: ORCA 7 GSOLV block (Eh): dGsolv = E(solution) - E(gas), E(gas), E(solution), and dGsolv(T) with Freq
+    gsolv_eh: float | None = None
+    gsolv_gas_eh: float | None = None
+    gsolv_solution_eh: float | None = None
+    gsolv_thermal_eh: float | None = None
     s2: float | None = None
     excited_states: list[ExcitedState] = field(default_factory=list)
     #: NMR shieldings: one per nucleus computed, 0-based atom index (ppm)

@@ -678,3 +678,41 @@ def parse_j_total(line: str) -> tuple[int, int, float] | None:
     if not m:
         return None
     return int(m.group(1)), int(m.group(2)), float(m.group(3))
+
+
+_GSOLV_GAS_RE = re.compile(r"^E\(gas\)\s+([+-]?\d+\.\d+)")
+_GSOLV_SOL_RE = re.compile(r"^E\(solution\)\s+([+-]?\d+\.\d+)")
+_GSOLV_DG_RE = re.compile(r"^dGsolv(?!\s*\()(?:[^=]*=.*?)?\s+([+-]?\d+\.\d+)(?:\s+[+-]?\d+\.\d+)?\s*$")
+_GSOLV_DGT_RE = re.compile(r"^dGsolv\s*\([^)]*\)(?:[^=]*=.*?)?\s+([+-]?\d+\.\d+)(?:\s+[+-]?\d+\.\d+)?\s*$")
+
+
+def parse_gsolv_block(it: Iterator[str]) -> dict[str, float]:
+    """Parse ORCA 7's ``SOLVATION FREE ENERGY (GSOLV)`` summary block (values in Eh)."""
+    out: dict[str, float] = {}
+    saw_body = False
+    for line in it:
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("---"):
+            if saw_body:
+                break
+            continue
+        saw_body = True
+        m = _GSOLV_GAS_RE.match(s)
+        if m:
+            out["gas_eh"] = float(m.group(1))
+            continue
+        m = _GSOLV_SOL_RE.match(s)
+        if m:
+            out["solution_eh"] = float(m.group(1))
+            continue
+        m = _GSOLV_DGT_RE.match(s)
+        if m:
+            out["thermal_eh"] = float(m.group(1))
+            continue
+        m = _GSOLV_DG_RE.match(s)
+        if m:
+            out["gsolv_eh"] = float(m.group(1))
+            continue
+    return out

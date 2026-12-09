@@ -337,6 +337,18 @@ class InfoPanel(QWidget):
                     format_energy_pair(res.solvation_energy, self._energy_unit),
                     plain_lines=plain_lines,
                 )
+            if res.gsolv_eh is not None:
+                self._add_summary_row(
+                    "info.gsolv",
+                    format_energy_pair(res.gsolv_eh, "kcal/mol"),
+                    plain_lines=plain_lines,
+                )
+            if res.gsolv_thermal_eh is not None:
+                self._add_summary_row(
+                    "info.gsolv_thermal",
+                    format_energy_pair(res.gsolv_thermal_eh, "kcal/mol"),
+                    plain_lines=plain_lines,
+                )
 
         if doc.vibrations is not None:
             imag = int(sum(1 for f in doc.vibrations.frequencies if f < -1e-2))

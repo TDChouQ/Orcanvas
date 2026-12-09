@@ -113,6 +113,7 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 - **积分近似（`RI-JK`）**：**计算设置**提供 **积分近似**（`默认`、`RI-JK`）和 **AuxJK 辅助基组**，无需 GPU 也能启用；`RI-JK` 解析频率需要 ORCA 7（目标为 ORCA 6 时会报错）。
 - **DLPNO 精度**：选择 DLPNO 方法时，**计算设置**提供 **DLPNO 精度**（`默认（NormalPNO）`、`LoosePNO`、`NormalPNO`、`TightPNO`，以及仅限 ORCA 7 闭壳层的 `NormalPNO/2026`、`TightPNO/2026`，耗时约为标准预设的 2–4 倍）。
 - **过渡态搜索（DHS，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**提供 **过渡态搜索（DHS）**（`DHS-TS` 与 `%dhs product`，可选 `OptimizeInitials true`），共用 NEB 的产物结构选择器；完成后建议在过渡态结构上再算一次频率（`Freq`）确认虚频。
+- **溶剂化自由能（`GSOLV`，ORCA 7）**：目标版本为 ORCA 7 且使用 `CPCM`（单点、`Opt` 或 `Opt + Freq`，不含 SMD、`%cpcm`、TD-DFT、多尺度或 XTB）时，**计算设置**在溶剂旁提供 **溶剂化自由能（GSOLV，ORCA 7）** 复选框；输出里的 `SOLVATION FREE ENERGY (GSOLV)` 块会被解析并在**信息**面板以 Eh 和 kcal/mol 显示。
 - **`orca_plot`**：轨道、电子密度和 TD-DFT 差分/跃迁密度同时支持 ORCA 6.1 和 7.0。ORCA 7 调整了交互菜单编号，Orcanvas 会先读取菜单再按实际编号作答。
 
 ### 版本差异提醒

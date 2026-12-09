@@ -46,4 +46,5 @@ Where the 6.1.1 input asked for 4 cores it was run with `%pal nprocs 2`, and inp
 | `orca700/failures/` | `bad_keyword`, `h2o_scf_fail`, `intcheck_error`, `xtb_missing` (XTBEXE pointing nowhere: ORCA 7 ships `otool_xtb`), `killed_opt` (C₂₀H₄₂ HF-3c optimisation killed with SIGKILL after 12 s) | failure reasons |
 | `orca700/methods/m1_cpcm_optfreq.*` | the methods fixture m1 run with 7.0.0 | methods section: ORCA citations |
 | `orca700/methods/water_smartscf.out` | H₂O B3LYP/def2-SVP single point with `SmartSCF` | SmartSCF output reading (`SMARTSCF CONVERGED AFTER n MACROITERATIONS`) |
+| `orca700/methods/water_gsolv.out` | H₂O B3LYP/def2-SVP `CPCM(water) GSOLV` | GSOLV solvation free energy block (`E(gas)`, `E(solution)`, `dGsolv`) and Info panel display |
 | `orca700/gpu/` | caffeine PBE0/def2-SVP single points: RIJCOSX (`caf_rijcosx`), RI-JK on the CPU (`caf_rijk_cpu`), RI-JK with `UseGPU true` (`caf_rijk_gpu`), and RI-JK + EnGrad on the GPU (`caf_engrad_gpu`); `caffeine.xyz` is their structure | RI-JK, GPU and EnGrad recognition |

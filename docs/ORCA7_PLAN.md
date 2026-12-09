@@ -59,12 +59,16 @@ Windows and WSL.
 - [x] **DHS-TS transition-state search**: **TS search (DHS)** (`DHS-TS`, `%dhs product`, optional
   `OptimizeInitials true`) in Calculation Setup (ORCA 7 only), reusing the NEB product picker and
   validation, with `.inp` read-back.
+- [x] **Solvation free energy (`GSOLV`)**: **Solvation free energy (GSOLV, ORCA 7)** checkbox in
+  Calculation Setup (ORCA 7 + `CPCM` on `sp` / `opt` / `opt_freq`; blocks ORCA 6, SMD, none, `%cpcm`,
+  unsupported tasks, TD-DFT, multiscale, XTB, and `freq` without `opt`), `.inp` read-back, and
+  `SOLVATION FREE ENERGY (GSOLV)` output parsing shown in the Info panel (Eh and kcal/mol).
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 
 ## Still open
 
-- [ ] Calculation dialog controls for ORCA-7-only input options: `GSOLV` and `SURFF` /
+- [ ] Calculation dialog controls for ORCA-7-only input options: `SURFF` /
   `L-Opt` (reading existing ORCA 7 inputs and keeping these options as written already works).
 - [ ] Remote GPU runs have not been tested on a real cluster yet (scheduler directives are unit- and
   mock-tested).

@@ -537,6 +537,9 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
                 spec.pno_preset = match
                 del extra[i]
                 break
+    if spec.solvation == "CPCM" and any(w.upper() == "GSOLV" for w in extra):
+        spec.gsolv = True
+        extra = [w for w in extra if w.upper() != "GSOLV"]
     if spec.dispersion == "none" and not (method_info and method_info.default_dispersion):
         spec.dispersion = "auto"                          # same output, nicer in the form
 

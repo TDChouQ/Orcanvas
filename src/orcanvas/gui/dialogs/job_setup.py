@@ -48,6 +48,7 @@ from orcanvas.inputgen.builder import (
     FOLLOWUP_TASKS,
     FREQ_TASKS,
     gpu_errors,
+    gsolv_errors,
     is_dlpno_method,
     is_pno2026_preset,
     pno2026_errors,
@@ -251,8 +252,10 @@ class JobSetupDialog(QDialog):
         self.combo_solvent = QComboBox()
         self.combo_solvent.setEditable(True)
         self.combo_solvent.addItems(SOLVENTS)
+        self.chk_gsolv = QCheckBox(tr("job.gsolv"))
         solv_row.addWidget(self.combo_solv)
         solv_row.addWidget(self.combo_solvent, 1)
+        solv_row.addWidget(self.chk_gsolv)
         f.addRow(tr("job.solvation"), solv_row)
         cm_row = QHBoxLayout()
         self.spin_charge = QSpinBox()
@@ -635,6 +638,7 @@ class JobSetupDialog(QDialog):
             w.currentTextChanged.connect(self._refresh)
         self.combo_basis.currentTextChanged.connect(self._on_basis_changed)
         self.chk_use_gpu.toggled.connect(self._refresh)
+        self.chk_gsolv.toggled.connect(self._refresh)
         self.combo_auxjk.currentTextChanged.connect(self._on_auxjk_changed)
         for w in (self.spin_charge, self.spin_mult, self.spin_nprocs, self.spin_maxcore, self.spin_nroots):
             w.valueChanged.connect(self._refresh)
@@ -784,6 +788,7 @@ class JobSetupDialog(QDialog):
             self.combo_disp.setCurrentIndex(max(0, self.combo_disp.findData(spec.dispersion)))
             self.combo_solv.setCurrentIndex(max(0, self.combo_solv.findData(spec.solvation)))
             self.combo_solvent.setCurrentText(spec.solvent)
+            self.chk_gsolv.setChecked(spec.gsolv)
             self.spin_charge.setValue(spec.charge)
             self.spin_mult.setValue(spec.multiplicity)
             self.combo_scf.setCurrentIndex(max(0, self.combo_scf.findData(spec.scf)))
@@ -858,6 +863,7 @@ class JobSetupDialog(QDialog):
             dispersion=str(self.combo_disp.currentData()),
             solvation=str(self.combo_solv.currentData()),
             solvent=self.combo_solvent.currentText().strip(),
+            gsolv=self.chk_gsolv.isEnabled() and self.chk_gsolv.isChecked(),
             charge=self.spin_charge.value(),
             multiplicity=self.spin_mult.value(),
             scf=str(self.combo_scf.currentData()),
@@ -1148,6 +1154,25 @@ class JobSetupDialog(QDialog):
             self.combo_pno_preset.blockSignals(True)
             self.combo_pno_preset.setCurrentIndex(0)
             self.combo_pno_preset.blockSignals(False)
+        gs_errs = gsolv_errors(
+            orca_version=self._resolved_orca_version,
+            solvation=str(self.combo_solv.currentData() or "none"),
+            solvent=self.combo_solvent.currentText().strip(),
+            task=str(self.combo_task.currentData() or "sp"),
+            method=self.combo_method.currentText().strip(),
+            multiscale=ms_mode,
+            extra_blocks=self.edit_blocks.toPlainText(),
+        )
+        gsolv_allowed = not gs_errs
+        self.chk_gsolv.setEnabled(gsolv_allowed)
+        if gsolv_allowed:
+            self.chk_gsolv.setToolTip("")
+        else:
+            self.chk_gsolv.setToolTip("\n".join(tr("iss." + code, **params) for code, params in gs_errs))
+            if self.chk_gsolv.isChecked():
+                self.chk_gsolv.blockSignals(True)
+                self.chk_gsolv.setChecked(False)
+                self.chk_gsolv.blockSignals(False)
         spec = self.spec()
         info = METHOD_BY_KEYWORD.get(spec.method.upper())
         composite = info.composite if info is not None else False
@@ -1347,6 +1372,7 @@ class JobSetupDialog(QDialog):
         merged.scf_solver = rb.spec.scf_solver
         merged.pno_preset = rb.spec.pno_preset
         merged.dhs_preopt_ends = rb.spec.dhs_preopt_ends
+        merged.gsolv = rb.spec.gsolv
         self._load_spec(merged)
         self.combo_tpl.setCurrentIndex(0)
         self._refresh()
