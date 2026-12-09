@@ -170,7 +170,7 @@ def issues(spec, natoms: int | None, *, base: int = 0,
         elif spec.qm_atoms and len(set(spec.qm_atoms)) == natoms:
             out.append(("warning", "ms_all_qm", {}))
     if spec.active_atoms and spec.qm_atoms and not set(spec.qm_atoms) <= set(spec.active_atoms) \
-            and spec.task in ("opt", "opt_freq", "optts_freq", "scan", "irc", "neb_ts", "neb_ci", "md"):
+            and spec.task in ("opt", "opt_freq", "optts_freq", "scan", "irc", "neb_ts", "neb_ci", "dhs_ts", "md"):
         out.append(("warning", "ms_qm_not_active", {}))
     if mode == "qm2" and spec.ff_file.strip() and not spec.qm2_atoms:
         out.append(("error", "ms_needs_qm2_atoms", {}))

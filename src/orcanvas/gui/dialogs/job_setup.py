@@ -396,7 +396,7 @@ class JobSetupDialog(QDialog):
         fu.addRow(tr("job.followup.keywords"), self.edit_followup)
         form_col.addWidget(self.grp_followup)
 
-        # --- NEB
+        # --- NEB / DHS-TS
         self.grp_neb = QGroupBox(tr("job.group.neb"))
         nb = QFormLayout(self.grp_neb)
         self.lbl_neb_start = QLabel(tr("job.neb.start_is_current"))
@@ -415,12 +415,16 @@ class JobSetupDialog(QDialog):
         trow.addWidget(self.lbl_neb_ts, 1)
         trow.addWidget(self.btn_neb_ts)
         trow.addWidget(self.btn_neb_ts_clear)
-        nb.addRow(tr("job.neb.ts_guess"), trow)
+        self.lbl_neb_ts_label = QLabel(tr("job.neb.ts_guess"))
+        nb.addRow(self.lbl_neb_ts_label, trow)
         self.spin_neb_images = QSpinBox()
         self.spin_neb_images.setRange(3, 50)
-        nb.addRow(tr("job.neb.images"), self.spin_neb_images)
+        self.lbl_neb_images = QLabel(tr("job.neb.images"))
+        nb.addRow(self.lbl_neb_images, self.spin_neb_images)
         self.chk_neb_preopt = QCheckBox(tr("job.neb.preopt"))
         nb.addRow(self.chk_neb_preopt)
+        self.chk_dhs_preopt = QCheckBox(tr("job.dhs.preopt"))
+        nb.addRow(self.chk_dhs_preopt)
         form_col.addWidget(self.grp_neb)
         self._neb_product: Molecule | None = spec.neb_product
         self._neb_ts: Molecule | None = spec.neb_ts_guess
@@ -646,6 +650,7 @@ class JobSetupDialog(QDialog):
                   self.spin_md_tau, self.spin_md_stride):
             w.valueChanged.connect(self._refresh)
         self.chk_neb_preopt.toggled.connect(self._refresh)
+        self.chk_dhs_preopt.toggled.connect(self._refresh)
         self.btn_irc_hess.clicked.connect(self._choose_hessian)
         self.btn_irc_hess_clear.clicked.connect(lambda: self.edit_irc_hess.clear())
         self.btn_neb_product.clicked.connect(lambda: self._choose_structure("product"))
@@ -810,6 +815,7 @@ class JobSetupDialog(QDialog):
             self._trailing = spec.trailing
             self.spin_neb_images.setValue(spec.neb_images)
             self.chk_neb_preopt.setChecked(spec.neb_preopt_ends)
+            self.chk_dhs_preopt.setChecked(spec.dhs_preopt_ends)
             self.spin_md_temp.setValue(spec.md_temperature_k)
             self.spin_md_dt.setValue(spec.md_timestep_fs)
             self.spin_md_steps.setValue(spec.md_steps)
@@ -834,6 +840,12 @@ class JobSetupDialog(QDialog):
             self._constraints = list(spec.constraints)
             if spec.neb_product is not None or spec.neb_ts_guess is not None:
                 self._neb_product, self._neb_ts = spec.neb_product, spec.neb_ts_guess
+            if self._neb_product is not None and self.lbl_neb_product.text() == tr("job.neb.none"):
+                self.lbl_neb_product.setText(
+                    tr("job.neb.loaded", name=tr("job.neb.product"), n=self._neb_product.natoms)
+                )
+            if self._neb_ts is not None and self.lbl_neb_ts.text() == tr("job.neb.none_optional"):
+                self.lbl_neb_ts.setText(tr("job.neb.loaded", name=tr("job.neb.ts_guess"), n=self._neb_ts.natoms))
         finally:
             self._building = False
 
@@ -875,6 +887,7 @@ class JobSetupDialog(QDialog):
             neb_ts_guess=self._neb_ts,
             neb_images=self.spin_neb_images.value(),
             neb_preopt_ends=self.chk_neb_preopt.isChecked(),
+            dhs_preopt_ends=self.chk_dhs_preopt.isChecked(),
             md_temperature_k=self.spin_md_temp.value(),
             md_timestep_fs=self.spin_md_dt.value(),
             md_steps=self.spin_md_steps.value(),
@@ -1054,6 +1067,14 @@ class JobSetupDialog(QDialog):
         if self._building:
             return
         self._update_orca_target_ui()
+        dhs_allowed = available("dhs", target_major(self._resolved_orca_version))
+        dhs_idx = self.combo_task.findData("dhs_ts")
+        if dhs_idx >= 0:
+            task_model = self.combo_task.model()
+            task_item = task_model.item(dhs_idx) if hasattr(task_model, "item") else None
+            if task_item is not None:
+                task_item.setEnabled(dhs_allowed)
+                task_item.setToolTip("" if dhs_allowed else tr("iss.dhs_needs_orca7"))
         smartscf_allowed = available("smartscf", target_major(self._resolved_orca_version))
         self.combo_scf_solver.setEnabled(smartscf_allowed)
         if smartscf_allowed:
@@ -1139,7 +1160,21 @@ class JobSetupDialog(QDialog):
         self.grp_hess.setVisible(spec.task in ("irc", "optts_freq"))
         self.grp_thermo.setVisible(spec.task in FREQ_TASKS)
         self.grp_followup.setVisible(spec.task in FOLLOWUP_TASKS)
-        self.grp_neb.setVisible(spec.task in ("neb_ts", "neb_ci"))
+        is_neb = spec.task in ("neb_ts", "neb_ci")
+        is_dhs = spec.task == "dhs_ts"
+        self.grp_neb.setVisible(is_neb or is_dhs)
+        self.grp_neb.setTitle(tr("job.group.dhs") if is_dhs else tr("job.group.neb"))
+        for w in (
+            self.lbl_neb_ts_label,
+            self.lbl_neb_ts,
+            self.btn_neb_ts,
+            self.btn_neb_ts_clear,
+            self.lbl_neb_images,
+            self.spin_neb_images,
+            self.chk_neb_preopt,
+        ):
+            w.setVisible(is_neb)
+        self.chk_dhs_preopt.setVisible(is_dhs)
         self.grp_md.setVisible(spec.task == "md")
         self.grp_cons.setVisible(spec.task in CONSTRAINT_TASKS)
         ms_on = bool(spec.multiscale)
@@ -1311,6 +1346,7 @@ class JobSetupDialog(QDialog):
         merged.auxjk = rb.spec.auxjk
         merged.scf_solver = rb.spec.scf_solver
         merged.pno_preset = rb.spec.pno_preset
+        merged.dhs_preopt_ends = rb.spec.dhs_preopt_ends
         self._load_spec(merged)
         self.combo_tpl.setCurrentIndex(0)
         self._refresh()

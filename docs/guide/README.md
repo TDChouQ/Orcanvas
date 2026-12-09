@@ -174,6 +174,9 @@ the default.
 - **DLPNO accuracy**: for DLPNO methods, **Calculation Setup** offers **DLPNO accuracy** (`Default (NormalPNO)`,
   `LoosePNO`, `NormalPNO`, `TightPNO`, and ORCA 7 closed-shell-only `NormalPNO/2026`, `TightPNO/2026`,
   2–4× slower than the standard presets).
+- **TS search (DHS, ORCA 7)**: **Calculation Setup** offers **TS search (DHS)** (`DHS-TS` with `%dhs product`
+  and optional `OptimizeInitials true`, ORCA 7 only), reusing the NEB product picker; run a `Freq` job on
+  the resulting TS structure afterwards to confirm one imaginary mode.
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
 

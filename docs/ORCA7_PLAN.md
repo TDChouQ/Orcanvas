@@ -56,12 +56,15 @@ Windows and WSL.
 - [x] **DLPNO accuracy presets**: **DLPNO accuracy** (`Default (NormalPNO)`, `LoosePNO`, `NormalPNO`,
   `TightPNO`, `NormalPNO/2026`, `TightPNO/2026`) in Calculation Setup for DLPNO methods, blocking
   `/2026` presets on ORCA 6 and open-shell jobs, with `.inp` read-back.
+- [x] **DHS-TS transition-state search**: **TS search (DHS)** (`DHS-TS`, `%dhs product`, optional
+  `OptimizeInitials true`) in Calculation Setup (ORCA 7 only), reusing the NEB product picker and
+  validation, with `.inp` read-back.
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 
 ## Still open
 
-- [ ] Calculation dialog controls for ORCA-7-only input options: `DHS-TS`, `GSOLV`, and `SURFF` /
+- [ ] Calculation dialog controls for ORCA-7-only input options: `GSOLV` and `SURFF` /
   `L-Opt` (reading existing ORCA 7 inputs and keeping these options as written already works).
 - [ ] Remote GPU runs have not been tested on a real cluster yet (scheduler directives are unit- and
   mock-tested).

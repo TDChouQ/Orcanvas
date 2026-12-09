@@ -93,11 +93,13 @@ class JobSpec:
     irc_maxiter: int = 100
     #: initial Hessian: "" = compute it, else the path of a .hess file (e.g. from the OptTS run)
     irc_hess_file: str = ""
-    # --- NEB-TS / NEB-CI (the start is the structure on screen)
+    # --- NEB-TS / NEB-CI / DHS-TS (the start is the structure on screen)
     neb_product: Molecule | None = None
     neb_ts_guess: Molecule | None = None
     neb_images: int = 8
     neb_preopt_ends: bool = True
+    #: DHS-TS (ORCA 7): optimise reactant and product end points first (%dhs OptimizeInitials true)
+    dhs_preopt_ends: bool = False
     # --- molecular dynamics
     md_temperature_k: float = 300.0
     md_timestep_fs: float = 0.5
@@ -391,15 +393,24 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
             issues.append(Issue("error", "bad_nroots", {"nroots": spec.nroots}))
     if spec.task == "goat" or spec.method.upper() == "XTB":
         issues.append(Issue("warning", "needs_xtb"))
-    if spec.task in ("neb_ts", "neb_ci") and mol is not None and mol.natoms:
+    if spec.task in ("neb_ts", "neb_ci", "dhs_ts") and mol is not None and mol.natoms:
         if spec.neb_product is None:
-            issues.append(Issue("error", "neb_no_product"))
+            issues.append(Issue("error", "dhs_no_product" if spec.task == "dhs_ts" else "neb_no_product"))
         else:
-            for which, other in (("product", spec.neb_product), ("ts_guess", spec.neb_ts_guess)):
+            checks = (
+                (("product", spec.neb_product),)
+                if spec.task == "dhs_ts"
+                else (("product", spec.neb_product), ("ts_guess", spec.neb_ts_guess))
+            )
+            for which, other in checks:
                 if other is not None and [s.lower() for s in other.symbols] != [s.lower() for s in mol.symbols]:
                     issues.append(Issue("error", "neb_atoms_differ", {"which": which}))
-        if not 3 <= spec.neb_images <= 50:
+        if spec.task in ("neb_ts", "neb_ci") and not 3 <= spec.neb_images <= 50:
             issues.append(Issue("error", "bad_neb_images", {"n": spec.neb_images}))
+    if spec.task == "dhs_ts":
+        if not available("dhs", target_major(spec.orca_version)):
+            issues.append(Issue("error", "dhs_needs_orca7"))
+        issues.append(Issue("info", "dhs_freq_note"))
     if spec.task == "irc":
         if spec.irc_direction not in IRC_DIRECTIONS:
             issues.append(Issue("error", "bad_irc_direction", {"d": spec.irc_direction}))
@@ -485,6 +496,8 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
         # from the generated preview; any remaining ORCA-7-only syntax comes from extra keywords,
         # free % blocks, or a read-back .inp and is reported as a warning.
         orca7_words = needs_orca7(_text_for_version_check(spec, mol))
+        if spec.task == "dhs_ts":
+            orca7_words = [w for w in orca7_words if w.upper() not in ("DHS-TS", "%DHS")]
         if orca7_words:
             issues.append(Issue("warning", "orca7_syntax_on_orca6", {"words": ", ".join(orca7_words)}))
     if spec.nprocs < 1:
@@ -568,7 +581,7 @@ def followup_input(spec: JobSpec, stem: str) -> str:
 #: blocks the form writes itself, by task (name -> tasks; None = always)
 _GENERATED_BLOCKS: dict[str, tuple[str, ...] | None] = {
     "pal": None, "maxcore": None, "tddft": ("tddft",), "irc": ("irc",), "neb": ("neb_ts", "neb_ci"),
-    "md": ("md",), "geom": ("scan", "optts_freq", *CONSTRAINT_TASKS), "freq": FREQ_TASKS,
+    "dhs": ("dhs_ts",), "md": ("md",), "geom": ("scan", "optts_freq", *CONSTRAINT_TASKS), "freq": FREQ_TASKS,
 }
 _GENERATED_MULTISCALE = ("qmmm",)
 
@@ -700,8 +713,10 @@ def _initial_hessian(spec: JobSpec) -> str:
 
 def aux_file_names(stem: str) -> dict[str, str]:
     """Names of the extra files an input refers to (written next to the ``.inp``)."""
+    # DHS gets its own name: ORCA 7.0.0 removes "<basename>_product.xyz" at the end of a DHS run
+    # (the name of its own product sub-job), which would delete the user's end point
     return {"product": f"{stem}_product.xyz", "ts_guess": f"{stem}_ts_guess.xyz",
-            "md_traj": f"{stem}_traj.xyz"}
+            "md_traj": f"{stem}_traj.xyz", "dhs_product": f"{stem}_dhs_end.xyz"}
 
 
 def _xyz_text(mol: Molecule, comment: str) -> str:
@@ -723,6 +738,9 @@ def auxiliary_files(spec: JobSpec, stem: str) -> dict[str, str]:
             out[names["product"]] = _xyz_text(spec.neb_product, "NEB end point (product), written by Orcanvas")
         if spec.neb_ts_guess is not None:
             out[names["ts_guess"]] = _xyz_text(spec.neb_ts_guess, "NEB TS guess, written by Orcanvas")
+    elif spec.task == "dhs_ts":
+        if spec.neb_product is not None:
+            out[names["dhs_product"]] = _xyz_text(spec.neb_product, "DHS end point (product), written by Orcanvas")
     return out
 
 
@@ -739,6 +757,12 @@ def _task_blocks(spec: JobSpec, stem: str) -> list[str]:
             lines.append(f'  NEB_TS_XYZFile "{names["ts_guess"]}"')
         lines += [f"  NImages {spec.neb_images}", f"  PreOpt_Ends {'true' if spec.neb_preopt_ends else 'false'}",
                   "end"]
+        return lines
+    if spec.task == "dhs_ts":
+        lines = ["%dhs", f'  product "{names["dhs_product"]}"']
+        if spec.dhs_preopt_ends:
+            lines.append("  OptimizeInitials true")
+        lines.append("end")
         return lines
     if spec.task == "md":
         lines = ["%md", f"  Initvel {_num(spec.md_temperature_k)}_K", f"  Timestep {_num(spec.md_timestep_fs)}_fs"]

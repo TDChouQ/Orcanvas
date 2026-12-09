@@ -128,6 +128,16 @@ def _read_md(b: Block, spec: JobSpec) -> None:
         spec.md_thermostat = "none"
 
 
+def _load_structure_file(name: str, base: Path | None, read_structure) -> Molecule | None:
+    path = Path(name) if base is None else base / name
+    if read_structure is None:
+        return None
+    try:
+        return read_structure(path)
+    except Exception:  # noqa: BLE001 - reported to the user, not raised
+        return None
+
+
 def _read_neb(b: Block, spec: JobSpec, base: Path | None, read_structure) -> list:
     notes = []
     for parts in (ln.split() for ln in _lines(b)):
@@ -138,16 +148,25 @@ def _read_neb(b: Block, spec: JobSpec, base: Path | None, read_structure) -> lis
             spec.neb_preopt_ends = parts[1].lower() == "true"
         elif key in ("neb_end_xyzfile", "neb_ts_xyzfile") and len(parts) == 2:
             name = parts[1].strip('"\'')
-            path = Path(name) if base is None else base / name
-            mol = None
-            if read_structure is not None:
-                try:
-                    mol = read_structure(path)
-                except Exception:  # noqa: BLE001 - reported to the user, not raised
-                    mol = None
+            mol = _load_structure_file(name, base, read_structure)
             if mol is None:
                 notes.append(("rb.neb_file_missing", {"file": name}))
             setattr(spec, "neb_product" if key == "neb_end_xyzfile" else "neb_ts_guess", mol)
+    return notes
+
+
+def _read_dhs(b: Block, spec: JobSpec, base: Path | None, read_structure) -> list:
+    notes = []
+    for parts in (ln.split() for ln in _lines(b)):
+        key = parts[0].lower()
+        if key == "optimizeinitials" and len(parts) == 2 and parts[1].lower() in ("true", "false"):
+            spec.dhs_preopt_ends = parts[1].lower() == "true"
+        elif key == "product" and len(parts) == 2:
+            name = parts[1].strip('"\'')
+            mol = _load_structure_file(name, base, read_structure)
+            if mol is None:
+                notes.append(("rb.dhs_file_missing", {"file": name}))
+            spec.neb_product = mol
     return notes
 
 
@@ -540,7 +559,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
             if m and not saw_maxcore:
                 spec.maxcore_mb, saw_maxcore = int(m.group(1)), True
                 continue
-        elif b.name in ("tddft", "irc", "md", "neb", "geom", "freq", "qmmm", "basis", "method") and b.name not in by_name:
+        elif b.name in ("tddft", "irc", "md", "neb", "dhs", "geom", "freq", "qmmm", "basis", "method") and b.name not in by_name:
             by_name[b.name] = b
             continue
         raw_blocks.append(b.text)
@@ -590,6 +609,8 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
         _read_md(by_name["md"], spec)
     if "neb" in by_name and spec.task in ("neb_ts", "neb_ci"):
         notes.extend(_read_neb(by_name["neb"], spec, base, read_structure))
+    if "dhs" in by_name and spec.task == "dhs_ts":
+        notes.extend(_read_dhs(by_name["dhs"], spec, base, read_structure))
     if "freq" in by_name and spec.task in FREQ_TASKS:
         _read_freq(by_name["freq"], spec)
     if "geom" in by_name and spec.task == "optts_freq":
@@ -606,6 +627,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
         task_words = []
         spec.task, spec.opt_convergence = "sp", "default"
         spec.scans, spec.constraints = [], []
+        spec.dhs_preopt_ends = False
 
     # ---- the form may only write what the input already has: otherwise give that part up
     for _ in range(6):

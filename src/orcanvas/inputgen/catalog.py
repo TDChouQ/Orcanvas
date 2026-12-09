@@ -130,6 +130,7 @@ TASKS: dict[str, tuple[str, ...]] = {
     "irc": ("IRC",),
     "neb_ts": ("NEB-TS",),
     "neb_ci": ("NEB-CI",),
+    "dhs_ts": ("DHS-TS",),
     "md": ("MD",),
 }
 

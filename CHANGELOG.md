@@ -29,6 +29,9 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
 - **DLPNO accuracy presets** in **Calculation Setup**: **DLPNO accuracy** (`Default (NormalPNO)`,
   `LoosePNO`, `NormalPNO`, `TightPNO`, and ORCA 7 closed-shell `NormalPNO/2026`, `TightPNO/2026`)
   for DLPNO methods, blocking `/2026` presets on ORCA 6 and open-shell jobs, with `.inp` read-back.
+- **DHS-TS transition-state search (ORCA 7)** in **Calculation Setup**: **TS search (DHS)** (`DHS-TS`,
+  `%dhs product "<stem>_dhs_end.xyz"`, optional `OptimizeInitials true`), reusing the NEB product picker
+  and validation, disabled on ORCA 6, with `.inp` read-back.
 - **Cluster GPU requests**: when an input uses `UseGPU true`, remote job scripts request one GPU —
   Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"` (for Tianhe the GPU
   directive is not known; add it under extra directives).
