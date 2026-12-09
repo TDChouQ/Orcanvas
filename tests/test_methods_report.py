@@ -18,6 +18,9 @@ METH = DATA / "methods"
 DATA7 = Path(__file__).parent / "data" / "orca700"
 METH7 = DATA7 / "methods"
 GPU7 = DATA7 / "gpu"
+DATA7 = Path(__file__).parent / "data" / "orca700"
+METH7 = DATA7 / "methods"
+GPU7 = DATA7 / "gpu"
 
 
 def _cited_numbers(text: str) -> set[int]:
@@ -195,8 +198,8 @@ def test_reference_library_is_complete():
         assert v["authors"] and v["title"] and v["abbrev"] and isinstance(v["year"], int), k
         assert re.match(r"^10\.\d{4,5}/", v["doi"]), k
     used = {k for m in M.METHODS.values() for k in m.refs} | {k for d in M.DISP.values() for k in d[3]} | \
-        set(M.SLOT) | {"cpcm_barone", "smd", "qrrho", "tda", "def2j", "def2c", "def2ecp", "csvr", "berendsen",
-                       "fukui81", "goat", "neb", "gcp", "d4_2017"}
+        set(M.SLOT) | {"cpcm_barone", "smd", "qrrho", "tda", "def2j", "def2jk", "def2c", "def2ecp", "csvr",
+                       "berendsen", "fukui81", "goat", "neb", "gcp", "d4_2017"}
     for b in ("def2-SVP", "def2-TZVPD", "ma-def2-TZVP", "cc-pVTZ", "aug-cc-pVDZ", "6-31G(d)", "6-311+G(d,p)"):
         keys, known = M._basis_refs(b)
         assert known and keys
@@ -306,3 +309,79 @@ def test_e1_orca_citations_6_7_and_older():
         rep = build_report([facts_from_text(text)], "concise")
         assert rep.refs[0].key == expected
         assert "orca2012" not in [r.key for r in rep.refs]
+
+
+# ---------------------------------------------------------------------------------------- ORCA 7 (E1 / E2 / E3)
+def test_e1_orca_citations_6_7_and_older():
+    for path, ver in ((METH / "m1_cpcm_optfreq.out", "6.1.1"), (METH7 / "m1_cpcm_optfreq.out", "7.0.0")):
+        for scope in M.SCOPES:
+            rep = build_report([facts_from_file(path)], scope)
+            _check_numbering(rep)
+            assert [r.key for r in rep.refs[:2]] == ["orca2012", "orca6"]
+            assert f"version {ver}" in rep.en
+            assert f"{ver} 版" in rep.zh
+
+    # ORCA 5 and 4 keep their existing single-paper rule
+    for ver, expected in (("5.0.4", "orca5"), ("4.2.1", "orca4")):
+        text = (
+            f"Program Version {ver}\nINPUT FILE\n====\n"
+            "|  1> ! B3LYP def2-SVP D3BJ\n|  2> * xyz 0 1\n|  3> H 0 0 0\n|  4> *\n"
+            "****END OF INPUT****\nORCA TERMINATED NORMALLY"
+        )
+        rep = build_report([facts_from_text(text)], "concise")
+        assert rep.refs[0].key == expected
+        assert "orca2012" not in [r.key for r in rep.refs]
+
+
+def test_e2_rijk_report_and_rijcosx_unchanged():
+    for scope in ("concise", "standard"):
+        rep = build_report([facts_from_file(GPU7 / "caf_rijk_cpu.out")], scope)
+        _check_numbering(rep)
+        keys = [r.key for r in rep.refs]
+        assert "rijk2009" in keys and "def2jk" in keys
+        assert "RI-JK" in rep.en and "Coulomb and the exchange" in rep.en and "def2/JKsmall" in rep.en
+        assert "(RI-J)" not in rep.en
+        assert "库仑项和交换项均采用单位分解近似" in rep.zh and "def2/JKsmall" in rep.zh
+        assert "（RI-J）" not in rep.zh
+        assert "GPU" not in rep.en and "cuEST" not in rep.en
+        assert "GPU" not in rep.zh and "cuEST" not in rep.zh
+        assert not any(c == "basis_ref_missing" for c, _ in rep.notes)
+
+    rep_cosx = build_report([facts_from_file(GPU7 / "caf_rijcosx.out")], "concise")
+    _check_numbering(rep_cosx)
+    assert "RIJCOSX approximation" in rep_cosx.en and "def2/J" in rep_cosx.en
+    assert "RI-JK" not in rep_cosx.en
+
+
+def test_e2_auxjk_from_bang_line_and_lanthanide_note():
+    base_text = (
+        "Program Version 7.0.0\n"
+        "Your calculation utilizes the auxiliary basis: def2/JKsmall\n"
+        "   H-Ba, Hf-Rn: F. Weigend, J. Comput. Chem. 29, 167 (2008).\n"
+        "   La-Lu      : R. Gulde, P. Pollak and F. Weigend, J. Chem. Theory Comput. 8, 406 (2012).\n"
+        "INPUT FILE\n====\n"
+        "|  1> ! PBE0 def2-SVP RIJK def2/JK\n"
+        "|  2> * xyz 0 1\n|  3> {elem} 0 0 0\n|  4> *\n"
+        "****END OF INPUT****\n"
+        "CARTESIAN COORDINATES (ANGSTROEM)\n---\n"
+        "  {elem}  0.0  0.0  0.0\n\n"
+        "RI-JK (J+K treated both via RI)      .... on\n"
+        "ORCA TERMINATED NORMALLY\n"
+    )
+    f_c = facts_from_text(base_text.format(elem="C"))
+    assert f_c.jobs[0].aux_bases == ["def2/JK"]
+    rep_c = build_report([f_c], "concise")
+    assert "def2/JK auxiliary basis set" in rep_c.en
+    assert "def2jk" in [r.key for r in rep_c.refs]
+    assert not any(c == "basis_ref_missing" for c, _ in rep_c.notes)
+
+    # Lanthanide (La-Lu) triggers a note to complete the missing La-Lu reference
+    f_la = facts_from_text(base_text.format(elem="Gd").replace("RIJK def2/JK", "RIJK"))
+    assert f_la.jobs[0].aux_bases == [] and f_la.aux_reported == ["def2/JKsmall"]
+    rep_la = build_report([f_la], "concise")
+    assert "def2/JKsmall auxiliary basis set" in rep_la.en
+    assert ("basis_ref_missing", {"basis": "def2/JKsmall (La–Lu)"}) in rep_la.notes
+
+    # def2/JKsmall on the ! line is also recognized as a JK aux basis
+    f_bang = facts_from_text(base_text.format(elem="C").replace("RIJK def2/JK", "RI-JK def2/JKsmall"))
+    assert f_bang.jobs[0].aux_bases == ["def2/JKsmall"]

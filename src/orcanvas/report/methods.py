@@ -104,7 +104,8 @@ SOLVENT_NAMES = {  # ORCA name -> (en, zh)
 #: which sentence an ORCA-listed paper belongs to
 SLOT = {
     **{k: "program" for k in ("orca6", "orca5", "orca4", "orca2012", "orca2020", "shark", "libxc", "scf2000")},
-    **{k: "ri" for k in ("rij2003", "cosx2009", "cosx2021", "izsak2011", "izsak2012", "izsak2013", "eichkorn95")},
+    **{k: "ri" for k in ("rij2003", "rijk2009", "cosx2009", "cosx2021", "izsak2011", "izsak2012", "izsak2013",
+                         "eichkorn95")},
     **{k: "disp" for k in ("d3", "d3bj", "d4", "d4_2017", "gcp")},
     **{k: "freq" for k in ("hess2015", "cpcm_hess")},
     **{k: "solv" for k in ("cpcm_orca", "cpcm_barone", "smd")},
@@ -144,6 +145,8 @@ def _aux_refs(aux: str) -> tuple[str, ...]:
     a = aux.lower()
     if a == "def2/j":
         return ("def2j",)
+    if a in ("def2/jk", "def2/jksmall"):
+        return ("def2jk",)
     if a.endswith("/c") and a.startswith("def2"):
         return ("def2c",)
     return ()
@@ -543,26 +546,41 @@ class _Planner:
         f = lv.facts[0]
         aux = [a for j in lv.jobs for a in j.aux_bases] or f.aux_reported
         auxj = next((a for a in aux if a.lower().endswith("/j")), "")
+        # the JK fitting set is usually given in %basis AUXJK, not on the ! line: then take ORCA's own report
+        auxjk = next((a for a in [*aux, *(r for x in lv.facts for r in x.aux_reported)]
+                      if a.lower().endswith(("/jk", "/jksmall"))), "")
         auxc = next((a for a in aux if a.lower().endswith("/c")), "")
         ri_refs = self.orca_refs("ri", lv.facts)
-        if f.cosx:
+        if f.ri_jk:
+            refs = ["rijk2009"] + [k for k in ri_refs if k != "rijk2009"]
+            en = "The resolution-of-the-identity approximation was used for both the Coulomb and the exchange " \
+                 "terms (RI-JK){c}"
+            zh = "库仑项和交换项均采用单位分解近似（RI-JK）{c}"
+            fit = auxjk
+        elif f.cosx:
             refs = ["cosx2009", "cosx2021"] + [k for k in ri_refs if k not in ("cosx2009", "cosx2021")]
             en = "The RIJCOSX approximation (resolution of the identity for the Coulomb term and the " \
                  "chain-of-spheres algorithm for exchange){c} was employed"
             zh = "计算中采用 RIJCOSX 近似（库仑项使用单位分解（RI），交换项使用 chain-of-spheres 算法）{c}"
+            fit = auxj
         elif f.ri_j:
             refs = ["rij2003"] + [k for k in ri_refs if k != "rij2003"]
             en = "The resolution-of-the-identity approximation for the Coulomb term (RI-J){c} was employed"
             zh = "库仑项采用单位分解近似（RI-J）{c}"
+            fit = auxj
         else:
             refs = []
-            en = zh = ""
-        if en and auxj and not (m is not None and m.family == "composite"):
-            ar = _aux_refs(auxj)
-            en += f" with the {auxj} auxiliary basis set{_cite_marker(*ar)}"
-            zh += f"，辅助基组为 {auxj}{_cite_marker(*ar)}"
+            en = zh = fit = ""
+        if en and fit and not (m is not None and m.family == "composite"):
+            ar = _aux_refs(fit)
+            en += f" with the {fit} auxiliary basis set{_cite_marker(*ar)}"
+            zh += f"，辅助基组为 {fit}{_cite_marker(*ar)}"
+            if fit.lower() in ("def2/jk", "def2/jksmall") and any(
+                57 <= _Z.get(e, 0) <= 71 for x in lv.facts for e in x.elements
+            ):
+                self.note("basis_ref_missing", basis=f"{fit} (La–Lu)")
         if en:
-            self.add(en + ".", zh + "。", refs, once=f"ri:{f.cosx}:{f.ri_j}:{auxj}")
+            self.add(en + ".", zh + "。", refs, once=f"ri:{f.ri_jk}:{f.cosx}:{f.ri_j}:{fit}")
         if auxc:
             ar = _aux_refs(auxc)
             self.add(f"The {auxc} auxiliary basis set{_cite_marker(*ar)} was used for the correlation treatment.",

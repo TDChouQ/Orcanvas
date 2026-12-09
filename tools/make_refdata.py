@@ -97,6 +97,7 @@ TITLE_FIX = {
     "wb97mv": "\u03c9B97M-V: A combinatorially optimized, range-separated hybrid, meta-GGA density functional with VV10 nonlocal correlation",
     "wb97x3c": "\u03c9B97X-3c: A composite range-separated hybrid DFT method with a molecule-optimized polarized valence double-\u03b6 basis set",
     "def2ecp": "Energy-adjusted ab initio pseudopotentials for the second and third row transition elements",
+    "def2jk": "Hartree–Fock exchange fitting basis sets for H to Rn",
     "hehre72": "Self-Consistent Molecular Orbital Methods. XII. Further Extensions of Gaussian-Type Basis Sets for Use in Molecular Orbital Studies of Organic Molecules",
 }
 out = {}

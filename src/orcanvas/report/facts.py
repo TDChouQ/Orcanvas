@@ -216,7 +216,7 @@ def parse_job(lines: list[str]) -> JobFacts:
             job.solvation, job.solvent = m.group(1).upper(), m.group(2).strip().strip('"')
         elif up in ("CPCM", "SMD") and not job.solvation:
             job.solvation = up
-        elif "/" in kw and not up.startswith("QM/") and re.search(r"/(J|JK|C|JKFIT|CFIT)$", kw, re.I):
+        elif "/" in kw and not up.startswith("QM/") and re.search(r"/(J|JK|JKsmall|C|JKFIT|CFIT)$", kw, re.I):
             job.aux_bases.append(kw)
         elif BASIS_RE.match(kw) and not job.basis:
             job.basis = kw
