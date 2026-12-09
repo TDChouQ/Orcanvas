@@ -23,6 +23,9 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
 - **ORCA 7 SCF solver choice** in **Calculation Setup**: **SCF solver** (`Default (LeanSCF)`, `SmartSCF`,
   `SmartSCF(AH)`), enabled only when targeting ORCA 7, with `.inp` read-back and `SMARTSCF CONVERGED`
   output reading.
+- **Integral approximation (`RI-JK`)** in **Calculation Setup**: **Integral approximation**
+  (`Default` / `RI-JK`) with **AuxJK basis** on CPU as well as GPU, allowing analytic frequencies
+  with `RI-JK` on ORCA 7 (blocked on ORCA 6) and `.inp` read-back.
 - **Cluster GPU requests**: when an input uses `UseGPU true`, remote job scripts request one GPU —
   Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"` (for Tianhe the GPU
   directive is not known; add it under extra directives).

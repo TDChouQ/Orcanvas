@@ -262,22 +262,28 @@ _USEGPU_TRUE_RE = re.compile(r"^usegpu\s+true$", re.IGNORECASE)
 _AUXJK_RE = re.compile(r'^auxjk\s+(?:"([^"]+)"|\'([^\']+)\')$', re.IGNORECASE)
 
 
-def _read_gpu(by_name: dict[str, Block], extra: list[str], spec: JobSpec) -> None:
-    """``! ... RI-JK`` (or ``RIJK``) + ``%method UseGPU true`` -> ``use_gpu=True``, ``auxjk`` from ``%basis``."""
-    if "method" not in by_name:
-        return
+def _read_rijk_and_gpu(by_name: dict[str, Block], extra: list[str], spec: JobSpec) -> None:
+    """``RI-JK``/``RIJK`` + ``%basis AUXJK`` -> ``integral="RI-JK"`` (+ ``auxjk``); with ``UseGPU true`` -> ``use_gpu=True``."""
     if not any(w.upper() in ("RI-JK", "RIJK") for w in extra):
         return
-    if not any(_USEGPU_TRUE_RE.match(" ".join(ln.split())) for ln in _lines(by_name["method"])):
-        return
-    spec.use_gpu = True
-    extra[:] = [w for w in extra if w.upper() not in ("RI-JK", "RIJK")]
+    has_gpu = "method" in by_name and any(
+        _USEGPU_TRUE_RE.match(" ".join(ln.split())) for ln in _lines(by_name["method"])
+    )
+    auxjk = ""
     if "basis" in by_name:
         for ln in _lines(by_name["basis"]):
             m = _AUXJK_RE.match(" ".join(ln.split()))
             if m:
-                spec.auxjk = m.group(1) or m.group(2) or ""
+                auxjk = m.group(1) or m.group(2) or ""
                 break
+    if not has_gpu and not auxjk:
+        return
+    spec.integral = "RI-JK"
+    if auxjk:
+        spec.auxjk = auxjk
+    if has_gpu:
+        spec.use_gpu = True
+    extra[:] = [w for w in extra if w.upper() not in ("RI-JK", "RIJK")]
 
 
 def _read_geom(b: Block, spec: JobSpec) -> None:
@@ -582,7 +588,7 @@ def spec_from_input_text(text: str, *, base_dir: str | Path | None = None,
         _read_geom(by_name["geom"], spec)
         if spec.scans and spec.task in ("opt",):
             spec.task = "scan"
-    _read_gpu(by_name, extra, spec)
+    _read_rijk_and_gpu(by_name, extra, spec)
 
     def demote_task() -> None:
         nonlocal extra, task_words

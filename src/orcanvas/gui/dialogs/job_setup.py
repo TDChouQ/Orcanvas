@@ -53,6 +53,7 @@ from orcanvas.inputgen.catalog import (
     BASIS_SETS,
     CONSTRAINT_TASKS,
     DISPERSION,
+    INTEGRAL_APPROXIMATIONS,
     INTEGRATION_GRIDS,
     IRC_DIRECTIONS,
     MD_THERMOSTATS,
@@ -166,6 +167,8 @@ class JobSetupDialog(QDialog):
         self._base = 1 if index_base == 1 else 0
         self._building = False
         self._auxjk_custom = False
+        self._gpu_was_on = False
+        self._integral_before_gpu = ""
 
         self._templates_path = templates_path
         self._user_templates: list[InputTemplate] = load_templates(templates_path) if templates_path else []
@@ -266,6 +269,10 @@ class JobSetupDialog(QDialog):
         for s in SCF_SOLVERS:
             self.combo_scf_solver.addItem(tr("job.scf_solver.default") if not s else s, s)
         a.addRow(tr("job.scf_solver"), self.combo_scf_solver)
+        self.combo_integral = QComboBox()
+        for approx in INTEGRAL_APPROXIMATIONS:
+            self.combo_integral.addItem(tr("job.default") if not approx else approx, approx)
+        a.addRow(tr("job.integral"), self.combo_integral)
         self.chk_use_gpu = QCheckBox(tr("job.gpu.use"))
         a.addRow(self.chk_use_gpu)
         self.lbl_gpu_warn = QLabel(tr("iss.gpu_note"))
@@ -598,7 +605,7 @@ class JobSetupDialog(QDialog):
         self._load_spec(spec)
 
         for w in (self.combo_task, self.combo_disp, self.combo_solv, self.combo_scf, self.combo_scf_solver,
-                  self.combo_grid, self.combo_optconv, self.combo_orca, self.combo_target_version):
+                  self.combo_integral, self.combo_grid, self.combo_optconv, self.combo_orca, self.combo_target_version):
             w.currentIndexChanged.connect(self._refresh)
         self.edit_blocks.textChanged.connect(self._refresh)
         self.chk_edit_text.toggled.connect(self._on_edit_text)
@@ -765,6 +772,9 @@ class JobSetupDialog(QDialog):
             self.spin_mult.setValue(spec.multiplicity)
             self.combo_scf.setCurrentIndex(max(0, self.combo_scf.findData(spec.scf)))
             self.combo_scf_solver.setCurrentIndex(max(0, self.combo_scf_solver.findData(spec.scf_solver)))
+            self.combo_integral.setCurrentIndex(max(0, self.combo_integral.findData(spec.integral)))
+            self._integral_before_gpu = spec.integral
+            self._gpu_was_on = False
             self.chk_use_gpu.setChecked(spec.use_gpu)
             default_jk = default_auxjk(spec.basis)
             auxjk = spec.auxjk.strip()
@@ -829,6 +839,7 @@ class JobSetupDialog(QDialog):
             multiplicity=self.spin_mult.value(),
             scf=str(self.combo_scf.currentData()),
             scf_solver=str(self.combo_scf_solver.currentData() or "") if self.combo_scf_solver.isEnabled() else "",
+            integral=str(self.combo_integral.currentData() or ""),
             grid=str(self.combo_grid.currentData()),
             opt_convergence=str(self.combo_optconv.currentData()),
             nprocs=self.spin_nprocs.value(),
@@ -1053,7 +1064,29 @@ class JobSetupDialog(QDialog):
                 self.chk_use_gpu.setChecked(False)
                 self.chk_use_gpu.blockSignals(False)
         gpu_on = gpu_allowed and self.chk_use_gpu.isChecked()
-        self.combo_auxjk.setEnabled(gpu_on)
+        if gpu_on:
+            if not self._gpu_was_on:
+                self._integral_before_gpu = str(self.combo_integral.currentData() or "")
+                self._gpu_was_on = True
+            idx = self.combo_integral.findData("RI-JK")
+            if idx >= 0 and self.combo_integral.currentIndex() != idx:
+                self.combo_integral.blockSignals(True)
+                self.combo_integral.setCurrentIndex(idx)
+                self.combo_integral.blockSignals(False)
+            self.combo_integral.setEnabled(False)
+            self.combo_integral.setToolTip(tr("job.integral.gpu_tip"))
+        else:
+            if self._gpu_was_on:
+                self._gpu_was_on = False
+                idx = max(0, self.combo_integral.findData(self._integral_before_gpu))
+                if self.combo_integral.currentIndex() != idx:
+                    self.combo_integral.blockSignals(True)
+                    self.combo_integral.setCurrentIndex(idx)
+                    self.combo_integral.blockSignals(False)
+            self.combo_integral.setEnabled(True)
+            self.combo_integral.setToolTip("")
+        rijk_on = gpu_on or str(self.combo_integral.currentData() or "") == "RI-JK"
+        self.combo_auxjk.setEnabled(rijk_on)
         self.lbl_gpu_warn.setVisible(gpu_on)
         spec = self.spec()
         info = METHOD_BY_KEYWORD.get(spec.method.upper())
@@ -1235,6 +1268,7 @@ class JobSetupDialog(QDialog):
         tpl = InputTemplate(Path(path).name, {k: getattr(rb.spec, k) for k in TEMPLATE_FIELDS})
         merged = apply_template(self.spec(), tpl)
         merged.use_gpu = rb.spec.use_gpu
+        merged.integral = rb.spec.integral
         merged.auxjk = rb.spec.auxjk
         merged.scf_solver = rb.spec.scf_solver
         self._load_spec(merged)

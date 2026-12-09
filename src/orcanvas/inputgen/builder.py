@@ -10,6 +10,7 @@ from orcanvas.core.molecule import Molecule
 from orcanvas.inputgen.blocks import Block, split_blocks
 from orcanvas.inputgen.catalog import (
     CONSTRAINT_TASKS,
+    INTEGRAL_APPROXIMATIONS,
     IRC_DIRECTIONS,
     MAX_NROOTS,
     MD_THERMOSTATS,
@@ -67,6 +68,8 @@ class JobSpec:
     scf: str = "default"  # default | TightSCF | VeryTightSCF
     #: ORCA 7 SCF solver: "" = ORCA's default (LeanSCF) | "SmartSCF" | "SmartSCF(AH)"
     scf_solver: str = ""
+    #: Integral approximation: "" = ORCA's default for the method | "RI-JK"
+    integral: str = ""
     grid: str = "default"  # default | DefGrid3
     opt_convergence: str = "default"  # default | LooseOpt | TightOpt | VeryTightOpt
     nprocs: int = 4
@@ -146,8 +149,20 @@ MEMORY_WARN_FRACTION = 0.6
 
 #: Method families allowed with ORCA 7 GPU RI-JK acceleration (HF and single-reference DFT SCF).
 GPU_ALLOWED_FAMILIES: frozenset[str] = frozenset({"hf", "dft_hybrid", "dft_meta", "dft_gga"})
+#: Method families allowed with CPU RI-JK (HF, hybrid, range-separated hybrid, and meta(-hybrid) DFT).
+RIJK_ALLOWED_FAMILIES: frozenset[str] = frozenset({"hf", "dft_hybrid", "dft_rsh", "dft_meta"})
+_PLAIN_GGA_KEYWORDS: frozenset[str] = frozenset({
+    "BLYP",
+    "OLYP",
+    "PW91",
+    "RPBE",
+    "REVPBE",
+    "B97-D",
+    "B97-D3",
+    "B97-D4",
+})
 _RIJK_WORDS: frozenset[str] = frozenset({"RI-JK", "RIJK"})
-_GPU_CONFLICT_RI_WORDS: frozenset[str] = frozenset({
+_RIJK_CONFLICT_RI_WORDS: frozenset[str] = frozenset({
     "RIJCOSX",
     "COSX26",
     "COSX",
@@ -165,18 +180,32 @@ _GPU_CONFLICT_RI_WORDS: frozenset[str] = frozenset({
 })
 
 
-def _is_gpu_conflict_ri(word: str) -> bool:
+def _is_rijk_conflict_ri(word: str) -> bool:
     up = word.upper()
-    return up in _GPU_CONFLICT_RI_WORDS or up.startswith(("NORI", "NO-RI"))
+    return up in _RIJK_CONFLICT_RI_WORDS or up.startswith(("NORI", "NO-RI"))
 
 
-def _gpu_conflicting_keywords(extra_keywords: str) -> list[str]:
+def _rijk_conflicting_keywords(extra_keywords: str) -> list[str]:
     text = extra_keywords.strip().lstrip("!").strip()
-    return [tok for tok in text.split() if _is_gpu_conflict_ri(tok)]
+    return [tok for tok in text.split() if _is_rijk_conflict_ri(tok)]
 
 
 def _gpu_active(spec: JobSpec) -> bool:
     return spec.use_gpu and available("useGPU", target_major(spec.orca_version))
+
+
+def _rijk_active(spec: JobSpec) -> bool:
+    """True when the builder writes ``RI-JK`` + ``%basis AUXJK`` (explicit RI-JK or active GPU)."""
+    return spec.integral == "RI-JK" or _gpu_active(spec)
+
+
+def _computes_analytic_hessian(spec: JobSpec) -> bool:
+    """True when ``spec`` runs an analytic Hessian / frequency calculation."""
+    if spec.task in FREQ_TASKS:
+        return True
+    if spec.task == "irc" and not spec.irc_hess_file:
+        return _initial_hessian(spec) == "calc_anfreq"
+    return False
 
 
 def _scf_solver_active(spec: JobSpec) -> bool:
@@ -217,6 +246,26 @@ def _text_for_version_check(spec: JobSpec, mol: Molecule | None) -> str:
 def resolved_auxjk(spec: JobSpec) -> str:
     """JK auxiliary basis for RI-JK / GPU runs (explicit ``spec.auxjk`` or default for ``spec.basis``)."""
     return spec.auxjk.strip() or default_auxjk(spec.basis)
+
+
+def rijk_errors(method: str, orca_version: str, *, computes_hessian: bool = False) -> list[tuple[str, dict]]:
+    """Return ``[(issue_code, params), ...]`` explaining why CPU RI-JK is not allowed."""
+    errs: list[tuple[str, dict]] = []
+    if computes_hessian and target_major(orca_version) < 7:
+        errs.append(("rijk_freq_needs_orca7", {}))
+    info = METHOD_BY_KEYWORD.get(method.strip().upper())
+    if info is not None:
+        if info.family not in RIJK_ALLOWED_FAMILIES:
+            errs.append(("rijk_unsupported_method", {"method": method}))
+    else:
+        up = method.strip().upper()
+        if (
+            up.endswith("-3C")
+            or up.startswith(("DLPNO", "XTB", "GFN", "RI-MP2", "MP2", "CCSD", "DSD-", "REVDSD-", "B2GP", "PWPB95"))
+            or up in _PLAIN_GGA_KEYWORDS
+        ):
+            errs.append(("rijk_unsupported_method", {"method": method}))
+    return errs
 
 
 def gpu_errors(method: str, orca_version: str) -> list[tuple[str, dict]]:
@@ -345,14 +394,28 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
             if not available("smartscf", target_major(spec.orca_version)):
                 issues.append(Issue("error", "smartscf_needs_orca7"))
             issues.append(Issue("info", "smartscf_note"))
+    if spec.integral:
+        if spec.integral not in INTEGRAL_APPROXIMATIONS:
+            issues.append(Issue("error", "bad_integral", {"value": spec.integral}))
+        elif spec.integral == "RI-JK":
+            if spec.use_gpu:
+                if _computes_analytic_hessian(spec) and target_major(spec.orca_version) < 7:
+                    issues.append(Issue("error", "rijk_freq_needs_orca7"))
+            else:
+                for code, params in rijk_errors(
+                    spec.method,
+                    spec.orca_version,
+                    computes_hessian=_computes_analytic_hessian(spec),
+                ):
+                    issues.append(Issue("error", code, params))
     if spec.use_gpu:
         for code, params in gpu_errors(spec.method, spec.orca_version):
             issues.append(Issue("error", code, params))
-        if _gpu_active(spec):
-            dropped = _gpu_conflicting_keywords(spec.extra_keywords)
-            if dropped:
-                issues.append(Issue("warning", "gpu_dropped_ri", {"words": " ".join(dropped)}))
         issues.append(Issue("warning", "gpu_note"))
+    if _rijk_active(spec):
+        dropped = _rijk_conflicting_keywords(spec.extra_keywords)
+        if dropped:
+            issues.append(Issue("warning", "gpu_dropped_ri", {"words": " ".join(dropped)}))
     major = target_major(spec.orca_version)
     if major >= 7:
         # P86 evidence: manual §3.3 p.279 and ORCA 7.0.0 warning in
@@ -455,7 +518,6 @@ _GENERATED_BLOCKS: dict[str, tuple[str, ...] | None] = {
     "md": ("md",), "geom": ("scan", "optts_freq", *CONSTRAINT_TASKS), "freq": FREQ_TASKS,
 }
 _GENERATED_MULTISCALE = ("qmmm",)
-_GENERATED_GPU = ("basis", "method")
 
 
 def _block_issues(spec: JobSpec) -> list[Issue]:
@@ -474,7 +536,10 @@ def _block_issues(spec: JobSpec) -> list[Issue]:
         if b.name in _GENERATED_MULTISCALE and spec.multiscale:
             issues.append(Issue("info", "blocks_merged", {"name": b.name}))
             continue
-        if b.name in _GENERATED_GPU and _gpu_active(spec):
+        if b.name == "basis" and _rijk_active(spec):
+            issues.append(Issue("info", "blocks_merged", {"name": b.name}))
+            continue
+        if b.name == "method" and _gpu_active(spec):
             issues.append(Issue("info", "blocks_merged", {"name": b.name}))
             continue
         if b.name in ("pal", "maxcore"):
@@ -502,8 +567,8 @@ def keyword_line(spec: JobSpec) -> str:
             disp = info.default_dispersion if info is not None else ""
         if disp and disp != "none":
             words.append(disp)
-    gpu_on = _gpu_active(spec)
-    if gpu_on:
+    rijk_on = _rijk_active(spec)
+    if rijk_on:
         words.append("RI-JK")
     if spec.solvation in ("CPCM", "SMD"):
         words.append(f"{spec.solvation}({spec.solvent})")
@@ -519,8 +584,8 @@ def keyword_line(spec: JobSpec) -> str:
         words.append(spec.grid)
     extra = spec.extra_keywords.strip().lstrip("!").strip()
     if extra:
-        if gpu_on:
-            kept = [tok for tok in extra.split() if not _is_gpu_conflict_ri(tok) and tok.upper() not in _RIJK_WORDS]
+        if rijk_on:
+            kept = [tok for tok in extra.split() if not _is_rijk_conflict_ri(tok) and tok.upper() not in _RIJK_WORDS]
             if kept:
                 words.append(" ".join(kept))
         else:
@@ -645,13 +710,15 @@ def block_body(b: Block) -> list[str]:
     return [ln if ln.startswith((" ", "\t")) else "  " + ln for ln in body if ln.strip()]
 
 
-def _gpu_blocks(spec: JobSpec) -> list[list[str]]:
-    if not _gpu_active(spec):
+def _integral_blocks(spec: JobSpec) -> list[list[str]]:
+    if not _rijk_active(spec):
         return []
-    return [
+    blocks: list[list[str]] = [
         ["%basis", f'  AUXJK "{resolved_auxjk(spec)}"', "end"],
-        ["%method", "  UseGPU true", "end"],
     ]
+    if _gpu_active(spec):
+        blocks.append(["%method", "  UseGPU true", "end"])
+    return blocks
 
 
 def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
@@ -673,7 +740,7 @@ def build_input(spec: JobSpec, mol: Molecule, stem: str = "job") -> str:
         out.append(f"%pal nprocs {max(1, spec.nprocs)} end")
     if "maxcore" not in user_names:
         out.append(f"%maxcore {max(100, spec.maxcore_mb)}")
-    generated: list[list[str]] = list(_gpu_blocks(spec))
+    generated: list[list[str]] = list(_integral_blocks(spec))
     if spec.task == "tddft":
         generated.append([
             "%tddft",

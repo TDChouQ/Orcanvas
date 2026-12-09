@@ -110,6 +110,7 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 - **运行已有 `.inp` 文件**：配置了多个 ORCA 安装时，运行已有输入前会询问用哪一个。
 - **ORCA 7 语法与读回**：程序内置版本语法表，认识 ORCA 7 新增的关键词和块（`SmartSCF`、`COSX26`、`NormalPNO/2026`、`TightPNO/2026`、`PAL<n>(<i>x<j>)`、`%irc Direction down`、`* MolFile`、`DHS`、`MOIST`/`GSOLV`、`SURFF`、`UseGPU`），从 ORCA 7 的 `.inp` 读回设置时会原样保留。另外，RI-MP2 配 `def2-QZVP` 时现在写出 `def2-QZVPP/C`（ORCA 6.1.1 和 7.0.0 均没有 `def2-QZVP/C`）。
 - **SCF 求解器（ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**提供 **SCF 求解器**（`默认（LeanSCF）`、`SmartSCF`、`SmartSCF(AH)`），采用基于轨道梯度的收敛判据，内存占用略高。
+- **积分近似（`RI-JK`）**：**计算设置**提供 **积分近似**（`默认`、`RI-JK`）和 **AuxJK 辅助基组**，无需 GPU 也能启用；`RI-JK` 解析频率需要 ORCA 7（目标为 ORCA 6 时会报错）。
 - **`orca_plot`**：轨道、电子密度和 TD-DFT 差分/跃迁密度同时支持 ORCA 6.1 和 7.0。ORCA 7 调整了交互菜单编号，Orcanvas 会先读取菜单再按实际编号作答。
 
 ### 版本差异提醒

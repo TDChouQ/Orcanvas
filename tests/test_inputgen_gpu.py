@@ -367,7 +367,9 @@ def test_round_trip_cpu_rijk_stays_non_gpu():
     cpu_text = (GPU_DATA / "caf_rijk_cpu.inp").read_text(encoding="utf-8")
     rb = spec_from_input_text(cpu_text)
     assert rb.spec.use_gpu is False
-    assert "RI-JK" in rb.spec.extra_keywords
+    assert rb.spec.integral == "RI-JK"
+    assert rb.spec.auxjk == "def2/JKsmall"
+    assert "RI-JK" not in rb.spec.extra_keywords
     assert "UseGPU false" in rb.spec.extra_blocks
 
 

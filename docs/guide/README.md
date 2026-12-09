@@ -168,6 +168,9 @@ the default.
   7.0.0).
 - **SCF solver (ORCA 7)**: **Calculation Setup** offers **SCF solver** (`Default (LeanSCF)`, `SmartSCF`,
   `SmartSCF(AH)`) when targeting ORCA 7 (orbital-gradient convergence check, slightly higher memory).
+- **Integral approximation (`RI-JK`)**: **Calculation Setup** offers **Integral approximation**
+  (`Default`, `RI-JK`) together with **AuxJK basis** on CPU as well as GPU; analytic frequencies with
+  `RI-JK` require ORCA 7 (blocked on ORCA 6).
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
 
