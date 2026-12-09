@@ -189,8 +189,13 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
                 continue
             if "Error (" in line:
                 m_err = _ORCA_ERROR_RE.search(line)
-                if m_err and m_err.group(2).strip() not in ("", "... aborting the run"):
-                    _add_error(result, "orca_error", f"{m_err.group(1)}: {m_err.group(2)}")
+                if m_err:
+                    msg = m_err.group(2).strip()
+                    if msg not in ("", "... aborting the run"):
+                        _add_error(result, "orca_error", f"{m_err.group(1)}: {msg}")
+                    elif msg == "... aborting the run" and not result.errors:
+                        warn = re.sub(r"^WARNING\s*:\s*", "", result.warnings[-1]).strip() if result.warnings else ""
+                        _add_error(result, "orca_error", f"{m_err.group(1)}: {warn}" if warn else m_err.group(1))
                 continue
 
             # ---------------------------------------------------------------- SCF settings / GPU
