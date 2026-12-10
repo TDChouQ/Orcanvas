@@ -59,6 +59,8 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   `MOIST`/`GSOLV`, `SURFF`, `UseGPU`) and keeps it as written when reading an `.inp` back.
 
 ### Changed
+- **Calculation Setup** fits laptop screens: the settings on the left scroll, while the input preview and
+  the Save / Run buttons stay in view (the form had grown to about 1300 px).
 - **Methods Section for a Paper**: ORCA 6 and 7 cite the 2012 WIREs paper plus the ORCA 6.0 update
   paper; describes `RI-JK` with its JK auxiliary basis reference, `EnGrad` tasks and GPU runs, and adds
   a note when ORCA 6 and 7 outputs are mixed (P86 changed in ORCA 7).

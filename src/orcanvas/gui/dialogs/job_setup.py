@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QSplitter,
     QTableWidget,
@@ -160,6 +161,7 @@ class JobSetupDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(tr("job.title"))
         self.resize(1080, 720)
+        self._fit_to_screen()
         self._mol = molecule
         self._resources = resources
         self._default_dir = default_dir
@@ -572,7 +574,16 @@ class JobSetupDialog(QDialog):
         cs.addLayout(cs_btns)
         form_col.addWidget(self.grp_cons)
         form_col.addStretch(1)
-        split.addWidget(form_host)
+        # the form is taller than many screens (1032 px usable on a 1080p laptop): scroll it, keep the
+        # preview and the buttons in view
+        self._form_scroll = QScrollArea()
+        self._form_scroll.setWidgetResizable(True)
+        self._form_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self._form_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._form_scroll.setWidget(form_host)
+        self._form_scroll.setMinimumWidth(form_host.minimumSizeHint().width()
+                                          + self._form_scroll.verticalScrollBar().sizeHint().width() + 4)
+        split.addWidget(self._form_scroll)
 
         # ---------------------------------------------------------------- preview
         prev_host = QWidget()
@@ -689,6 +700,14 @@ class JobSetupDialog(QDialog):
         self._refresh()
 
     # ------------------------------------------------------------------ ORCA target selection
+    def _fit_to_screen(self) -> None:
+        """Default size 1180 x 860, but never larger than the screen's usable area."""
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        avail = screen.availableGeometry()
+        self.resize(min(1180, max(600, avail.width() - 40)), min(860, max(480, avail.height() - 60)))
+
     def _populate_orca_combo(self, *, default_orca: str = "", last_orca: str = "", initial_remote: str = "") -> None:
         self.combo_orca.clear()
         unknown = tr("job.orca.version_unknown")
