@@ -44,7 +44,8 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   method for single-point and `L-Opt` geometry optimisation (ORCA 7 only), optional **Read bonds from a
   .mol file** (`* MolFile <charge> <mult> <stem>.mol` with an auxiliary `.mol` file written from perceived
   bonds), `.inp` read-back, and coordinate/trajectory fallback to sibling `<stem>.xyz` / `<stem>_trj.xyz`
-  when an output omits Cartesian coordinate blocks.
+  when an output omits Cartesian coordinate blocks. SCF, grid and RI settings are greyed out and not written
+  for SURFF; an `L-Opt` can fix atoms but not bonds, angles or dihedrals (ORCA 7.0.0 refuses those).
 - **Cluster GPU requests**: when an input uses `UseGPU true`, remote job scripts request one GPU —
   Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"` (for Tianhe the GPU
   directive is not known; add it under extra directives).

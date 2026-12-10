@@ -189,7 +189,9 @@ the default.
 - **SURFF force field (`SURFF` / `L-Opt`, ORCA 7)**: **Calculation Setup** offers `SURFF` for ORCA 7 single-point
   and `L-Opt` geometry optimisations (fixed topology, no basis/dispersion/solvent) with an optional **Read
   bonds from a .mol file** (`* MolFile`) checkbox; outputs without coordinate blocks fall back to sibling
-  `.xyz` / `_trj.xyz` files.
+  `.xyz` / `_trj.xyz` files. SCF convergence, SCF solver, integral approximation, grid and optimisation
+  criteria are greyed out (a force field has no SCF). An `L-Opt` can only fix atoms: ORCA 7.0.0 refuses
+  bond, angle and dihedral constraints ("Non Cartesian constraint found").
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
   `orca_plot` and `orca_vpot` come from the installation matching the output's ORCA version; when they
