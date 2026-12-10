@@ -76,7 +76,9 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   cannot read an ORCA 7.0.0 `.gbw`; 7.0.0's `orca_plot` reads a 6.1.1 `.gbw`, its `orca_vpot` does
   not), unless a path elsewhere is set by hand; a tool that fails on a `.gbw` from another version gets
   a clear message instead of "OUT OF MEMORY ERROR", and the `<name>.SHARKINP.tmp` a failed `orca_vpot`
-  leaves behind (which made the next one fail too) is removed.
+  leaves behind (which made the next one fail too) is removed. The settings no longer fill these three
+  paths in: empty means automatic, and a path that is only the program next to a configured ORCA (as
+  earlier versions wrote) is emptied when the settings are read.
 
 ### Fixed
 - RI-MP2 with `def2-QZVP` now writes `def2-QZVPP/C` instead of `def2-QZVP/C` (which does not exist in

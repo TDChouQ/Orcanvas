@@ -287,3 +287,51 @@ def test_orbitals_panel_picks_tools_per_output(qtbot, tmp_path):
     panel.set_tool_config(ToolConfig(path="/x/orca_plot"))
     panel.set_document(load_file(tmp_path / "h7.out"))
     assert panel._tool.path == "/x/orca_plot"
+
+
+# ------------------------------------------------------------------ paths filled in by older settings (review E)
+SETTINGS_06_NATIVE = {
+    "version": 1,
+    "tools": {"orca": {"mode": "native", "path": r"C:\ORCA_6.1.1\orca.exe"},
+              "orca_plot": {"mode": "native", "path": r"C:\ORCA_6.1.1\orca_plot.exe"},
+              "orca_vpot": {"mode": "native", "path": r"C:\ORCA_6.1.1\orca_vpot.exe"},
+              "orca_2mkl": {"mode": "native", "path": r"D:\my_tools\orca_2mkl.exe"}},
+}
+
+
+def test_upgrade_from_06_then_change_the_installation_to_orca7():
+    """Settings from 0.6 carry auto-filled paths; after the ORCA path changes they must not pin 6.1.1."""
+    s = Settings.from_dict(SETTINGS_06_NATIVE)
+    assert s.tools["orca_plot"].path == "" and s.tools["orca_vpot"].path == ""     # automatic now
+    assert s.tools["orca_2mkl"].path == r"D:\my_tools\orca_2mkl.exe"               # set by hand: kept
+    inst = s.orca_installs[0]
+    inst.tool = ToolConfig(mode="native", path=r"C:\ORCA_7.0.0\orca.exe")
+    inst.version = "7.0.0"
+    plot, vpot = resolve_plot_tools(s, "7.0.0")
+    assert not plot.manual and plot.cfg.path.lower() == r"c:\orca_7.0.0\orca_plot.exe"
+    assert vpot.cfg.path.lower() == r"c:\orca_7.0.0\orca_vpot.exe"
+    again = Settings.from_dict(s.to_dict())
+    assert again.tools["orca_plot"].path == "" and again.tools["orca_2mkl"].path == r"D:\my_tools\orca_2mkl.exe"
+
+
+def test_settings_dialog_keeps_tool_paths_empty_after_removing_an_installation(qtbot):
+    from orcanvas.gui.dialogs.settings import SettingsDialog
+
+    # native installations: the run-mode list offers WSL on Windows only
+    native = [OrcaInstall(id=i.id, name=i.name, version=i.version,
+                          tool=ToolConfig(mode="native", path=i.tool.path)) for i in _installs()]
+    s = Settings(orca_installs=native, default_orca="i6")
+    s.tools["orca_plot"] = companion_config(native[0].tool, "orca_plot")          # as older dialogs wrote it
+    s = Settings.from_dict(s.to_dict())
+    dlg = SettingsDialog(s, initial_tab=1)
+    qtbot.addWidget(dlg)
+    assert dlg.tool_groups["orca_plot"].edit_path.text() == ""
+    assert dlg.tool_groups["orca_plot"].edit_path.placeholderText() == tr("settings.tool.companion_auto_placeholder")
+    dlg.orca_list.setCurrentRow(0)
+    dlg._remove_orca_install()
+    out = dlg.to_settings()
+    assert all(i.version != "6.1.1" for i in out.orca_installs)
+    for name in ("orca_plot", "orca_vpot", "orca_2mkl"):
+        assert out.tools[name].path == ""
+    # native paths: Windows writes them with backslashes
+    assert resolve_plot_tools(out, "7.0.0")[0].cfg.path.replace("\\", "/").endswith("orca_7_0_0/orca_plot")

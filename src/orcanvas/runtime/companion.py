@@ -125,6 +125,20 @@ def is_manual(settings, tool_name: str) -> bool:
     return True
 
 
+def clear_automatic_paths(settings) -> list[str]:
+    """Empty the companion-tool paths that are only the same-named program next to a configured ORCA
+    (filled in by older settings dialogs): empty means "take it from the matching installation".
+    Otherwise such a path pointed at the old folder once that installation was changed or removed, and
+    then counted as set by hand (review E, should-fix 1). Returns the names cleared."""
+    cleared = []
+    for name in COMPANION_TOOLS:
+        cfg = settings.tools.get(name)
+        if cfg is not None and cfg.path.strip() and not is_manual(settings, name):
+            settings.tools[name] = ToolConfig()
+            cleared.append(name)
+    return cleared
+
+
 @dataclass
 class ResolvedTool:
     """A companion tool chosen for one output file."""

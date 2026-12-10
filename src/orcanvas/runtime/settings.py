@@ -257,7 +257,7 @@ class Settings:
             raw_last = data.get("last_orca", "")
             last_orca = raw_last if isinstance(raw_last, str) else ""
 
-        return cls(
+        settings = cls(
             language=language,
             atom_index_base=atom_index_base,
             energy_unit=energy_unit,
@@ -274,6 +274,11 @@ class Settings:
             default_orca=default_orca,
             last_orca=last_orca,
         )
+        # orca_plot / orca_vpot / orca_2mkl next to a configured ORCA: automatic (empty), see runtime/companion.py
+        from orcanvas.runtime.companion import clear_automatic_paths
+
+        clear_automatic_paths(settings)
+        return settings
 
     @classmethod
     def load(cls, path: str | Path) -> Settings:

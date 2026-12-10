@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 from orcanvas import orca_versions
 from orcanvas.gui.i18n import tr
 from orcanvas.gui.icons import make_icon
-from orcanvas.runtime.companion import derive_companion_tool_path
+from orcanvas.runtime.companion import COMPANION_TOOLS, derive_companion_tool_path  # noqa: F401 (re-exported)
 from orcanvas.runtime.orca_installs import OrcaInstall
 from orcanvas.runtime.settings import DEFAULT_BACKGROUND_COLOR, Settings
 from orcanvas.runtime.tools import (
@@ -238,7 +238,10 @@ class _ToolConfigGroup(QGroupBox):
         self.combo_distro.setEnabled(is_wsl)
         # the environment line is run by bash (WSL, Linux, macOS); native Windows ignores it
         self.edit_env.setEnabled(is_wsl or sys.platform != "win32")
-        if is_wsl:
+        if self.tool_key in COMPANION_TOOLS:
+            # empty = taken from the ORCA installation of the output's version (runtime/companion.py)
+            self.edit_path.setPlaceholderText(tr("settings.tool.companion_auto_placeholder"))
+        elif is_wsl:
             self.edit_path.setPlaceholderText(self._wsl_placeholder)
         else:
             win_ph = rf"C:\orca_6_1_1\{self.tool_key}.exe" if sys.platform == "win32" else f"/usr/local/bin/{self.tool_key}"
@@ -545,7 +548,6 @@ class SettingsDialog(QDialog):
         # Connect auto-fill from ORCA group
         if orca_grp.btn_autofill is not None:
             orca_grp.btn_autofill.clicked.connect(self.autofill_companion_tools)
-        orca_grp.edit_path.editingFinished.connect(self._autofill_if_default)
 
         # Dialog button box: OK / Cancel / Apply
         self.button_box = QDialogButtonBox(
@@ -726,13 +728,6 @@ class SettingsDialog(QDialog):
         self._refresh_orca_list_labels()
         self._update_orca_buttons()
 
-    def _autofill_if_default(self) -> None:
-        if not self._orca_installs or (
-            0 <= self._current_orca_row < len(self._orca_installs)
-            and self._orca_installs[self._current_orca_row].id == self._default_orca
-        ):
-            self.autofill_companion_tools()
-
     # ------------------------------------------------------------------ data sync
     def _load_settings(self, s: Settings) -> None:
         self._set_combo_by_data(self.combo_lang, s.language)
@@ -803,21 +798,8 @@ class SettingsDialog(QDialog):
         for comp in ("orca_plot", "orca_vpot", "orca_2mkl"):
             tools[comp] = self.tool_groups[comp].to_config()
 
-        # Apply auto-fill convenience for empty companion tools from the default ORCA install
-        if orca_cfg.path:
-            for comp in ("orca_plot", "orca_vpot", "orca_2mkl"):
-                comp_cfg = tools.get(comp, ToolConfig())
-                if not comp_cfg.path:
-                    tools[comp] = ToolConfig(
-                        mode=orca_cfg.mode,
-                        path=derive_companion_tool_path(orca_cfg.path, comp, orca_cfg.mode),
-                        distro=orca_cfg.distro,
-                        env_setup=orca_cfg.env_setup,
-                        mount_root=orca_cfg.mount_root,
-                    )
-
         last_orca = self._original.last_orca if any(i.id == self._original.last_orca for i in installs) else ""
-        return Settings(
+        settings = Settings(
             language=str(self.combo_lang.currentData() or "auto"),
             atom_index_base=int(self.combo_base.currentData() or 0),
             energy_unit=str(self.combo_energy.currentData() or "Eh"),
@@ -834,30 +816,16 @@ class SettingsDialog(QDialog):
             default_orca=default_inst.id if default_inst is not None else "",
             last_orca=last_orca,
         )
+        from orcanvas.runtime.companion import clear_automatic_paths
+
+        clear_automatic_paths(settings)
+        return settings
 
     def autofill_companion_tools(self) -> None:
-        """Populate empty ``orca_plot`` / ``orca_vpot`` / ``orca_2mkl`` fields from the ORCA config."""
-        self._store_current_orca()
-        default_inst = next((i for i in self._orca_installs if i.id == self._default_orca),
-                            self._orca_installs[0] if self._orca_installs else None)
-        orca_cfg = default_inst.tool if default_inst is not None else self.tool_groups["orca"].to_config()
-        if not orca_cfg.path:
-            orca_cfg = self.tool_groups["orca"].to_config()
-        if not orca_cfg.path:
-            return
-        for comp in ("orca_plot", "orca_vpot", "orca_2mkl"):
-            grp = self.tool_groups[comp]
-            if not grp.edit_path.text().strip():
-                derived = derive_companion_tool_path(orca_cfg.path, comp, orca_cfg.mode)
-                grp.load_config(
-                    ToolConfig(
-                        mode=orca_cfg.mode,
-                        path=derived,
-                        distro=orca_cfg.distro,
-                        env_setup=orca_cfg.env_setup,
-                        mount_root=orca_cfg.mount_root,
-                    )
-                )
+        """Back to automatic: clear the ``orca_plot`` / ``orca_vpot`` / ``orca_2mkl`` paths, so each output
+        uses the tools of the ORCA installation that matches its version (see runtime/companion.py)."""
+        for comp in COMPANION_TOOLS:
+            self.tool_groups[comp].edit_path.clear()
 
     @staticmethod
     def _set_combo_by_data(combo: QComboBox, value: object) -> None:

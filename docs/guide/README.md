@@ -28,7 +28,9 @@ instance from Orcanvas 0.6 settings, is detected in the background when Orcanvas
 make orbital and density cubes. They usually need no setting: Orcanvas takes them from the folder of
 the installation that matches the output file's ORCA version (ORCA 6.1's tools cannot read an ORCA 7.0
 `.gbw`; ORCA 7.0's `orca_plot` reads a 6.1 `.gbw`, but its `orca_vpot` does not, so the electrostatic
-potential needs the same version). Enter a path only when they live somewhere else; that
+potential needs the same version). Leave the three paths empty (a path that is just the program next to a
+configured ORCA, as older versions filled in, is emptied when the settings are read; **Pick Companion
+Tools Automatically** empties them too). Enter a path only when they live somewhere else; that
 program is then used for every file.
 
 ## 2. Reading a result

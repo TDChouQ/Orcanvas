@@ -257,9 +257,11 @@ def test_settings_dialog_roundtrip_and_autofill(qtbot, tmp_path: Path):
         orca_grp.edit_path.setText("/home/user/apps/orca.6.1.1/orca")
         orca_grp.combo_distro.setCurrentText("Ubuntu")
         orca_grp.edit_env.setText("source ~/env/orca.sh")
+        # companion tools stay empty (automatic); the button clears a path set by hand
+        dlg.tool_groups["orca_plot"].edit_path.setText("/opt/elsewhere/orca_plot")
         dlg.autofill_companion_tools()
-        assert dlg.tool_groups["orca_plot"].edit_path.text() == "/home/user/apps/orca.6.1.1/orca_plot"
-        assert dlg.tool_groups["orca_2mkl"].edit_path.text() == "/home/user/apps/orca.6.1.1/orca_2mkl"
+        assert dlg.tool_groups["orca_plot"].edit_path.text() == ""
+        assert dlg.tool_groups["orca_2mkl"].edit_path.text() == ""
 
         # Invalid WSL path shows warning icon, yet still saves cleanly
         orca_grp.edit_path.setText("C:\\bad\\windows_path_in_wsl")
