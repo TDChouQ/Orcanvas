@@ -1192,6 +1192,21 @@ class JobSetupDialog(QDialog):
         self.chk_topology_mol.setVisible(surff_on)
         self.chk_topology_mol.setEnabled(surff_on)
         self.combo_solv.setEnabled(not surff_on)
+        # a force field has no SCF: grey out what would not be written (and reset it to the default)
+        for combo in (self.combo_scf, self.combo_scf_solver, self.combo_integral, self.combo_grid,
+                      self.combo_optconv, self.combo_auxjk):
+            if surff_on:
+                if combo.currentIndex() != 0 and combo is not self.combo_auxjk:
+                    combo.blockSignals(True)
+                    combo.setCurrentIndex(0)
+                    combo.blockSignals(False)
+                combo.setEnabled(False)
+                combo.setToolTip(tr("job.surff_no_scf_tip"))
+            elif combo.toolTip() == tr("job.surff_no_scf_tip"):
+                combo.setToolTip("")
+        # the others are enabled or not by the rules above (and the task, for the optimisation criteria)
+        self.combo_scf.setEnabled(not surff_on)
+        self.combo_grid.setEnabled(not surff_on)
         gs_errs = gsolv_errors(
             orca_version=self._resolved_orca_version,
             solvation=str(self.combo_solv.currentData() or "none") if not surff_on else "none",

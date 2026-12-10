@@ -448,3 +448,49 @@ def test_outputs_with_coordinates_are_unaffected():
         doc = load_file(path)
         assert doc.molecule is not None and doc.molecule.natoms == 3
         assert len(doc.frames) >= 1
+
+
+# --------------------------------------------------------------------------- force field: no SCF settings
+def test_surff_writes_no_scf_grid_or_ri_settings():
+    spec = JobSpec(task="opt", method="SURFF", scf="TightSCF", scf_solver="SmartSCF", integral="RI-JK",
+                   grid="DefGrid3", opt_convergence="TightOpt", orca_version="7.0.0")
+    text = build_input(spec, WATER)
+    assert _bang_words(text) == ["SURFF", "L-Opt"]
+    assert "%basis" not in text and "AUXJK" not in text.upper()
+
+
+def test_surff_optimisation_refuses_internal_constraints_but_allows_fixed_atoms():
+    """ORCA 7.0.0: "Non Cartesian constraint found - that is not allowed in COPT or L-OPT";
+    { C n C } runs and keeps the atom in place (Orcanvas_review P5, 2026-12-10)."""
+    from orcanvas.inputgen.builder import Constraint
+
+    bad = JobSpec(task="opt", method="SURFF", orca_version="7.0.0", constraints=[Constraint((0, 1))])
+    assert any(i.level == "error" and i.code == "surff_internal_constraints" for i in validate(bad, WATER))
+    ok = JobSpec(task="opt", method="SURFF", orca_version="7.0.0", constraints=[Constraint((0,)), Constraint((2,))])
+    assert not [i for i in validate(ok, WATER) if i.level == "error"]
+    assert "{ C 0 C }" in build_input(ok, WATER)
+    # other methods keep their internal constraints
+    dft = JobSpec(task="opt", method="B3LYP", orca_version="7.0.0", constraints=[Constraint((0, 1))])
+    assert not [i for i in validate(dft, WATER) if i.code == "surff_internal_constraints"]
+    for lang in ("en", "zh_CN"):
+        set_language(lang)
+        assert "L-Opt" in tr("iss.surff_internal_constraints")
+    set_language("en")
+
+
+def test_dialog_greys_out_scf_settings_for_surff(qtbot, tmp_path):
+    dlg = _make_dialog(tmp_path, WATER, version="7.0.0")
+    qtbot.addWidget(dlg)
+    dlg.combo_scf.setCurrentIndex(1)
+    dlg.combo_grid.setCurrentIndex(1)
+    combos = (dlg.combo_scf, dlg.combo_scf_solver, dlg.combo_integral, dlg.combo_grid, dlg.combo_optconv,
+              dlg.combo_auxjk)
+    dlg.combo_method.setCurrentText("SURFF")
+    dlg.combo_task.setCurrentIndex(dlg.combo_task.findData("opt"))
+    for c in combos:
+        assert not c.isEnabled()
+    assert dlg.combo_scf.currentIndex() == 0 and dlg.combo_grid.currentIndex() == 0
+    assert _bang_words(dlg.preview.toPlainText()) == ["SURFF", "L-Opt"]
+    dlg.combo_method.setCurrentText("B3LYP")
+    assert dlg.combo_scf.isEnabled() and dlg.combo_grid.isEnabled() and dlg.combo_integral.isEnabled()
+    assert dlg.combo_scf.toolTip() == ""

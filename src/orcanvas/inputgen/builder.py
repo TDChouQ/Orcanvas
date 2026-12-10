@@ -203,6 +203,8 @@ def _gpu_active(spec: JobSpec) -> bool:
 
 def _rijk_active(spec: JobSpec) -> bool:
     """True when the builder writes ``RI-JK`` + ``%basis AUXJK`` (explicit RI-JK or active GPU)."""
+    if is_surff_method(spec.method):          # a force field has no SCF
+        return False
     return spec.integral == "RI-JK" or _gpu_active(spec)
 
 
@@ -216,7 +218,8 @@ def _computes_analytic_hessian(spec: JobSpec) -> bool:
 
 
 def _scf_solver_active(spec: JobSpec) -> bool:
-    return spec.scf_solver in SCF_SOLVERS[1:] and available("smartscf", target_major(spec.orca_version))
+    return (spec.scf_solver in SCF_SOLVERS[1:] and available("smartscf", target_major(spec.orca_version))
+            and not is_surff_method(spec.method))
 
 
 def is_surff_method(method: str) -> bool:
@@ -484,6 +487,10 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
         if spec.task not in SURFF_TASKS:
             issues.append(Issue("error", "surff_unsupported_task", {"task": spec.task}))
         issues.append(Issue("info", "surff_fixed_topology"))
+        # ORCA 7.0.0 L-Opt: "Non Cartesian constraint found - that is not allowed in COPT or L-OPT";
+        # fixed atoms ({ C n C }) work (Orcanvas_review, 2026-12-10)
+        if spec.task == "opt" and any(len(c.atoms) > 1 for c in spec.constraints):
+            issues.append(Issue("error", "surff_internal_constraints"))
         if spec.topology_from_mol:
             issues.append(Issue("info", "surff_mol_bonds_note"))
             if mol is not None and mol.natoms > 999:
@@ -762,11 +769,11 @@ def keyword_line(spec: JobSpec) -> str:
     elif spec.opt_convergence != "default" and spec.task in OPT_CONVERGENCE_TASKS:
         task_words = [spec.opt_convergence if w == "Opt" else w for w in task_words]
     words.extend(task_words)
-    if spec.scf != "default":
+    if spec.scf != "default" and not surff:       # SURFF is a force field: no SCF, no DFT grid
         words.append(spec.scf)
     if _scf_solver_active(spec):
         words.append(spec.scf_solver)
-    if spec.grid != "default":
+    if spec.grid != "default" and not surff:
         words.append(spec.grid)
     extra = spec.extra_keywords.strip().lstrip("!").strip()
     if extra:
