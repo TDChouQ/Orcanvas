@@ -78,12 +78,15 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   taken from the configured ORCA installation that matches the output's version (ORCA 6.1.1's tools
   cannot read an ORCA 7.0.0 `.gbw`; 7.0.0's `orca_plot` reads a 6.1.1 `.gbw`, its `orca_vpot` does
   not), unless a path elsewhere is set by hand; a tool that fails on a `.gbw` from another version gets
-  a clear message instead of "OUT OF MEMORY ERROR", and the `<name>.SHARKINP.tmp` a failed `orca_vpot`
-  leaves behind (which made the next one fail too) is removed. The settings no longer fill these three
+  a clear message instead of "OUT OF MEMORY ERROR". The settings no longer fill these three
   paths in: empty means automatic, and a path that is only the program next to a configured ORCA (as
   earlier versions wrote) is emptied when the settings are read.
 
 ### Fixed
+- **Electrostatic potential next to a running job**: `orca_vpot` now runs in a temporary folder of its own
+  (with links to the `.gbw` and density files). In the result folder it read and deleted
+  `<name>.SHARKINP.tmp`, which aborts an ORCA job of the same name still running there (since 0.6.4),
+  and a stale one, left by a failed `orca_vpot`, made the next one fail.
 - RI-MP2 with `def2-QZVP` now writes `def2-QZVPP/C` instead of `def2-QZVP/C` (which does not exist in
   ORCA 6.1.1 or 7.0.0).
 

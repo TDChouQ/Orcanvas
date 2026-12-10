@@ -209,9 +209,14 @@ def test_orca_plot_reports_gbw_from_another_version(tmp_path, monkeypatch):
 
 def test_orca_vpot_reports_gbw_from_another_version_and_cleans_up(tmp_path, monkeypatch):
     """orca_vpot needs the same version (7.0.0's fails on a 6.1.1 .gbw) and leaves <stem>.SHARKINP.tmp,
-    which makes the next orca_vpot fail; that file and Orcanvas' own scratch files go."""
+    which makes the next orca_vpot fail. It runs in its own folder, so that file goes with the folder and
+    the result folder's own files (a running job's SHARKINP.tmp included) stay untouched."""
+    seen = {}
+
     def run(cfg, args, cwd, *, input_text=None, timeout=600.0, cancel=None, low_priority=True,
             max_output_bytes=None):
+        seen["cwd"] = Path(cwd)
+        seen["files"] = sorted(p.name for p in Path(cwd).iterdir())
         (Path(cwd) / "h2o.SHARKINP.tmp").write_text("x")
         return subprocess.CompletedProcess([cfg.path, *args], 126, MISMATCH_611_ON_700.replace("plots", "potential")
                                            + "Error (SharkBasis): The shell pair pointer for this basis set is zero.", "")
@@ -221,10 +226,15 @@ def test_orca_vpot_reports_gbw_from_another_version_and_cleans_up(tmp_path, monk
     gbw.write_bytes(b"gbw")
     (tmp_path / "h2o.densitiesinfo").write_text("x")
     (tmp_path / "h2o.tmp0").write_text("a running ORCA job's file")   # not ours: must stay
+    (tmp_path / "h2o.SHARKINP.tmp").write_text("running job")         # nor this one
     with pytest.raises(OrcaPlotError) as exc:
         esp_on_points(ToolConfig(mode="native", path="/fake/orca700/orca_vpot"), gbw, [[0.0, 0.0, 0.0]])
     assert exc.value.code == "gbw_version_vpot"
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["h2o.densitiesinfo", "h2o.gbw", "h2o.tmp0"]
+    assert seen["cwd"].parent == tmp_path and seen["cwd"].name.startswith(".orcanvas_vpot_")
+    assert seen["files"] == ["h2o.densitiesinfo", "h2o.gbw", "points.txt"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["h2o.SHARKINP.tmp", "h2o.densitiesinfo", "h2o.gbw", "h2o.tmp0"]
+    assert (tmp_path / "h2o.SHARKINP.tmp").read_text() == "running job"
+    assert gbw.read_bytes() == b"gbw"
 
 
 def test_orca_vpot_timeout_and_missing_program_leave_no_scratch_files(tmp_path, monkeypatch):

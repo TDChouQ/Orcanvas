@@ -96,6 +96,8 @@ been tried natively on Windows or Linux.
     and `COACH` are refused; a method Orcanvas has not checked on the GPU gets a warning.
   - A changed environment command or WSL distribution in the settings forgets the stored version,
     like a changed path.
+  - `orca_vpot` runs in a temporary folder of its own, so it never touches `<name>.SHARKINP.tmp` of a
+    job running in the result folder (orca_vpot deletes that file itself, even after success).
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 

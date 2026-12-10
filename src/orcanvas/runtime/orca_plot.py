@@ -36,7 +36,9 @@ The sub-dialogs and output file names are the same in ORCA 6.1.1 and 7.0.0:
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import subprocess
 import threading
 from collections.abc import Callable, Mapping
@@ -228,29 +230,33 @@ def _tail(text: str, n: int = 12) -> str:
     return "\n".join(text.strip().splitlines()[-n:])
 
 
-def _new_scratch_files(folder: Path, stem: str, before: set[str]) -> list[Path]:
-    """``<stem>.SHARKINP.tmp`` when orca_vpot created it during this run. A stale one makes the next
-    orca_vpot fail ("Failed to read Thresh, TCut ... from <stem>.SHARKINP.tmp"). Only this exact name,
-    and only if it was not there before: an ORCA job with the same name in the same folder writes other
-    ``<stem>.*.tmp`` files that must not be touched."""
-    name = f"{stem}.SHARKINP.tmp"
-    p = folder / name
-    return [p] if name not in before and p.is_file() else []
+#: what orca_vpot reads next to the .gbw (the SCF density sits in the .densities container)
+_VPOT_INPUT_SUFFIXES = (".gbw", ".densities", ".densitiesinfo")
 
 
-def _remove_quietly(paths) -> None:
-    for p in paths:
-        try:
-            p.unlink()
-        except OSError:
-            pass
+def _vpot_workdir(g: Path) -> Path:
+    """A fresh folder ``.orcanvas_vpot_<random>`` next to ``g`` holding links (or copies) of the files
+    orca_vpot reads. orca_vpot reads and deletes ``<stem>.SHARKINP.tmp`` in its working folder, which is
+    the file a running ORCA job of the same name needs (deleting it aborts the job), and a stale one left
+    by a failed orca_vpot makes the next fail ("Failed to read Thresh, TCut ..."); in its own folder it
+    touches neither. Checked with orca_vpot 6.1.1 and 7.0.0: same values as in the result folder."""
+    import tempfile
 
-
-def _listing(folder: Path) -> set[str]:
+    work = Path(tempfile.mkdtemp(prefix=".orcanvas_vpot_", dir=g.parent))
     try:
-        return {p.name for p in folder.iterdir()}
+        for suffix in _VPOT_INPUT_SUFFIXES:
+            src = g.with_suffix(suffix)
+            if not src.is_file():
+                continue
+            dst = work / src.name
+            try:
+                os.link(src, dst)  # no copy of a large .densities when the file system allows it
+            except OSError:
+                shutil.copy2(src, dst)
     except OSError:
-        return set()
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return work
 
 
 def get_menu(cfg: ToolConfig, gbw: Path, *, timeout: float = _PROBE_TIMEOUT,
@@ -511,16 +517,17 @@ def esp_on_points(cfg: ToolConfig, gbw: str | Path, points_angstrom, *, timeout:
     if not densities_available(g):
         raise OrcaPlotError("no_densities", g.with_suffix(".densitiesinfo").name)
     pts = np.asarray(points_angstrom, dtype=np.float64).reshape(-1, 3) / BOHR_TO_ANGSTROM
-    pfile = g.with_name(f"{g.stem}.orcanvas_vpot_points.txt")
-    ofile = g.with_name(f"{g.stem}.orcanvas_vpot_out.txt")
-    if ofile.exists():
-        ofile.unlink()
-    before = _listing(g.parent)
+    try:
+        work = _vpot_workdir(g)
+    except OSError as exc:
+        raise OrcaPlotError("failed", str(exc)) from exc
+    pfile = work / "points.txt"
+    ofile = work / "out.txt"
     lines = [str(len(pts))] + [f"{x:.8f} {y:.8f} {z:.8f}" for x, y, z in pts]
     try:
         pfile.write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
         try:
-            proc = run_tool(cfg, [g.name, f"{g.stem}.scfp", pfile.name, ofile.name], g.parent,
+            proc = run_tool(cfg, [g.name, f"{g.stem}.scfp", pfile.name, ofile.name], work,
                             timeout=timeout, cancel=cancel)
         except ToolCancelled as exc:
             raise OrcaPlotError("cancelled") from exc
@@ -539,8 +546,8 @@ def esp_on_points(cfg: ToolConfig, gbw: str | Path, points_angstrom, *, timeout:
                 raise OrcaPlotError("gbw_version_vpot", _tail(proc.stdout + proc.stderr)) from exc
             raise OrcaPlotError("no_output", _tail(proc.stdout + proc.stderr)) from exc
     finally:
-        # Orcanvas' own scratch files and what orca_vpot left behind, whatever happened
-        _remove_quietly([pfile, ofile, *_new_scratch_files(g.parent, g.stem, before)])
+        # the links, Orcanvas' point files and whatever orca_vpot left behind, whatever happened
+        shutil.rmtree(work, ignore_errors=True)
     if len(values) != len(pts):
         raise OrcaPlotError("no_output", f"{len(values)} values for {len(pts)} points")
     return values

@@ -192,8 +192,13 @@ def test_orca_vpot_in_wsl_units_and_sign(tmp_path):
     vpot = ToolConfig(mode="wsl", path=folder + "/orca_vpot", **base)
     r_bohr = 25.0
     far = np.array([[r_bohr * BOHR_TO_ANGSTROM, 0, 0], [0, -r_bohr * BOHR_TO_ANGSTROM, 0]])
+    # what a running job of the same name would have here: orca_vpot runs in its own folder and
+    # must neither read nor delete it
+    (tmp_path / "oh.SHARKINP.tmp").write_text("running job")
     v = esp_on_points(vpot, tmp_path / "oh.gbw", far)
     np.testing.assert_allclose(v, -1.0 / r_bohr, rtol=0.03)
+    assert (tmp_path / "oh.SHARKINP.tmp").read_text() == "running job"
+    assert not [p for p in tmp_path.iterdir() if "orcanvas_vpot" in p.name]
     plot = ToolConfig(mode="wsl", path=folder + "/orca_plot", **base)
     surf = isosurface(read_cube(plot_density_cube(plot, tmp_path / "oh.gbw", "eldens", grid=50)), 0.001)
     assert float(esp_on_points(vpot, tmp_path / "oh.gbw", surf.points).max()) < 0.0
@@ -347,7 +352,7 @@ def test_esp_mapped_on_density_surface(qtbot, tmp_path):
     np.testing.assert_allclose(mesh.point_data["esp"], mesh.points[:, 0] / BOHR_TO_ANGSTROM * 627.5095, rtol=1e-5)
     assert win.viewer._surface_names == ["surface_esp_title", "surface_esp"] and "kcal/mol" in panel.lbl_fraction.text()
     assert panel.spin_iso.value() == pytest.approx(0.001) and not panel.spin_iso.isEnabled()
-    assert not (work / "ch3.orcanvas_vpot_points.txt").exists()   # scratch file removed
+    assert not [p for p in work.iterdir() if "orcanvas_vpot" in p.name]   # orca_vpot's own folder removed
     panel.cbar.spin_max.setValue(5.0)
     assert panel.cbar.spin_min.value() == -5.0           # symmetric by default
     assert win.viewer.has_surfaces
