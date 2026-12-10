@@ -241,6 +241,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         from orcanvas.gui.tray import install_tray
 
         win.tray = install_tray(win)   # icon at the bottom right; closing the window still quits
+    # ORCA installations without a known version (settings from 0.6) are detected in the background
+    win.enable_version_detection()
     if async_open:
         QTimer.singleShot(0, lambda: win.open_file_async(args.file))
     if args.settings:

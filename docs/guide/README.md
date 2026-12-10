@@ -22,7 +22,8 @@ Looking at results needs no setup at all; ORCA is only needed to run inputs.
 | WSL | *WSL*, the distribution (e.g. `Ubuntu`), the Linux path (e.g. `/home/me/orca_6_1_1/orca`) and, if ORCA needs it, an environment line such as `source ~/env/orca.sh` (Open MPI paths, `XTBEXE` for xtb) |
 | Linux | *Linux native*, the full path and the environment line |
 
-The **Test** button runs ORCA once and shows its version. You can add more than one ORCA installation
+The **Test** button runs ORCA once and shows its version (an installation whose version is not known yet, for
+instance from Orcanvas 0.6 settings, is detected in the background when Orcanvas starts). You can add more than one ORCA installation
 (for instance ORCA 6.1 and 7.0 side by side; see section 6). `orca_plot`, `orca_vpot` and `orca_2mkl`
 make orbital and density cubes. They usually need no setting: Orcanvas takes them from the folder of
 the installation that matches the output file's ORCA version (ORCA 6.1's `orca_plot` cannot read an

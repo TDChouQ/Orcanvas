@@ -67,3 +67,29 @@ class OrcaInstall:
         raw_ver = data.get("version", "")
         version = raw_ver.strip() if isinstance(raw_ver, str) else ""
         return cls(id=inst_id, name=name, tool=tool, version=version)
+
+
+def needs_version(inst: OrcaInstall) -> bool:
+    """True when ``inst`` has a path but no detected version (e.g. settings migrated from 0.6)."""
+    return bool(inst.tool.path.strip()) and not inst.version.strip()
+
+
+def detect_missing_versions(installs, detect=None) -> dict[str, str]:
+    """Run ``detect(tool_config)`` (default :func:`orcanvas.runtime.tools.orca_version`) for every
+    installation without a version and return ``{install id: version}`` for those that answered.
+
+    Slow (each call starts ORCA, in WSL possibly WSL itself): call it off the GUI thread.
+    """
+    if detect is None:
+        from orcanvas.runtime.tools import orca_version as detect
+    found: dict[str, str] = {}
+    for inst in list(installs):
+        if not needs_version(inst):
+            continue
+        try:
+            ver = detect(ToolConfig.from_dict(inst.tool.to_dict()))
+        except Exception:  # noqa: BLE001 - a failed detection only leaves the version unknown
+            ver = None
+        if isinstance(ver, str) and ver.strip():
+            found[inst.id] = ver.strip()
+    return found

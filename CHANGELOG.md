@@ -12,8 +12,10 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   run mode (Windows native / WSL / Linux native), path, environment command, detected version via
   **Test**, and a default installation. **Calculation Setup** lets you choose which installation (or
   remote server) to **Run with** (remembered), shows `Input written for ORCA x.y.z`, and offers a
-  **Target version** (6 / 7, default 7) when the version is unknown. Running an existing `.inp` asks
-  which installation to use when several are configured. **Remote Servers → Test Connection** also
+  **Target version** (6 / 7, default 7) when the version is unknown. Installations without a known
+  version (settings from 0.6, or added without **Test**) are detected in the background after start-up
+  and when the settings change. Running an existing `.inp` asks which installation to use when several
+  are configured. **Remote Servers → Test Connection** also
   detects the remote ORCA version, or you can set 6 / 7 by hand.
 - **ORCA 7 GPU switch** in **Calculation Setup**: **Use GPU (ORCA 7, RI-JK only)** and **AuxJK basis**
   (`def2/JKsmall` for `def2-SVP`, `def2/JK` otherwise), writing `RI-JK`, `%basis AUXJK` and
