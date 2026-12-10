@@ -354,3 +354,26 @@ def test_all_new_version_warning_strings_exist_in_both_languages():
             assert rendered and rendered != key
             for val in params.values():
                 assert str(val) in rendered, (lang, key, rendered)
+
+
+def test_post_run_mismatch_note_survives_opening_the_result(qtbot, tmp_path: Path):
+    """Default settings ("open result when done" checked): the note must still be in the status bar
+    after the output has loaded, and under the job list without selecting the row (review E)."""
+    set_language("en")
+    win = MainWindow(settings=Settings(), settings_path=tmp_path / "s.json", restore_state=False)
+    qtbot.addWidget(win)
+    assert win.jobs_panel.chk_auto_open.isChecked()
+    job = _make_finished_job(tmp_path, "auto_open", expected_version="6.1.1", install_name="ORCA 6")
+    win.jobs_panel._jobs.insert(0, job)
+    try:
+        note = win.jobs_panel.handle_job_finished(job)
+        assert note and "7.0.0" in note
+        qtbot.waitUntil(lambda: win.document is not None and win.document.path.name == "auto_open.out", timeout=20000)
+        qtbot.waitUntil(lambda: note in win.statusBar().currentMessage(), timeout=5000)
+        assert "auto_open.out" in win.statusBar().currentMessage()
+        win.jobs_panel.table.clearSelection()
+        win.jobs_panel._update_buttons()
+        assert not win.jobs_panel.lbl_version_note.isHidden()
+        assert note in win.jobs_panel.lbl_version_note.text()
+    finally:
+        win.jobs_panel._jobs = []

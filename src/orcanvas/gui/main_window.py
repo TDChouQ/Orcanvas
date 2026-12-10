@@ -153,6 +153,8 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._load_token = 0
         self._load_workers: list[_LoadWorker] = []
         self._remote_browser = None              # Calculate → Browse Remote Files (non-modal)
+        #: status-bar text to show once a given file has loaded (path key -> text), e.g. a version note
+        self._status_after_load: dict[str, str] = {}
         #: background detection of ORCA versions the settings do not know (see detect_orca_versions)
         self._auto_detect_versions = False
         self._version_detector = _VersionDetector(self)
@@ -302,6 +304,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
 
         self.tabs.currentChanged.connect(self._on_tab_changed)
 
+        self.jobs_panel.version_note.connect(self._remember_status_after_load)
         self.jobs_panel.open_result.connect(self.open_file_async)
         self.doc_tabs.currentChanged.connect(lambda i: self.switch_tab(i) if i != self._ws_index else None)
         self.doc_tabs.tabCloseRequested.connect(lambda i: self.close_tab(i))
@@ -919,9 +922,9 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
             self.setWindowTitle(tr("app.window_title_file", filename=tr("doc.unsaved", name=p.name)))
         if switching:
             return
-        extra = getattr(self, "_status_after_load", "")
-        self._status_after_load = ""
-        self.statusBar().showMessage(extra or tr("app.loaded_file", filename=p.name), 8000 if extra else 5000)
+        extra = self._status_after_load.pop(self._path_key(p), "")
+        loaded = tr("app.loaded_file", filename=p.name)
+        self.statusBar().showMessage(f"{loaded} — {extra}" if extra else loaded, 20000 if extra else 5000)
 
     def select_tab_by_name(self, name: str) -> bool:
         key = name.strip().lower()
@@ -1593,6 +1596,15 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
             self._save_settings_silent()
         if self._auto_detect_versions:
             self.detect_orca_versions()
+
+    @staticmethod
+    def _path_key(path) -> str:
+        import os
+
+        return os.path.normcase(os.path.abspath(str(path)))
+
+    def _remember_status_after_load(self, path: str, text: str) -> None:
+        self._status_after_load[self._path_key(path)] = text
 
     # ------------------------------------------------------------------ ORCA version detection
     def enable_version_detection(self, delay_ms: int = 1500) -> None:

@@ -46,6 +46,9 @@ class JobsPanel(QWidget):
 
     open_result = Signal(str)
     status_message = Signal(str)
+    #: (output path, note): a version-mismatch note for an output about to be opened automatically; the
+    #: main window shows it once that file has loaded (the load's own status messages would hide it)
+    version_note = Signal(str, str)
     jobs_changed = Signal()
     #: a calculation ended: input file name, state ("finished", "failed", "cancelled")
     job_done = Signal(str, str)
@@ -307,6 +310,13 @@ class JobsPanel(QWidget):
         if mismatch is not None:
             self.lbl_version_note.setText(mismatch[2])
             self.lbl_version_note.setVisible(True)
+        elif self._version_mismatches:
+            # the latest mismatch stays in view whichever row is selected
+            last_id = next(reversed(self._version_mismatches))
+            name = next((j.inp_path.name for j in self._jobs if j.id == last_id), "")
+            note = self._version_mismatches[last_id][2]
+            self.lbl_version_note.setText(f"{name}: {note}" if name else note)
+            self.lbl_version_note.setVisible(True)
         else:
             self.lbl_version_note.clear()
             self.lbl_version_note.setVisible(False)
@@ -354,6 +364,8 @@ class JobsPanel(QWidget):
         finally:
             self._active_finish_note = ""
         if self.chk_auto_open.isChecked() and job.state in ("finished", "failed") and job.out_path.exists():
+            if note:
+                self.version_note.emit(str(job.out_path), note)
             self.open_result.emit(str(job.out_path))
         return note
 
