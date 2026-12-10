@@ -1,7 +1,8 @@
 # Supporting ORCA 7 next to ORCA 6
 
-Goal: one Orcanvas that works with ORCA 6.x and ORCA 7.x. Tested with ORCA 6.1.1 and ORCA 7.0.0 on
-Windows and WSL.
+Goal: one Orcanvas that works with ORCA 6.x and ORCA 7.x. Tested with ORCA 6.1.1 and ORCA 7.0.0 run in
+WSL from Orcanvas on Windows (ORCA 6.1.1 also natively on Windows in earlier releases); ORCA 7.0.0 has not
+been tried natively on Windows or Linux.
 
 ## What already held for any version
 
@@ -67,10 +68,23 @@ Windows and WSL.
   and `opt` written as `L-Opt`, no basis/dispersion/solvation), optional **Read bonds from a .mol file**
   (`* MolFile` + auxiliary `<stem>.mol` from perceived bonds), `.inp` read-back, and sibling `.xyz` /
   `_trj.xyz` fallback when an output has no coordinate block.
+- [x] **Review fixes** (after a review of the work above):
+  - RI-JK and the GPU only for methods with exact exchange: ORCA 7.0.0 drops RI-JK for PBE, r2SCAN,
+    TPSS and other pure functionals and then stops ("no AuxJ basis set"); HF, B3LYP, PBE0, TPSSh and
+    M062X agree between GPU and CPU RI-JK to 5e-12 Eh on water, wB97X-D4 on the GPU is 6 Eh off.
+  - `orca_plot` / `orca_vpot` come from the installation matching the output's ORCA version: ORCA
+    6.1.1's tools cannot read an ORCA 7.0.0 `.gbw` ("from a different ORCA version", "OUT OF MEMORY").
+  - Calculation Setup scrolls (it had grown to about 1300 px), so it fits a 1366x768 screen.
+  - Installations without a known version (settings from 0.6) are detected in the background.
+  - SURFF: SCF settings greyed out and left out of the input; bond/angle/dihedral constraints refused
+    (L-Opt only takes fixed atoms).
+  - The post-run version mismatch no longer opens a modal dialog.
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 
 ## Still open
 
 - [ ] Remote GPU runs have not been tested on a real cluster yet (scheduler directives are unit- and
-  mock-tested).
+  mock-tested), nor has remote ORCA version detection at Test Connection.
+- [ ] ORCA 7.0.0 natively on Windows or Linux has not been tried.
+- [ ] The packaged (PyInstaller) build of this version has not been made or started yet.
