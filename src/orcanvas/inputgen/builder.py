@@ -14,6 +14,7 @@ from orcanvas.inputgen.catalog import (
     IRC_DIRECTIONS,
     MAX_NROOTS,
     MD_THERMOSTATS,
+    GPU_VERIFIED_HYBRIDS,
     METHOD_BY_KEYWORD,
     NO_EXACT_EXCHANGE,
     OPT_CONVERGENCE,
@@ -370,6 +371,8 @@ def exact_exchange(method: str) -> bool | None:
         return info.exact_exchange
     if up in NO_EXACT_EXCHANGE:
         return False
+    if up in GPU_VERIFIED_HYBRIDS or is_range_separated(method):
+        return True
     return None
 
 
@@ -405,14 +408,20 @@ def rijk_errors(method: str, orca_version: str, *, computes_hessian: bool = Fals
 
 
 def gpu_errors(method: str, orca_version: str) -> list[tuple[str, dict]]:
-    """Return ``[(issue_code, params), ...]`` explaining why GPU use is not allowed."""
+    """Return ``[(issue_code, params), ...]`` explaining why GPU use is not allowed.
+
+    Only checked methods get the GPU: a wrong guess does not fail, it gives wrong energies
+    (a range-separated hybrid on ORCA 7.0.0's GPU path ends normally, several Eh off)."""
     errs: list[tuple[str, dict]] = []
     if not available("useGPU", target_major(orca_version)):
         errs.append(("gpu_needs_orca7", {}))
+    up = method.strip().upper()
     if is_range_separated(method):
         errs.append(("gpu_range_separated", {"method": method}))
     elif not _rijk_method_ok(method):
         errs.append(("gpu_unsupported_method", {"method": method}))
+    elif up not in METHOD_BY_KEYWORD and up not in GPU_VERIFIED_HYBRIDS:
+        errs.append(("gpu_unverified_method", {"method": method}))
     return errs
 
 

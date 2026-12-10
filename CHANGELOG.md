@@ -21,7 +21,9 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   (`def2/JKsmall` for `def2-SVP`, `def2/JK` otherwise), writing `RI-JK`, `%basis AUXJK` and
   `%method UseGPU true`. Not offered for ORCA 6, range-separated hybrids (`wB97X-D4`, `wB97M-V`,
   `CAM-B3LYP`, `wB97X-3c`), or methods without exact (HF) exchange (pure functionals such as `PBE`,
-  `r2SCAN`, `TPSS`, which ORCA 7.0.0 refuses with RI-JK). Checked on caffeine PBE0/def2-SVP
+  `r2SCAN`, `TPSS`, which ORCA 7.0.0 refuses with RI-JK); a method typed by hand only when it has been
+  checked (`B3PW91`, `M06`, `PW6B95`, `BHandHLYP`, `TPSS0`, `r2SCAN0`), since a range-separated one such as
+  `wr2SCAN` runs on the GPU with energies several Eh off. Checked on caffeine PBE0/def2-SVP
   (matches the hand-written reference input to 1e-9 Eh) and on water with HF, B3LYP, PBE0, TPSSh and
   M062X (GPU and CPU RI-JK agree to 1e-11 Eh).
 - **ORCA 7 SCF solver choice** in **Calculation Setup**: **SCF solver** (`Default (LeanSCF)`, `SmartSCF`,

@@ -224,8 +224,10 @@ Limits to keep in mind:
   `wB97X-3c` — the ORCA manual states their GPU energies are wrong; on water `wB97X-D4` came out
   6 Eh too low), or for methods without exact (HF) exchange: pure functionals such as `PBE`, `BP86`,
   `r2SCAN`, `TPSS` (ORCA 7.0.0 turns RI-JK off for them and stops), "3c" composite methods, double
-  hybrids, correlated methods and xtb. For a method typed by hand that Orcanvas does not know, it
-  warns instead of blocking.
+  hybrids, correlated methods and xtb. A method typed by hand gets the GPU only if it has been checked
+  (`B3PW91`, `M06`, `PW6B95`, `BHandHLYP`, `TPSS0`, `r2SCAN0`): other names are refused, because a
+  range-separated functional (for instance `wr2SCAN`, `wB2PLYP`) runs to the end on the GPU with energies
+  several Eh off and ORCA gives no warning. Without the GPU, RI-JK for an unknown name only gets a warning.
 - **What runs on the GPU**: only RI-J/K integral evaluation runs on the GPU; the rest of the job still
   uses the CPU cores, and GPU memory limits the system size.
 - **Needs a GPU-enabled ORCA 7 build**: a CPU-only ORCA 7 build ignores `UseGPU true` and runs on the

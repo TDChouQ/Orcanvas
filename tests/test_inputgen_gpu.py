@@ -231,20 +231,57 @@ def test_validate_rejects_pure_functionals_with_gpu(method: str):
     assert gpu_errors(method, "7.0.0") == [("gpu_unsupported_method", {"method": method})]
 
 
-def test_validate_warns_when_hand_typed_method_exchange_is_unknown():
-    spec = JobSpec(task="sp", method="B3PW91", basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
-    issues = validate(spec, WATER)
-    assert not [i for i in issues if i.level == "error"], issues
-    warns = [i for i in issues if i.level == "warning" and i.code == "rijk_exchange_unknown"]
-    assert len(warns) == 1 and warns[0].params == {"method": "B3PW91"}
+def test_gpu_refuses_unchecked_hand_typed_methods_and_rijk_only_warns():
+    """A wrong guess on the GPU gives wrong energies, not an error: unchecked names are refused."""
+    spec = JobSpec(task="sp", method="MyHybrid", basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
+    errs = [i for i in validate(spec, WATER) if i.level == "error"]
+    assert [e.code for e in errs] == ["gpu_unverified_method"]
     for lang in ("en", "zh_CN"):
         set_language(lang)
-        msg = tr("iss.rijk_exchange_unknown", **warns[0].params)
-        assert "B3PW91" in msg and "AuxJ" in msg
+        msg = tr("iss.gpu_unverified_method", **errs[0].params)
+        assert "MyHybrid" in msg and "B3PW91" in msg
     set_language("en")
-    # catalog methods never get the warning
-    spec = JobSpec(task="sp", method="PBE0", basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
-    assert not [i for i in validate(spec, WATER) if i.code == "rijk_exchange_unknown"]
+    # CPU RI-JK with the same name: only the warning
+    spec = JobSpec(task="sp", method="MyHybrid", basis="def2-SVP", integral="RI-JK", orca_version="7.0.0")
+    issues = validate(spec, WATER)
+    assert not [i for i in issues if i.level == "error"]
+    assert [i.code for i in issues if i.code == "rijk_exchange_unknown"] == ["rijk_exchange_unknown"]
+
+
+@pytest.mark.parametrize("method", ["B3PW91", "M06", "PW6B95", "BHandHLYP", "TPSS0", "r2SCAN0"])
+def test_gpu_offered_for_checked_hand_typed_hybrids(method: str):
+    """Checked on ORCA 7.0.0: GPU and CPU RI-JK agree to 5e-12 Eh, no range separation."""
+    spec = JobSpec(task="sp", method=method, basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
+    issues = validate(spec, WATER)
+    assert not [i for i in issues if i.level == "error"], issues
+    assert not [i for i in issues if i.code == "rijk_exchange_unknown"]
+
+
+@pytest.mark.parametrize("method", ["wr2SCAN", "wB2PLYP", "wB2GP-PLYP", "wB88PP86", "wPBEPP86", "RSX-QIDH", "RSX-0DH"])
+def test_gpu_refuses_hand_typed_range_separated_functionals(method: str):
+    """ORCA 7.0.0 ran wr2SCAN and wB2PLYP on the GPU to the end, 7.6 and 3.5 Eh off (review E)."""
+    assert gpu_errors(method, "7.0.0") == [("gpu_range_separated", {"method": method})]
+    spec = JobSpec(task="sp", method=method, basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
+    assert any(i.level == "error" and i.code == "gpu_range_separated" for i in validate(spec, WATER))
+
+
+@pytest.mark.parametrize("method", ["BP", "HFS", "VWN3", "GLYP", "MPWLYP", "RPW86PBE", "PWP", "SCANfunc"])
+def test_more_pure_functional_names_are_refused(method: str):
+    spec = JobSpec(task="sp", method=method, basis="def2-SVP", integral="RI-JK", orca_version="7.0.0")
+    assert any(i.level == "error" and i.code == "rijk_unsupported_method" for i in validate(spec, WATER))
+
+
+def test_text_mode_refuses_gpu_with_a_range_separated_hybrid():
+    from orcanvas.gui.dialogs.job_setup import manual_text_issues
+
+    text = "! wB97X-D4 def2-SVP RI-JK\n%basis AUXJK \"def2/JKsmall\" end\n%method\n  UseGPU true\nend\n" \
+           "* xyz 0 1\nO 0 0 0\nH 0 0 0.96\nH 0 0.93 -0.24\n*\n"
+    codes = [(i.level, i.code) for i in manual_text_issues(text, orca_version="7.0.0")]
+    assert ("error", "gpu_range_separated") in codes
+    assert ("error", "gpu_range_separated") not in [
+        (i.level, i.code) for i in manual_text_issues(text.replace("wB97X-D4", "PBE0"), orca_version="7.0.0")]
+    assert ("error", "gpu_range_separated") not in [
+        (i.level, i.code) for i in manual_text_issues(text.replace("UseGPU true", "UseGPU false"), orca_version="7.0.0")]
 
 
 def test_validate_rejects_target_6_and_builder_skips_gpu_for_orca6():

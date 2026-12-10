@@ -122,6 +122,16 @@ def manual_text_issues(text: str, *, orca_version: str = "") -> list:
         orca7_words = needs_orca7(text)
         if orca7_words:
             issues.append(Issue("warning", "orca7_syntax_on_orca6", {"words": ", ".join(orca7_words)}))
+    from orcanvas.inputgen.versions import is_range_separated
+    from orcanvas.runtime.remote import input_uses_gpu
+
+    if input_uses_gpu(text):
+        # a range-separated hybrid on the GPU ends normally with energies several Eh off
+        words = [w for ln in lines if ln.startswith("!") for w in ln[1:].split()]
+        for w in words:
+            if is_range_separated(w):
+                issues.append(Issue("error", "gpu_range_separated", {"method": w}))
+                break
     issues.append(Issue("info", "manual_mode"))
     return issues
 

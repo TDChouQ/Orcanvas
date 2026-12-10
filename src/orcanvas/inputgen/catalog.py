@@ -66,7 +66,16 @@ NO_EXACT_EXCHANGE: frozenset[str] = frozenset({
     "B97-D", "B97-D3", "B97-D4", "HCTH", "LDA", "LSD", "VWN", "VWN5", "SVWN", "PWLDA",
     "TPSS", "REVTPSS", "SCAN", "RSCAN", "R2SCAN", "M06L", "M06-L", "MN15L", "MN15-L",
     "B97M-V", "B97M-D3BJ", "B97M-D4", "RI-BP86", "RI-PBE",
+    # accepted by ORCA 7.0.0 without exact exchange (review E, should-fix 5); BP is BP86's other name
+    "BP", "HFS", "VWN3", "GLYP", "MPWLYP", "RPW86PBE", "PWP", "SCANFUNC",
 })
+
+#: Hybrid functionals outside :data:`METHODS` that were checked on ORCA 7.0.0's GPU path (upper case):
+#: water/def2-SVP, RI-JK on the GPU and on the CPU agree to 5e-12 Eh, ORCA prints
+#: "Exchange Range Separation ... NOT USED" (Orcanvas_review, 2026-12-10). The GPU is offered for these
+#: and for the hybrids in METHODS only: a range-separated hybrid runs to the end on the GPU with energies
+#: several Eh off (wB97X-D4, wr2SCAN, wB2PLYP), so an unchecked name must not get it.
+GPU_VERIFIED_HYBRIDS: frozenset[str] = frozenset({"B3PW91", "M06", "PW6B95", "BHANDHLYP", "TPSS0", "R2SCAN0"})
 
 BASIS_SETS: tuple[str, ...] = (
     "def2-SVP",

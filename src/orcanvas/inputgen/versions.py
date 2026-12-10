@@ -165,7 +165,10 @@ RANGE_SEPARATED: frozenset[str] = frozenset({
     "CAM-B3LYP",
     "WB97X-3C",
 })
-_RANGE_SEPARATED_PREFIXES: tuple[str, ...] = ("WB97", "\u03a9B97", "CAM-", "LC-", "LRC-")
+#: name patterns of range-separated hybrids typed by hand; ORCA 7.0.0 prints "Exchange Range Separation ...
+#: Long Range" for wr2SCAN, wB2PLYP, wB2GP-PLYP, wB88PP86, wPBEPP86, RSX-QIDH and RSX-0DH (review E)
+_RANGE_SEPARATED_PREFIXES: tuple[str, ...] = ("WB97", "\u03a9B97", "CAM-", "LC-", "LRC-", "WR2SCAN", "WB2", "WB88",
+                                              "WPBE", "RSX-")
 RANGE_SEPARATED_EVIDENCE: str = (
     'manual §2.26.2 p.270 "Range-separated hybrid functionals can be configured with UseGPU true, '
     'however the energies are not correct."'
