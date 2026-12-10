@@ -20,7 +20,7 @@ Orcanvas 在 ORCA 6.1.1 和 7.0.0 上测试过（7.0.0 目前只在 Windows 的 
 | WSL | *WSL*，发行版（如 `Ubuntu`），Linux 路径（如 `/home/me/orca_6_1_1/orca`），需要的话再填环境初始化命令，如 `source ~/env/orca.sh`（Open MPI 路径、xtb 的 `XTBEXE`） |
 | Linux | *Linux 本机*，完整路径和环境初始化命令 |
 
-**测试** 按钮会运行一次 ORCA 并显示版本号（还不知道版本的安装，比如从 Orcanvas 0.6 升级过来的设置，会在程序启动后在后台自动检测）。可以同时添加多个 ORCA 安装（比如把 ORCA 6.1 和 7.0 放在一起按需选用，见第 6 节）。`orca_plot`、`orca_vpot`、`orca_2mkl` 用来生成轨道和密度的 cube，一般不用填：Orcanvas 按输出文件的 ORCA 版本，从对应那套 ORCA 安装的目录里取（ORCA 6.1 的 `orca_plot` 读不了 ORCA 7.0 的 `.gbw`，反过来可以）。只有程序放在别处时才需要手动填写，填了就对所有文件都用它。
+**测试** 按钮会运行一次 ORCA 并显示版本号（还不知道版本的安装，比如从 Orcanvas 0.6 升级过来的设置，会在程序启动后在后台自动检测）。可以同时添加多个 ORCA 安装（比如把 ORCA 6.1 和 7.0 放在一起按需选用，见第 6 节）。`orca_plot`、`orca_vpot`、`orca_2mkl` 用来生成轨道和密度的 cube，一般不用填：Orcanvas 按输出文件的 ORCA 版本，从对应那套 ORCA 安装的目录里取（ORCA 6.1 的工具读不了 ORCA 7.0 的 `.gbw`；ORCA 7.0 的 `orca_plot` 能读 6.1 的 `.gbw`，但它的 `orca_vpot` 不行，所以静电势要用同版本的 ORCA）。只有程序放在别处时才需要手动填写，填了就对所有文件都用它。
 
 ## 2. 看结果
 

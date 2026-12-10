@@ -71,8 +71,10 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
 - **`orca_plot`**: reads the interactive menu before running orbitals, densities and TD-DFT densities,
   so both ORCA 6.1 and ORCA 7.0 (which renumbered its menu) work. `orca_plot` and `orca_vpot` are now
   taken from the configured ORCA installation that matches the output's version (ORCA 6.1.1's tools
-  cannot read an ORCA 7.0.0 `.gbw`), unless a path elsewhere is set by hand; a `.gbw` from another
-  version gets a clear message instead of "OUT OF MEMORY ERROR".
+  cannot read an ORCA 7.0.0 `.gbw`; 7.0.0's `orca_plot` reads a 6.1.1 `.gbw`, its `orca_vpot` does
+  not), unless a path elsewhere is set by hand; a tool that fails on a `.gbw` from another version gets
+  a clear message instead of "OUT OF MEMORY ERROR", and the `<name>.SHARKINP.tmp` a failed `orca_vpot`
+  leaves behind (which made the next one fail too) is removed.
 
 ### Fixed
 - RI-MP2 with `def2-QZVP` now writes `def2-QZVPP/C` instead of `def2-QZVP/C` (which does not exist in

@@ -1,10 +1,11 @@
 """Pick ``orca_plot`` / ``orca_vpot`` / ``orca_2mkl`` for an output file (pure Python, no Qt).
 
-These programs must come from the ORCA version that wrote the ``.gbw``: ORCA 6.1.1's
-``orca_plot`` and ``orca_vpot`` cannot read an ORCA 7.0.0 ``.gbw`` (they print "Your GBWFile is
-either corrupt or from a different ORCA version!" and stop with "OUT OF MEMORY ERROR"), while
-7.0.0's read 6.1.1 files (Orcanvas_review, 2026-12-10). So by default the tool is taken from the
-folder of the configured ORCA installation that matches the output's ``Program Version``.
+ORCA 6.1.1's ``orca_plot`` and ``orca_vpot`` cannot read an ORCA 7.0.0 ``.gbw`` (they print "Your
+GBWFile is either corrupt or from a different ORCA version!" and stop with "OUT OF MEMORY ERROR").
+ORCA 7.0.0's ``orca_plot`` prints the same warning for a 6.1.1 ``.gbw`` but plots it correctly, while
+7.0.0's ``orca_vpot`` fails on it ("Error (SharkBasis): The shell pair pointer ... is zero")
+(Orcanvas_review, 2026-12-10). So by default the tools are taken from the folder of the configured
+ORCA installation that matches the output's ``Program Version``.
 
 A path in the settings counts as a manual choice only when it is not the companion path of a
 configured installation (paths filled in automatically by the settings dialog stay automatic).
@@ -39,10 +40,14 @@ def derive_companion_tool_path(orca_path: str, tool_name: str, mode: str) -> str
         return ""
     if mode == "wsl":
         parent = str(PurePosixPath(raw).parent)
+        if parent == ".":                 # a bare command ("orca" on the PATH): the tool is on the PATH too
+            return tool_name
         return f"{parent.rstrip('/')}/{tool_name}"
     # a Windows path is read as one wherever Orcanvas runs (tests, settings copied between machines)
     p = PureWindowsPath(raw) if ("\\" in raw or re.match(r"^[A-Za-z]:", raw)) else Path(raw)
     suffix = p.suffix if p.suffix.lower() == ".exe" else ""
+    if str(p.parent) == ".":
+        return f"{tool_name}{suffix}"
     return str(p.parent / f"{tool_name}{suffix}")
 
 
@@ -72,8 +77,9 @@ def _version_key(version: str) -> tuple[int, ...]:
 def pick_install(installs: Iterable[OrcaInstall], version: str | None, default_id: str = "") -> OrcaInstall | None:
     """The installation whose tools should read a ``.gbw`` written by ORCA ``version``.
 
-    Same version first, then the newest of the same major version, then the newest installation
-    (a newer ORCA reads older files); with no version known, the default installation.
+    Same version first; then, of the same major version, the oldest one not older than the output
+    (else the newest of that major); then the newest installation (its ``orca_plot`` reads older
+    files, its ``orca_vpot`` does not); with no version known, the default installation.
     """
     pool = [i for i in installs if i.tool.path.strip()]
     if not pool:
@@ -89,6 +95,10 @@ def pick_install(installs: Iterable[OrcaInstall], version: str | None, default_i
     known = [i for i in pool if i.version.strip()]
     same = [i for i in known if orca_versions.major(i.version) == major]
     if same:
+        target = _version_key(ver)
+        newer = [i for i in same if _version_key(i.version) >= target]
+        if newer:
+            return min(newer, key=lambda i: _version_key(i.version))
         return max(same, key=lambda i: _version_key(i.version))
     if known:
         return max(known, key=lambda i: _version_key(i.version))

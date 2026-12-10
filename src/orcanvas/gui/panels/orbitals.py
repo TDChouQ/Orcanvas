@@ -132,8 +132,9 @@ class OrbitalsPanel(QWidget):
         self._vpot = ToolConfig()
         #: picks (orca_plot, orca_vpot) for the ORCA version of the output on screen (None: fixed tools)
         self._resolver = None
-        #: ORCA version of the orca_plot in use ("" = unknown, e.g. a path set by hand)
+        #: ORCA version of the orca_plot / orca_vpot in use ("" = unknown, e.g. a path set by hand)
         self._tool_version = ""
+        self._vpot_version = ""
         self._esp_mesh = None
         self._worker: _PlotWorker | None = None
         self._busy = False
@@ -338,6 +339,7 @@ class OrbitalsPanel(QWidget):
         """Use these tools for every file (no per-version choice)."""
         self._resolver = None
         self._tool_version = ""
+        self._vpot_version = ""
         self._tool = cfg
         if vpot is not None:
             self._vpot = vpot
@@ -360,6 +362,7 @@ class OrbitalsPanel(QWidget):
         plot, vpot = self._resolver(self._output_version() or None)
         self._tool, self._vpot = plot.cfg, vpot.cfg
         self._tool_version = plot.version
+        self._vpot_version = vpot.version
         tip = tr("orb.tool_tip", path=plot.cfg.path, v=plot.version or tr("orb.tool_version_unknown")) \
             if plot.cfg.path.strip() else ""
         self.btn_plot.setToolTip(tip)
@@ -657,10 +660,11 @@ class OrbitalsPanel(QWidget):
         self._busy = False
         self.btn_cancel_plot.setVisible(False)
         self._update_plot_button()
-        if code == "gbw_version":
+        if code in ("gbw_version", "gbw_version_vpot"):
             unknown = tr("orb.tool_version_unknown")
-            self.lbl_orb_status.setText(tr("orb.err.gbw_version", gbw=self._output_version() or unknown,
-                                           tool=self._tool_version or unknown))
+            tool = self._tool_version if code == "gbw_version" else self._vpot_version
+            self.lbl_orb_status.setText(tr(f"orb.err.{code}", gbw=self._output_version() or unknown,
+                                           tool=tool or unknown))
             return
         msg = tr(f"orb.err.{code}")
         self.lbl_orb_status.setText(msg + (f"\n{detail}" if detail else ""))

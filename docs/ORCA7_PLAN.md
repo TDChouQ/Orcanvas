@@ -73,7 +73,8 @@ been tried natively on Windows or Linux.
     TPSS and other pure functionals and then stops ("no AuxJ basis set"); HF, B3LYP, PBE0, TPSSh and
     M062X agree between GPU and CPU RI-JK to 5e-12 Eh on water, wB97X-D4 on the GPU is 6 Eh off.
   - `orca_plot` / `orca_vpot` come from the installation matching the output's ORCA version: ORCA
-    6.1.1's tools cannot read an ORCA 7.0.0 `.gbw` ("from a different ORCA version", "OUT OF MEMORY").
+    6.1.1's tools cannot read an ORCA 7.0.0 `.gbw` ("from a different ORCA version", "OUT OF MEMORY");
+    7.0.0's `orca_plot` prints the same warning for a 6.1.1 `.gbw` but plots it, its `orca_vpot` fails.
   - Calculation Setup scrolls (it had grown to about 1300 px), so it fits a 1366x768 screen.
   - Installations without a known version (settings from 0.6) are detected in the background.
   - SURFF: SCF settings greyed out and left out of the input; bond/angle/dihedral constraints refused

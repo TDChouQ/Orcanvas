@@ -216,15 +216,41 @@ def probe_menu(cfg: ToolConfig, gbw: Path, *, timeout: float = _PROBE_TIMEOUT,
         raise OrcaPlotError("failed", str(exc)) from exc
     except OSError as exc:
         raise OrcaPlotError("failed", str(exc)) from exc
-    if gbw_version_mismatch(stdout + proc.stderr):
-        raise OrcaPlotError("gbw_version", _tail(stdout + proc.stderr))
     if not _extract_main_menu(stdout):
+        # no menu: a .gbw from an ORCA version this orca_plot cannot read (6.1.1 on 7.0.0 files)
+        if gbw_version_mismatch(stdout + proc.stderr):
+            raise OrcaPlotError("gbw_version", _tail(stdout + proc.stderr))
         return None
     return parse_menu(stdout)
 
 
 def _tail(text: str, n: int = 12) -> str:
     return "\n".join(text.strip().splitlines()[-n:])
+
+
+def _new_scratch_files(folder: Path, stem: str, before: set[str]) -> list[Path]:
+    """``<stem>.SHARKINP.tmp`` when orca_vpot created it during this run. A stale one makes the next
+    orca_vpot fail ("Failed to read Thresh, TCut ... from <stem>.SHARKINP.tmp"). Only this exact name,
+    and only if it was not there before: an ORCA job with the same name in the same folder writes other
+    ``<stem>.*.tmp`` files that must not be touched."""
+    name = f"{stem}.SHARKINP.tmp"
+    p = folder / name
+    return [p] if name not in before and p.is_file() else []
+
+
+def _remove_quietly(paths) -> None:
+    for p in paths:
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
+def _listing(folder: Path) -> set[str]:
+    try:
+        return {p.name for p in folder.iterdir()}
+    except OSError:
+        return set()
 
 
 def get_menu(cfg: ToolConfig, gbw: Path, *, timeout: float = _PROBE_TIMEOUT,
@@ -359,16 +385,16 @@ def _run_plot(cfg: ToolConfig, g: Path, make_answers: Callable[[Mapping[str, int
             raise OrcaPlotError("failed", str(exc)) from exc
         except OSError as exc:
             raise OrcaPlotError("failed", str(exc)) from exc
-        if gbw_version_mismatch(proc.stdout + proc.stderr):
-            if out.is_file():
-                out.unlink()
-            raise OrcaPlotError("gbw_version", _tail(proc.stdout + proc.stderr))
         changed = menu_mismatch(proc.stdout)
         if changed:                          # another orca_plot version: never keep what it made
             if out.is_file():
                 out.unlink()
             raise OrcaPlotError("menu_changed", changed)
         if not out.is_file():
+            # ORCA 7.0.0's orca_plot prints the "different ORCA version" warning for a 6.1.1 .gbw too,
+            # and then plots it fine: only a missing cube makes the warning an error
+            if gbw_version_mismatch(proc.stdout + proc.stderr):
+                raise OrcaPlotError("gbw_version", _tail(proc.stdout + proc.stderr))
             tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-12:])
             raise OrcaPlotError("no_output", tail)
         if final is not None and final != out:
@@ -487,35 +513,34 @@ def esp_on_points(cfg: ToolConfig, gbw: str | Path, points_angstrom, *, timeout:
     pts = np.asarray(points_angstrom, dtype=np.float64).reshape(-1, 3) / BOHR_TO_ANGSTROM
     pfile = g.with_name(f"{g.stem}.orcanvas_vpot_points.txt")
     ofile = g.with_name(f"{g.stem}.orcanvas_vpot_out.txt")
-    lines = [str(len(pts))] + [f"{x:.8f} {y:.8f} {z:.8f}" for x, y, z in pts]
-    pfile.write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
     if ofile.exists():
         ofile.unlink()
+    before = _listing(g.parent)
+    lines = [str(len(pts))] + [f"{x:.8f} {y:.8f} {z:.8f}" for x, y, z in pts]
     try:
-        proc = run_tool(cfg, [g.name, f"{g.stem}.scfp", pfile.name, ofile.name], g.parent,
-                        timeout=timeout, cancel=cancel)
-    except ToolCancelled as exc:
-        pfile.unlink(missing_ok=True)
-        raise OrcaPlotError("cancelled") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise OrcaPlotError("timeout", str(timeout)) from exc
-    except OSError as exc:
-        raise OrcaPlotError("failed", str(exc)) from exc
-    try:
-        if gbw_version_mismatch(proc.stdout + proc.stderr):
-            raise OrcaPlotError("gbw_version", _tail(proc.stdout + proc.stderr))
-        rows = ofile.read_text(encoding="latin-1").split()
-        n = int(rows[0])
-        values = np.array(rows[1:1 + 4 * n], dtype=np.float64).reshape(n, 4)[:, 3]
-    except (OSError, ValueError, IndexError) as exc:
-        tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-12:])
-        raise OrcaPlotError("no_output", tail) from exc
+        pfile.write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
+        try:
+            proc = run_tool(cfg, [g.name, f"{g.stem}.scfp", pfile.name, ofile.name], g.parent,
+                            timeout=timeout, cancel=cancel)
+        except ToolCancelled as exc:
+            raise OrcaPlotError("cancelled") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise OrcaPlotError("timeout", str(timeout)) from exc
+        except OSError as exc:
+            raise OrcaPlotError("failed", str(exc)) from exc
+        try:
+            rows = ofile.read_text(encoding="latin-1").split()
+            n = int(rows[0])
+            values = np.array(rows[1:1 + 4 * n], dtype=np.float64).reshape(n, 4)[:, 3]
+        except (OSError, ValueError, IndexError) as exc:
+            # unlike orca_plot, orca_vpot needs the ORCA version that wrote the .gbw: 7.0.0's fails on a
+            # 6.1.1 file ("Error (SharkBasis): The shell pair pointer ... is zero"), 6.1.1's on a 7.0.0 file
+            if gbw_version_mismatch(proc.stdout + proc.stderr):
+                raise OrcaPlotError("gbw_version_vpot", _tail(proc.stdout + proc.stderr)) from exc
+            raise OrcaPlotError("no_output", _tail(proc.stdout + proc.stderr)) from exc
     finally:
-        for f in (pfile, ofile):  # Orcanvas' own scratch files
-            try:
-                f.unlink()
-            except OSError:
-                pass
+        # Orcanvas' own scratch files and what orca_vpot left behind, whatever happened
+        _remove_quietly([pfile, ofile, *_new_scratch_files(g.parent, g.stem, before)])
     if len(values) != len(pts):
         raise OrcaPlotError("no_output", f"{len(values)} values for {len(pts)} points")
     return values

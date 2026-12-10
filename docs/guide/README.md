@@ -26,8 +26,9 @@ The **Test** button runs ORCA once and shows its version (an installation whose 
 instance from Orcanvas 0.6 settings, is detected in the background when Orcanvas starts). You can add more than one ORCA installation
 (for instance ORCA 6.1 and 7.0 side by side; see section 6). `orca_plot`, `orca_vpot` and `orca_2mkl`
 make orbital and density cubes. They usually need no setting: Orcanvas takes them from the folder of
-the installation that matches the output file's ORCA version (ORCA 6.1's `orca_plot` cannot read an
-ORCA 7.0 `.gbw`; the other way round works). Enter a path only when they live somewhere else; that
+the installation that matches the output file's ORCA version (ORCA 6.1's tools cannot read an ORCA 7.0
+`.gbw`; ORCA 7.0's `orca_plot` reads a 6.1 `.gbw`, but its `orca_vpot` does not, so the electrostatic
+potential needs the same version). Enter a path only when they live somewhere else; that
 program is then used for every file.
 
 ## 2. Reading a result

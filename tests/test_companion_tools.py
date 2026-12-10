@@ -74,6 +74,11 @@ def test_pick_install_by_output_version():
     assert pick_install([], "7.0.0") is None
     unknown_only = [OrcaInstall(id="u", tool=ToolConfig(path="/o/orca"))]
     assert pick_install(unknown_only, "7.0.0").id == "u"
+    # same major: the oldest one not older than the output, never an older one when a newer exists
+    six = [OrcaInstall(id=v, version=v, tool=ToolConfig(path=f"/{v}/orca")) for v in ("6.0.0", "6.1.1", "6.2.0")]
+    assert pick_install(six, "6.0.5").id == "6.1.1"
+    assert pick_install(six, "6.1.1").id == "6.1.1"
+    assert pick_install(six[:1], "6.1.1").id == "6.0.0"            # only an older 6 left
 
 
 def test_resolve_follows_output_version_with_default_611():
@@ -117,6 +122,16 @@ def test_native_paths_compare_without_case_or_slash_differences():
     assert not is_manual(s, "orca_plot")
 
 
+def test_bare_orca_command_gives_bare_tool_names():
+    """'orca' on the PATH (WSL or native) must not become './orca_plot' in the result folder."""
+    from orcanvas.runtime.companion import derive_companion_tool_path
+
+    assert derive_companion_tool_path("orca", "orca_plot", "wsl") == "orca_plot"
+    assert derive_companion_tool_path("orca", "orca_vpot", "native") == "orca_vpot"
+    assert derive_companion_tool_path("orca.exe", "orca_plot", "native") == "orca_plot.exe"
+    assert derive_companion_tool_path("/opt/orca/orca", "orca_plot", "wsl") == "/opt/orca/orca_plot"
+
+
 def test_empty_paths_and_no_installation_use_legacy_orca_or_nothing():
     s = Settings()
     assert resolve_plot_tools(s, "7.0.0")[0].cfg.path == ""
@@ -138,6 +153,48 @@ def _fake_tool(stdout: str):
     return run
 
 
+#: what ORCA 7.0.0's orca_plot printed for an ORCA 6.1.1 .gbw: the same warning, then a normal plot
+WARNING_THEN_PLOT_700_ON_611 = MISMATCH_611_ON_700.split("[file")[0].replace(
+    "988912, 980912", "980912, 988912").replace("h2o7.gbw", "h2o.gbw") + """... the gbw file was successfully read
+Current-settings:
+       1 - Enter type of plot
+       2 - Enter no of orbital to plot
+       3 - Enter operator of orbital (0=alpha,1=beta)
+       4 - Enter number of grid intervals
+       5 - Enter grid boundaries
+       6 - Select output file format
+       7 - Plot CIS/TD-DFT difference densities
+       8 - Plot CIS/TD-DFT transition densities
+       9 - Set AO(=1) vs MO(=0) to plot
+      10 - List all available densities
+      11 - Perform Density Algebraic Operations
+
+      12 - Generate the plot
+      13 - exit this program
+Enter a number: *** PLOTTING FINISHED ***
+Output file: h2o.mo4a.cube
+"""
+
+
+def test_newer_orca_plot_reading_an_older_gbw_is_not_an_error(tmp_path, monkeypatch):
+    """The warning alone must not stop a plot that works (regression found in review E)."""
+    orca_plot.clear_menu_cache()
+    cube = (DATA / "orca611" / "h2o_homo.mo4a.cube").read_bytes()
+
+    def run(cfg, args, cwd, *, input_text=None, timeout=600.0, cancel=None, low_priority=True,
+            max_output_bytes=None):
+        if "12" in (input_text or "").split() and not (input_text or "").startswith("13"):
+            (Path(cwd) / "h2o.mo4a.cube").write_bytes(cube)
+        return subprocess.CompletedProcess([cfg.path, *args], 0, WARNING_THEN_PLOT_700_ON_611, "")
+
+    monkeypatch.setattr(orca_plot, "run_tool", run)
+    gbw = tmp_path / "h2o.gbw"
+    gbw.write_bytes(b"gbw")
+    got = plot_mo_cube(ToolConfig(mode="native", path="/fake/orca700/orca_plot"), gbw, 4, grid=30, reuse=False)
+    assert got == tmp_path / "h2o.mo4a.cube" and got.read_bytes() == cube
+    orca_plot.clear_menu_cache()
+
+
 def test_orca_plot_reports_gbw_from_another_version(tmp_path, monkeypatch):
     orca_plot.clear_menu_cache()
     monkeypatch.setattr(orca_plot, "run_tool", _fake_tool(MISMATCH_611_ON_700))
@@ -150,15 +207,41 @@ def test_orca_plot_reports_gbw_from_another_version(tmp_path, monkeypatch):
     orca_plot.clear_menu_cache()
 
 
-def test_orca_vpot_reports_gbw_from_another_version(tmp_path, monkeypatch):
-    monkeypatch.setattr(orca_plot, "run_tool", _fake_tool(MISMATCH_611_ON_700.replace("plots", "potential")))
-    gbw = tmp_path / "h2o7.gbw"
+def test_orca_vpot_reports_gbw_from_another_version_and_cleans_up(tmp_path, monkeypatch):
+    """orca_vpot needs the same version (7.0.0's fails on a 6.1.1 .gbw) and leaves <stem>.SHARKINP.tmp,
+    which makes the next orca_vpot fail; that file and Orcanvas' own scratch files go."""
+    def run(cfg, args, cwd, *, input_text=None, timeout=600.0, cancel=None, low_priority=True,
+            max_output_bytes=None):
+        (Path(cwd) / "h2o.SHARKINP.tmp").write_text("x")
+        return subprocess.CompletedProcess([cfg.path, *args], 126, MISMATCH_611_ON_700.replace("plots", "potential")
+                                           + "Error (SharkBasis): The shell pair pointer for this basis set is zero.", "")
+
+    monkeypatch.setattr(orca_plot, "run_tool", run)
+    gbw = tmp_path / "h2o.gbw"
     gbw.write_bytes(b"gbw")
-    (tmp_path / "h2o7.densitiesinfo").write_text("x")
+    (tmp_path / "h2o.densitiesinfo").write_text("x")
+    (tmp_path / "h2o.tmp0").write_text("a running ORCA job's file")   # not ours: must stay
     with pytest.raises(OrcaPlotError) as exc:
-        esp_on_points(ToolConfig(mode="native", path="/fake/orca611/orca_vpot"), gbw, [[0.0, 0.0, 0.0]])
-    assert exc.value.code == "gbw_version"
-    assert not list(tmp_path.glob("*orcanvas_vpot*"))
+        esp_on_points(ToolConfig(mode="native", path="/fake/orca700/orca_vpot"), gbw, [[0.0, 0.0, 0.0]])
+    assert exc.value.code == "gbw_version_vpot"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["h2o.densitiesinfo", "h2o.gbw", "h2o.tmp0"]
+
+
+def test_orca_vpot_timeout_and_missing_program_leave_no_scratch_files(tmp_path, monkeypatch):
+    gbw = tmp_path / "job.gbw"
+    gbw.write_bytes(b"gbw")
+    (tmp_path / "job.densitiesinfo").write_text("x")
+
+    def timeout(cfg, args, cwd, **kw):
+        (Path(cwd) / args[3]).write_text("partial")
+        raise subprocess.TimeoutExpired(args, 1)
+
+    for fake, code in ((timeout, "timeout"), (lambda *a, **k: (_ for _ in ()).throw(OSError("nope")), "failed")):
+        monkeypatch.setattr(orca_plot, "run_tool", fake)
+        with pytest.raises(OrcaPlotError) as exc:
+            esp_on_points(ToolConfig(mode="native", path="/x/orca_vpot"), gbw, [[0.0, 0.0, 0.0]])
+        assert exc.value.code == code
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["job.densitiesinfo", "job.gbw"]
 
 
 @pytest.mark.parametrize("lang", ["en", "zh_CN"])
@@ -166,6 +249,8 @@ def test_gbw_version_message(lang):
     set_language(lang)
     msg = tr("orb.err.gbw_version", gbw="7.0.0", tool="6.1.1")
     assert "7.0.0" in msg and "6.1.1" in msg and "orca_plot" in msg
+    vmsg = tr("orb.err.gbw_version_vpot", gbw="6.1.1", tool="7.0.0")
+    assert "6.1.1" in vmsg and "7.0.0" in vmsg and "orca_vpot" in vmsg
     assert tr("settings.companion_auto_note") != "settings.companion_auto_note"
     set_language("en")
 
@@ -194,6 +279,10 @@ def test_orbitals_panel_picks_tools_per_output(qtbot, tmp_path):
     panel._on_plot_failed("gbw_version", "OUT OF MEMORY ERROR")
     text = panel.lbl_orb_status.text()
     assert "ORCA 7.0.0" in text and "ORCA 6.1.1" in text and "OUT OF MEMORY" not in text
+    # the electrostatic potential names the orca_vpot's version
+    panel._vpot_version = "6.0.4"
+    panel._on_plot_failed("gbw_version_vpot", "Error (SharkBasis)")
+    assert "6.0.4" in panel.lbl_orb_status.text() and "orca_vpot" in panel.lbl_orb_status.text()
     # fixed tools still work as before
     panel.set_tool_config(ToolConfig(path="/x/orca_plot"))
     panel.set_document(load_file(tmp_path / "h7.out"))
