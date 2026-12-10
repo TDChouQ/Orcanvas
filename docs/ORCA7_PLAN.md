@@ -94,6 +94,8 @@ been tried natively on Windows or Linux.
   - Inputs edited by hand (text mode) with `UseGPU`: also `UseGPU 1` (ORCA 7.0.0 accepts it) and
     `%method functional ...`; range-separated names behind `SCS-`/`SOS-`/`RI-`/`DLPNO-`, `wPr2SCAN50`
     and `COACH` are refused; a method Orcanvas has not checked on the GPU gets a warning.
+  - A changed environment command or WSL distribution in the settings forgets the stored version,
+    like a changed path.
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 

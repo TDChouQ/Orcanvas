@@ -91,6 +91,21 @@ def test_settings_dialog_check_stores_detected_version(qtbot, monkeypatch):
     assert out.orca_installs[0].version == "7.0.0"
 
 
+def test_settings_dialog_forgets_version_when_env_command_changes(qtbot):
+    """Review G: "orca" + "source ~/env/orca7.sh" is another ORCA than "orca" alone, so a changed
+    environment command (like a changed path) drops the stored version; an unchanged one keeps it."""
+    set_language("en")
+    inst = OrcaInstall(name="ORCA", tool=ToolConfig(mode="native", path="/opt/orca/orca",
+                                                     env_setup="source ~/env/orca6.sh"), version="6.1.1")
+    dlg = SettingsDialog(Settings(orca_installs=[inst], default_orca=inst.id), distros=[])
+    qtbot.addWidget(dlg)
+    assert dlg.to_settings().orca_installs[0].version == "6.1.1"
+    dlg.edit_orca_name.setText("ORCA renamed")
+    assert dlg.to_settings().orca_installs[0].version == "6.1.1"
+    dlg.tool_groups["orca"].edit_env.setText("source ~/env/orca7.sh")
+    assert dlg.to_settings().orca_installs[0].version == ""
+
+
 def test_settings_dialog_add_and_remove_installs(qtbot):
     set_language("zh_CN")
     dlg = SettingsDialog(Settings(), distros=[])

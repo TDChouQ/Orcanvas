@@ -35,7 +35,7 @@ from orcanvas import orca_versions
 from orcanvas.gui.i18n import tr
 from orcanvas.gui.icons import make_icon
 from orcanvas.runtime.companion import COMPANION_TOOLS, derive_companion_tool_path  # noqa: F401 (re-exported)
-from orcanvas.runtime.orca_installs import OrcaInstall
+from orcanvas.runtime.orca_installs import OrcaInstall, install_key
 from orcanvas.runtime.settings import DEFAULT_BACKGROUND_COLOR, Settings
 from orcanvas.runtime.tools import (
     ToolConfig,
@@ -600,7 +600,9 @@ class SettingsDialog(QDialog):
             return
         inst = self._orca_installs[self._current_orca_row]
         new_tool = self.tool_groups["orca"].to_config()
-        if new_tool.path != inst.tool.path or new_tool.mode != inst.tool.mode:
+        # the environment command and the WSL distribution decide which ORCA runs as much as the path
+        # ("orca" + source ~/env/orca7.sh), so any change in them forgets the version (review G)
+        if install_key(OrcaInstall(tool=new_tool)) != install_key(inst):
             inst.version = ""
         inst.name = self.edit_orca_name.text().strip() or tr("settings.orca.unnamed")
         inst.tool = new_tool
