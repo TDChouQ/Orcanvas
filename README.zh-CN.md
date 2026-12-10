@@ -8,7 +8,7 @@
 
 > Orcanvas 与 ORCA 开发团队（MPI für Kohlenforschung / FACCTs）无隶属关系。ORCA 是另一个程序，有自己的许可；
 > 发表成果时请按 ORCA 手册的要求引用。
-> 当前状态：**公开预览版（0.6）**。在 Windows 10/11（本机和 WSL）与 Linux 上用 ORCA 6.1.1 测试过，在 WSL 中用 ORCA 7.0.0 测试过。
+> 当前状态：**公开预览版（0.7）**。在 Windows 10/11（本机和 WSL）与 Linux 上用 ORCA 6.1.1 测试过，在 WSL 中用 ORCA 7.0.0 测试过。
 
 ## 能做什么
 
@@ -32,7 +32,7 @@
 
 ### Windows：直接用打包好的程序
 
-1. 从 [Releases](https://github.com/TDChouQ/Orcanvas/releases) 下载 `Orcanvas-0.6.0-win64.zip`，解压到任意文件夹
+1. 从 [Releases](https://github.com/TDChouQ/Orcanvas/releases) 下载 `Orcanvas-0.7.0-win64.zip`，解压到任意文件夹
    （例如 `D:\Programs\Orcanvas`）。
 2. 双击 `Orcanvas.exe`。程序暂时没有数字签名，如果 Windows 提示"Windows 已保护你的电脑"，点 **更多信息 → 仍要运行**。
 3. 打开结果不需要任何设置。要从 Orcanvas 里**运行** ORCA，打开 **工具 → 设置 → 外部程序**（或起始页上的

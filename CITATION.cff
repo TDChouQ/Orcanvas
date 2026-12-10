@@ -4,8 +4,8 @@ title: "Orcanvas: a graphical interface for the ORCA quantum chemistry program"
 type: software
 authors:
   - alias: "TDChouQ"
-version: "0.6.4"
-date-released: "2026-12-03"
+version: "0.7.0"
+date-released: "2026-12-10"
 license: MIT
 repository-code: "https://github.com/TDChouQ/Orcanvas"
 url: "https://github.com/TDChouQ/Orcanvas"
