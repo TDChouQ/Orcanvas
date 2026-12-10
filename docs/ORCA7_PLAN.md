@@ -38,7 +38,7 @@ Windows and WSL.
 - [x] **ORCA 7 GPU switch**: **Use GPU (ORCA 7, RI-JK only)** + **AuxJK basis** (`def2/JKsmall` for
   `def2-SVP`, `def2/JK` otherwise), writing `RI-JK`, `%basis AUXJK` and `%method UseGPU true`, with
   guards blocking ORCA 6, range-separated hybrids (`wB97X-D4`, `wB97M-V`, `CAM-B3LYP`, `wB97X-3c`) and
-  methods other than HF / single-reference DFT. Verified on caffeine PBE0/def2-SVP (agrees with the
+  methods without exact (HF) exchange. Verified on caffeine PBE0/def2-SVP (agrees with the
   hand-written reference input to 1e-9 Eh).
 - [x] **ORCA 6 / 7 warnings**: warns in the dialog for ORCA 7 + BP86/P86, ORCA 7 + IRC, and ORCA 7
   syntax on an ORCA 6 target; asks before running an ORCA 7 input with an ORCA 6 installation; notes

@@ -169,7 +169,8 @@ the default.
 - **SCF solver (ORCA 7)**: **Calculation Setup** offers **SCF solver** (`Default (LeanSCF)`, `SmartSCF`,
   `SmartSCF(AH)`) when targeting ORCA 7 (orbital-gradient convergence check, slightly higher memory).
 - **Integral approximation (`RI-JK`)**: **Calculation Setup** offers **Integral approximation**
-  (`Default`, `RI-JK`) together with **AuxJK basis** on CPU as well as GPU; analytic frequencies with
+  (`Default`, `RI-JK`) together with **AuxJK basis** on CPU as well as GPU, for methods with exact (HF)
+  exchange (HF, hybrid, meta-hybrid and range-separated hybrid functionals); analytic frequencies with
   `RI-JK` require ORCA 7 (blocked on ORCA 6).
 - **DLPNO accuracy**: for DLPNO methods, **Calculation Setup** offers **DLPNO accuracy** (`Default (NormalPNO)`,
   `LoosePNO`, `NormalPNO`, `TightPNO`, and ORCA 7 closed-shell-only `NormalPNO/2026`, `TightPNO/2026`,
@@ -210,14 +211,18 @@ When targeting ORCA 7, **Calculation Setup** offers **Use GPU (ORCA 7, RI-JK onl
 Limits to keep in mind:
 
 - **Not offered** for ORCA 6, for range-separated hybrids (`wB97X-D4`, `wB97M-V`, `CAM-B3LYP`,
-  `wB97X-3c` — the ORCA manual states their GPU energies are wrong), or for methods other than HF and
-  single-reference DFT.
+  `wB97X-3c` — the ORCA manual states their GPU energies are wrong; on water `wB97X-D4` came out
+  6 Eh too low), or for methods without exact (HF) exchange: pure functionals such as `PBE`, `BP86`,
+  `r2SCAN`, `TPSS` (ORCA 7.0.0 turns RI-JK off for them and stops), "3c" composite methods, double
+  hybrids, correlated methods and xtb. For a method typed by hand that Orcanvas does not know, it
+  warns instead of blocking.
 - **What runs on the GPU**: only RI-J/K integral evaluation runs on the GPU; the rest of the job still
   uses the CPU cores, and GPU memory limits the system size.
 - **Needs a GPU-enabled ORCA 7 build**: a CPU-only ORCA 7 build ignores `UseGPU true` and runs on the
   CPU; the Info panel then reports `GPU: No`.
 - **Checked**: caffeine PBE0/def2-SVP on the GPU gives the same energy as the hand-written reference
-  input (within `1e-9 Eh`).
+  input (within `1e-9 Eh`); water with `HF`, `B3LYP`, `PBE0`, `TPSSh` and `M062X` gives the same energy
+  on the GPU as with RI-JK on the CPU (within `1e-11 Eh`).
 - **Cluster job scripts**: when the input contains `UseGPU true`, Orcanvas requests one GPU automatically
   — Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"`. For Tianhe the GPU
   directive is not known; add it yourself under **Extra directives**.

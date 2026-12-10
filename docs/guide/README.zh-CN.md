@@ -110,7 +110,7 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 - **运行已有 `.inp` 文件**：配置了多个 ORCA 安装时，运行已有输入前会询问用哪一个。
 - **ORCA 7 语法与读回**：程序内置版本语法表，认识 ORCA 7 新增的关键词和块（`SmartSCF`、`COSX26`、`NormalPNO/2026`、`TightPNO/2026`、`PAL<n>(<i>x<j>)`、`%irc Direction down`、`* MolFile`、`DHS`、`MOIST`/`GSOLV`、`SURFF`、`UseGPU`），从 ORCA 7 的 `.inp` 读回设置时会原样保留。另外，RI-MP2 配 `def2-QZVP` 时现在写出 `def2-QZVPP/C`（ORCA 6.1.1 和 7.0.0 均没有 `def2-QZVP/C`）。
 - **SCF 求解器（ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**提供 **SCF 求解器**（`默认（LeanSCF）`、`SmartSCF`、`SmartSCF(AH)`），采用基于轨道梯度的收敛判据，内存占用略高。
-- **积分近似（`RI-JK`）**：**计算设置**提供 **积分近似**（`默认`、`RI-JK`）和 **AuxJK 辅助基组**，无需 GPU 也能启用；`RI-JK` 解析频率需要 ORCA 7（目标为 ORCA 6 时会报错）。
+- **积分近似（`RI-JK`）**：**计算设置**提供 **积分近似**（`默认`、`RI-JK`）和 **AuxJK 辅助基组**，无需 GPU 也能启用，只适用于含精确（HF）交换的方法（HF、杂化、meta 杂化和范围分离杂化泛函）；`RI-JK` 解析频率需要 ORCA 7（目标为 ORCA 6 时会报错）。
 - **DLPNO 精度**：选择 DLPNO 方法时，**计算设置**提供 **DLPNO 精度**（`默认（NormalPNO）`、`LoosePNO`、`NormalPNO`、`TightPNO`，以及仅限 ORCA 7 闭壳层的 `NormalPNO/2026`、`TightPNO/2026`，耗时约为标准预设的 2–4 倍）。
 - **过渡态搜索（DHS，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**提供 **过渡态搜索（DHS）**（`DHS-TS` 与 `%dhs product`，可选 `OptimizeInitials true`），共用 NEB 的产物结构选择器；完成后建议在过渡态结构上再算一次频率（`Freq`）确认虚频。
 - **溶剂化自由能（`GSOLV`，ORCA 7）**：目标版本为 ORCA 7 且使用 `CPCM`（单点、`Opt` 或 `Opt + Freq`，不含 SMD、`%cpcm`、TD-DFT、多尺度或 XTB）时，**计算设置**在溶剂旁提供 **溶剂化自由能（GSOLV，ORCA 7）** 复选框；输出里的 `SOLVATION FREE ENERGY (GSOLV)` 块会被解析并在**信息**面板以 Eh 和 kcal/mol 显示。
@@ -135,10 +135,10 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 
 使用时注意以下限制：
 
-- **不开放的情形**：ORCA 6 不可选；范围分离杂化泛函（`wB97X-D4`、`wB97M-V`、`CAM-B3LYP`、`wB97X-3c`，ORCA 手册指出它们在 GPU 上给出的能量不对）不可选；HF 和单参考 DFT 以外的方法也不可选。
+- **不开放的情形**：ORCA 6 不可选；范围分离杂化泛函（`wB97X-D4`、`wB97M-V`、`CAM-B3LYP`、`wB97X-3c`，ORCA 手册指出它们在 GPU 上给出的能量不对）不可选；不含精确（HF）交换的方法也不可选：`PBE`、`BP86`、`r2SCAN`、`TPSS` 等纯泛函（ORCA 7.0.0 会关掉 RI-JK 然后报错退出）、"3c" 复合方法、双杂化、电子相关方法和 xtb。手动输入、Orcanvas 不认识的方法只给提醒、不禁止。实测水分子上 `wB97X-D4` 在 GPU 上的能量偏低 6 Eh。
 - **加速范围与显存**：只有 RI-J/K 积分在 GPU 上计算，其余部分仍用 CPU 核心；显存大小限制了能算的体系规模。
 - **需要带 GPU 支持编译的 ORCA 7**：纯 CPU 版 ORCA 7 会忽略 `UseGPU true` 并退回 CPU 计算，此时信息页会显示 `GPU：否`。
-- **已验证**：咖啡因 `PBE0/def2-SVP` 的 GPU 计算能量与手写参考输入一致（差值在 `1e-9 Eh` 以内）。
+- **已验证**：咖啡因 `PBE0/def2-SVP` 的 GPU 计算能量与手写参考输入一致（差值在 `1e-9 Eh` 以内）；水分子用 `HF`、`B3LYP`、`PBE0`、`TPSSh`、`M062X` 时，GPU 与 CPU 上 RI-JK 的能量一致（差值在 `1e-11 Eh` 以内）。
 - **集群作业脚本**：提交的输入包含 `UseGPU true` 时，作业脚本会自动申请 1 张 GPU：Slurm 写 `--gres=gpu:1`，PBS Pro 写 `ngpus=1`，Torque 写 `gpus=1`，LSF 写 `-gpu "num=1"`。天河的 GPU 申请语法暂未确定，需自行加到 **附加指令** 中。
 
 ## 7. 接下来

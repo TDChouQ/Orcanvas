@@ -18,14 +18,16 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
 - **ORCA 7 GPU switch** in **Calculation Setup**: **Use GPU (ORCA 7, RI-JK only)** and **AuxJK basis**
   (`def2/JKsmall` for `def2-SVP`, `def2/JK` otherwise), writing `RI-JK`, `%basis AUXJK` and
   `%method UseGPU true`. Not offered for ORCA 6, range-separated hybrids (`wB97X-D4`, `wB97M-V`,
-  `CAM-B3LYP`, `wB97X-3c`), or methods other than HF / single-reference DFT. Checked on caffeine
-  PBE0/def2-SVP (matches the hand-written reference input to 1e-9 Eh).
+  `CAM-B3LYP`, `wB97X-3c`), or methods without exact (HF) exchange (pure functionals such as `PBE`,
+  `r2SCAN`, `TPSS`, which ORCA 7.0.0 refuses with RI-JK). Checked on caffeine PBE0/def2-SVP
+  (matches the hand-written reference input to 1e-9 Eh) and on water with HF, B3LYP, PBE0, TPSSh and
+  M062X (GPU and CPU RI-JK agree to 1e-11 Eh).
 - **ORCA 7 SCF solver choice** in **Calculation Setup**: **SCF solver** (`Default (LeanSCF)`, `SmartSCF`,
   `SmartSCF(AH)`), enabled only when targeting ORCA 7, with `.inp` read-back and `SMARTSCF CONVERGED`
   output reading.
 - **Integral approximation (`RI-JK`)** in **Calculation Setup**: **Integral approximation**
-  (`Default` / `RI-JK`) with **AuxJK basis** on CPU as well as GPU, allowing analytic frequencies
-  with `RI-JK` on ORCA 7 (blocked on ORCA 6) and `.inp` read-back.
+  (`Default` / `RI-JK`) with **AuxJK basis** on CPU as well as GPU, for methods with exact exchange,
+  allowing analytic frequencies with `RI-JK` on ORCA 7 (blocked on ORCA 6) and `.inp` read-back.
 - **DLPNO accuracy presets** in **Calculation Setup**: **DLPNO accuracy** (`Default (NormalPNO)`,
   `LoosePNO`, `NormalPNO`, `TightPNO`, and ORCA 7 closed-shell `NormalPNO/2026`, `TightPNO/2026`)
   for DLPNO methods, blocking `/2026` presets on ORCA 6 and open-shell jobs, with `.inp` read-back.

@@ -21,30 +21,34 @@ class MethodInfo:
     default_dispersion: str = ""
     #: Supports analytic TD-DFT / CIS excited states.
     excited_states: bool = True
+    #: Contains exact (Hartree-Fock) exchange. RI-JK and ORCA 7's GPU path only help such methods:
+    #: for a pure functional ORCA 7.0.0 drops RI-JK ("no HF exchange needed"), turns on Split-RI-J
+    #: without an AuxJ basis and stops ("no AuxJ basis set in ORCA_GTOInt").
+    exact_exchange: bool = False
 
 
 METHODS: tuple[MethodInfo, ...] = (
     # composite "3c" methods: fast, robust defaults for organic chemistry
     MethodInfo("r2SCAN-3c", "composite", composite=True),
     MethodInfo("B97-3c", "composite", composite=True),
-    MethodInfo("PBEh-3c", "composite", composite=True),
-    MethodInfo("HF-3c", "composite", composite=True, excited_states=False),
-    MethodInfo("wB97X-3c", "composite", composite=True),
+    MethodInfo("PBEh-3c", "composite", composite=True, exact_exchange=True),
+    MethodInfo("HF-3c", "composite", composite=True, excited_states=False, exact_exchange=True),
+    MethodInfo("wB97X-3c", "composite", composite=True, exact_exchange=True),
     # hybrid / range-separated / meta-GGA DFT
-    MethodInfo("B3LYP", "dft_hybrid", default_dispersion="D3BJ"),
-    MethodInfo("PBE0", "dft_hybrid", default_dispersion="D3BJ"),
-    MethodInfo("TPSSh", "dft_hybrid", default_dispersion="D3BJ"),
-    MethodInfo("M062X", "dft_meta", default_dispersion="D3ZERO"),  # ORCA spells it M062X
-    MethodInfo("wB97X-D4", "dft_rsh"),
-    MethodInfo("wB97M-V", "dft_rsh"),
-    MethodInfo("CAM-B3LYP", "dft_rsh", default_dispersion="D3BJ"),
+    MethodInfo("B3LYP", "dft_hybrid", default_dispersion="D3BJ", exact_exchange=True),
+    MethodInfo("PBE0", "dft_hybrid", default_dispersion="D3BJ", exact_exchange=True),
+    MethodInfo("TPSSh", "dft_hybrid", default_dispersion="D3BJ", exact_exchange=True),
+    MethodInfo("M062X", "dft_meta", default_dispersion="D3ZERO", exact_exchange=True),  # ORCA spells it M062X
+    MethodInfo("wB97X-D4", "dft_rsh", exact_exchange=True),
+    MethodInfo("wB97M-V", "dft_rsh", exact_exchange=True),
+    MethodInfo("CAM-B3LYP", "dft_rsh", default_dispersion="D3BJ", exact_exchange=True),
     MethodInfo("r2SCAN", "dft_meta", default_dispersion="D4"),
     MethodInfo("TPSS", "dft_meta", default_dispersion="D3BJ"),
     MethodInfo("PBE", "dft_gga", default_dispersion="D3BJ"),
     MethodInfo("BP86", "dft_gga", default_dispersion="D3BJ"),
-    MethodInfo("B2PLYP", "dft_double_hybrid", default_dispersion="D3BJ"),
+    MethodInfo("B2PLYP", "dft_double_hybrid", default_dispersion="D3BJ", exact_exchange=True),
     # wavefunction
-    MethodInfo("HF", "hf", default_dispersion=""),
+    MethodInfo("HF", "hf", default_dispersion="", exact_exchange=True),
     MethodInfo("RI-MP2", "wavefunction", excited_states=False),
     MethodInfo("DLPNO-CCSD(T)", "wavefunction", excited_states=False),
     # semiempirical tight binding (needs xtb, see manual)
@@ -54,6 +58,15 @@ METHODS: tuple[MethodInfo, ...] = (
 )
 
 METHOD_BY_KEYWORD: dict[str, MethodInfo] = {m.keyword.upper(): m for m in METHODS}
+
+#: Functionals without exact exchange that users often type by hand (upper case). Used to refuse
+#: RI-JK / GPU for methods outside :data:`METHODS`; anything else typed by hand only gets a warning.
+NO_EXACT_EXCHANGE: frozenset[str] = frozenset({
+    "PBE", "BP86", "BLYP", "OLYP", "PW91", "RPBE", "REVPBE", "PBESOL", "BPW91", "MPWPW", "XLYP",
+    "B97-D", "B97-D3", "B97-D4", "HCTH", "LDA", "LSD", "VWN", "VWN5", "SVWN", "PWLDA",
+    "TPSS", "REVTPSS", "SCAN", "RSCAN", "R2SCAN", "M06L", "M06-L", "MN15L", "MN15-L",
+    "B97M-V", "B97M-D3BJ", "B97M-D4", "RI-BP86", "RI-PBE",
+})
 
 BASIS_SETS: tuple[str, ...] = (
     "def2-SVP",

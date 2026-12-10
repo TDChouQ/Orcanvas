@@ -15,6 +15,7 @@ from orcanvas.inputgen.builder import (
     JobSpec,
     block_body,
     build_input,
+    gpu_errors,
     keyword_line,
     validate,
 )
@@ -210,13 +211,40 @@ def test_validate_rejects_unsupported_method_families_with_gpu(method: str):
         assert "RI-JK" in msg
 
 
-@pytest.mark.parametrize("method", ["HF", "PBE0", "B3LYP", "TPSSh", "r2SCAN", "M062X", "PBE", "BP86"])
+@pytest.mark.parametrize("method", ["HF", "PBE0", "B3LYP", "TPSSh", "M062X"])
 def test_validate_allows_hf_and_single_reference_dft_with_gpu(method: str):
     spec = JobSpec(task="sp", method=method, basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
     issues = validate(spec, WATER)
     assert not [i for i in issues if i.level == "error"], issues
     notes = [i for i in issues if i.level == "warning" and i.code == "gpu_note"]
     assert len(notes) == 1
+
+
+@pytest.mark.parametrize("method", ["PBE", "BP86", "r2SCAN", "TPSS", "BLYP", "SCAN"])
+def test_validate_rejects_pure_functionals_with_gpu(method: str):
+    """ORCA 7.0.0 drops RI-JK for a functional without exact exchange and then stops
+    ("no AuxJ basis set in ORCA_GTOInt"), so the GPU switch is refused for these."""
+    spec = JobSpec(task="sp", method=method, basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
+    issues = validate(spec, WATER)
+    errs = [i for i in issues if i.level == "error" and i.code == "gpu_unsupported_method"]
+    assert len(errs) == 1, issues
+    assert gpu_errors(method, "7.0.0") == [("gpu_unsupported_method", {"method": method})]
+
+
+def test_validate_warns_when_hand_typed_method_exchange_is_unknown():
+    spec = JobSpec(task="sp", method="B3PW91", basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
+    issues = validate(spec, WATER)
+    assert not [i for i in issues if i.level == "error"], issues
+    warns = [i for i in issues if i.level == "warning" and i.code == "rijk_exchange_unknown"]
+    assert len(warns) == 1 and warns[0].params == {"method": "B3PW91"}
+    for lang in ("en", "zh_CN"):
+        set_language(lang)
+        msg = tr("iss.rijk_exchange_unknown", **warns[0].params)
+        assert "B3PW91" in msg and "AuxJ" in msg
+    set_language("en")
+    # catalog methods never get the warning
+    spec = JobSpec(task="sp", method="PBE0", basis="def2-SVP", use_gpu=True, orca_version="7.0.0")
+    assert not [i for i in validate(spec, WATER) if i.code == "rijk_exchange_unknown"]
 
 
 def test_validate_rejects_target_6_and_builder_skips_gpu_for_orca6():

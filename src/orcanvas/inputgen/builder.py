@@ -17,6 +17,7 @@ from orcanvas.inputgen.catalog import (
     MAX_NROOTS,
     MD_THERMOSTATS,
     METHOD_BY_KEYWORD,
+    NO_EXACT_EXCHANGE,
     OPT_CONVERGENCE,
     OPT_CONVERGENCE_TASKS,
     PNO_2026_PRESETS,
@@ -160,20 +161,13 @@ def _electron_count(mol: Molecule, charge: int) -> int:
 #: warn when ORCA would ask for more than this share of the machine's memory
 MEMORY_WARN_FRACTION = 0.6
 
-#: Method families allowed with ORCA 7 GPU RI-JK acceleration (HF and single-reference DFT SCF).
-GPU_ALLOWED_FAMILIES: frozenset[str] = frozenset({"hf", "dft_hybrid", "dft_meta", "dft_gga"})
-#: Method families allowed with CPU RI-JK (HF, hybrid, range-separated hybrid, and meta(-hybrid) DFT).
-RIJK_ALLOWED_FAMILIES: frozenset[str] = frozenset({"hf", "dft_hybrid", "dft_rsh", "dft_meta"})
-_PLAIN_GGA_KEYWORDS: frozenset[str] = frozenset({
-    "BLYP",
-    "OLYP",
-    "PW91",
-    "RPBE",
-    "REVPBE",
-    "B97-D",
-    "B97-D3",
-    "B97-D4",
-})
+#: Method families whose SCF can use RI-JK (CPU) or ORCA 7's GPU path; the method must also
+#: contain exact exchange (``MethodInfo.exact_exchange``), see :func:`exact_exchange`.
+RIJK_FAMILIES: frozenset[str] = frozenset({"hf", "dft_hybrid", "dft_rsh", "dft_meta", "dft_gga"})
+#: Hand-typed methods that never use RI-JK for their SCF (composite, correlated, tight binding).
+_NO_RIJK_PREFIXES: tuple[str, ...] = (
+    "DLPNO", "XTB", "GFN", "RI-MP2", "MP2", "CCSD", "DSD-", "REVDSD-", "B2GP", "B2PLYP", "PWPB95", "SURFF",
+)
 _RIJK_WORDS: frozenset[str] = frozenset({"RI-JK", "RIJK"})
 _RIJK_CONFLICT_RI_WORDS: frozenset[str] = frozenset({
     "RIJCOSX",
@@ -366,23 +360,46 @@ def resolved_auxjk(spec: JobSpec) -> str:
     return spec.auxjk.strip() or default_auxjk(spec.basis)
 
 
+def exact_exchange(method: str) -> bool | None:
+    """Whether ``method`` contains exact (HF) exchange: True / False, or None when unknown
+    (typed by hand and not in :data:`catalog.NO_EXACT_EXCHANGE`)."""
+    up = method.strip().upper()
+    info = METHOD_BY_KEYWORD.get(up)
+    if info is not None:
+        return info.exact_exchange
+    if up in NO_EXACT_EXCHANGE:
+        return False
+    return None
+
+
+def _rijk_method_ok(method: str) -> bool:
+    """False when RI-JK (CPU or GPU) would not work for ``method``: wrong family or no exact exchange.
+
+    Evidence: ORCA 7.0.0 with ``RI-JK`` for PBE, r2SCAN (CPU) and PBE, TPSS (GPU build) prints
+    "RI-JK will be disabled and Split-RI-J is turned on" and stops with
+    "no AuxJ basis set in ORCA_GTOInt" (Orcanvas_review, 2026-12-10 audit).
+    """
+    up = method.strip().upper()
+    info = METHOD_BY_KEYWORD.get(up)
+    if info is not None:
+        return info.family in RIJK_FAMILIES and info.exact_exchange
+    if up.endswith("-3C") or up.startswith(_NO_RIJK_PREFIXES):
+        return False
+    return exact_exchange(method) is not False
+
+
+def rijk_exchange_unknown(method: str) -> bool:
+    """True when ``method`` was typed by hand and Orcanvas cannot tell whether it has exact exchange."""
+    return bool(method.strip()) and _rijk_method_ok(method) and exact_exchange(method) is None
+
+
 def rijk_errors(method: str, orca_version: str, *, computes_hessian: bool = False) -> list[tuple[str, dict]]:
     """Return ``[(issue_code, params), ...]`` explaining why CPU RI-JK is not allowed."""
     errs: list[tuple[str, dict]] = []
     if computes_hessian and target_major(orca_version) < 7:
         errs.append(("rijk_freq_needs_orca7", {}))
-    info = METHOD_BY_KEYWORD.get(method.strip().upper())
-    if info is not None:
-        if info.family not in RIJK_ALLOWED_FAMILIES:
-            errs.append(("rijk_unsupported_method", {"method": method}))
-    else:
-        up = method.strip().upper()
-        if (
-            up.endswith("-3C")
-            or up.startswith(("DLPNO", "XTB", "GFN", "RI-MP2", "MP2", "CCSD", "DSD-", "REVDSD-", "B2GP", "PWPB95"))
-            or up in _PLAIN_GGA_KEYWORDS
-        ):
-            errs.append(("rijk_unsupported_method", {"method": method}))
+    if not _rijk_method_ok(method):
+        errs.append(("rijk_unsupported_method", {"method": method}))
     return errs
 
 
@@ -393,15 +410,8 @@ def gpu_errors(method: str, orca_version: str) -> list[tuple[str, dict]]:
         errs.append(("gpu_needs_orca7", {}))
     if is_range_separated(method):
         errs.append(("gpu_range_separated", {"method": method}))
-    else:
-        info = METHOD_BY_KEYWORD.get(method.strip().upper())
-        if info is not None:
-            if info.family not in GPU_ALLOWED_FAMILIES:
-                errs.append(("gpu_unsupported_method", {"method": method}))
-        else:
-            up = method.strip().upper()
-            if up.endswith("-3C") or up.startswith(("DLPNO", "XTB", "GFN", "RI-MP2", "MP2", "CCSD")):
-                errs.append(("gpu_unsupported_method", {"method": method}))
+    elif not _rijk_method_ok(method):
+        errs.append(("gpu_unsupported_method", {"method": method}))
     return errs
 
 
@@ -575,6 +585,8 @@ def validate(spec: JobSpec, mol: Molecule | None, *, cores: int | None = None,
             issues.append(Issue("error", code, params))
         issues.append(Issue("warning", "gpu_note"))
     if _rijk_active(spec):
+        if rijk_exchange_unknown(spec.method):
+            issues.append(Issue("warning", "rijk_exchange_unknown", {"method": spec.method.strip()}))
         dropped = _rijk_conflicting_keywords(spec.extra_keywords)
         if dropped:
             issues.append(Issue("warning", "gpu_dropped_ri", {"words": " ".join(dropped)}))

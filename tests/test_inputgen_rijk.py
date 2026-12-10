@@ -267,9 +267,9 @@ def test_validate_allows_rijk_hessian_tasks_on_orca7(task: str):
 
 @pytest.mark.parametrize(
     "method",
-    ["HF", "B3LYP", "PBE0", "TPSSh", "M062X", "r2SCAN", "TPSS", "wB97X-D4", "wB97M-V", "CAM-B3LYP"],
+    ["HF", "B3LYP", "PBE0", "TPSSh", "M062X", "wB97X-D4", "wB97M-V", "CAM-B3LYP"],
 )
-def test_validate_allows_hf_hybrid_rsh_and_meta_with_cpu_rijk(method: str):
+def test_validate_allows_methods_with_exact_exchange_with_cpu_rijk(method: str):
     spec = JobSpec(task="opt_freq", method=method, basis="def2-SVP", integral="RI-JK", orca_version="7.0.0")
     issues = validate(spec, WATER)
     assert not [i for i in issues if i.level == "error"], issues
@@ -289,6 +289,8 @@ def test_validate_allows_hf_hybrid_rsh_and_meta_with_cpu_rijk(method: str):
         "B2PLYP",
         "PBE",
         "BP86",
+        "r2SCAN",
+        "TPSS",
         "DLPNO-MP2",
         "BLYP",
     ],
