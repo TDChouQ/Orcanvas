@@ -79,6 +79,11 @@ def test_local_job_end_is_announced(win, monkeypatch):
         inp_path = Path("x.inp")
         out_path = Path("does-not-exist.out")
         id = 1
+        # the fields of runtime.jobs.Job the finish handler reads
+        expected_version = ""
+        install_name = ""
+        output_version = None
+        version_mismatch_notified = False
 
         def poll(self):
             self.state = "failed"

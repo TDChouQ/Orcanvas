@@ -57,7 +57,6 @@ class AppTray(QObject):
         body = f"{name}: {tr(f'jobs.state.{state}')}"
         if note:
             body = f"{body}\n{note}"
-            win.jobs_panel._tray_showed_finish_note = True
         icon = QSystemTrayIcon.MessageIcon.Warning if (state != "finished" or note) \
             else QSystemTrayIcon.MessageIcon.Information
         self.icon.showMessage(tr("tray.job_done_title"), body, icon, 8000)

@@ -110,7 +110,6 @@ class JobsPanel(QWidget):
         self._version_mismatches: dict[int, tuple[str, str, str]] = {}
         #: transient hand-off to AppTray during synchronous job_done emission
         self._active_finish_note: str = ""
-        self._tray_showed_finish_note: bool = False
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._tick)
@@ -318,15 +317,14 @@ class JobsPanel(QWidget):
         cached = self._version_mismatches.get(job.id)
         if cached is not None:
             return cached[2]
-        expected = str(getattr(job, "expected_version", "") or "").strip()
+        expected = job.expected_version.strip()
         if not expected or job.state not in ("finished", "failed"):
             return None
         actual = output_program_version(job.out_path)
-        if hasattr(job, "output_version"):
-            job.output_version = actual
+        job.output_version = actual
         if not actual or actual.strip() == expected:
             return None
-        install = str(getattr(job, "install_name", "") or "").strip() or tr("settings.orca.unnamed")
+        install = job.install_name.strip() or tr("settings.orca.unnamed")
         note = tr("jobs.version_mismatch", actual=actual, install=install, expected=expected)
         self._version_mismatches[job.id] = (actual, expected, note)
         return note
@@ -334,9 +332,12 @@ class JobsPanel(QWidget):
     def handle_job_finished(self, job: Job, *, _rebuild: bool = True) -> str | None:
         """Run post-completion checks and emit notifications once for ``job``.
 
+        A version mismatch is shown without a dialog (a modal box would hold up the panel until it is
+        closed): in the status bar, in the job's row (orange, with the note as tooltip), under the job
+        list, and in the tray notification when the window is in the background.
         Returns the version-mismatch note if a mismatch was just reported, else None.
         """
-        if job.id in self._handled_finished or getattr(job, "version_mismatch_notified", False):
+        if job.id in self._handled_finished or job.version_mismatch_notified:
             return None
         self._handled_finished.add(job.id)
         note = self._check_version_mismatch(job)
@@ -345,18 +346,13 @@ class JobsPanel(QWidget):
         status = tr("jobs.done", name=job.inp_path.name, state=tr(f"jobs.state.{job.state}"))
         if note:
             status = f"{status} — {note}"
+            job.version_mismatch_notified = True
         self.status_message.emit(status)
         self._active_finish_note = note or ""
-        self._tray_showed_finish_note = False
         try:
             self.job_done.emit(job.inp_path.name, job.state)
         finally:
             self._active_finish_note = ""
-        if note:
-            if hasattr(job, "version_mismatch_notified"):
-                job.version_mismatch_notified = True
-            if not self._tray_showed_finish_note:
-                QMessageBox.information(self, tr("jobs.version_mismatch_title"), note)
         if self.chk_auto_open.isChecked() and job.state in ("finished", "failed") and job.out_path.exists():
             self.open_result.emit(str(job.out_path))
         return note

@@ -269,8 +269,7 @@ def test_post_run_version_mismatch_notified_once_without_tray(qtbot, tmp_path: P
     note1 = panel.handle_job_finished(job)
     assert note1 is not None
     assert "7.0.0" in note1 and "6.1.1" in note1 and "ORCA 6" in note1
-    assert len(info_calls) == 1
-    assert "7.0.0" in info_calls[0][1] and "6.1.1" in info_calls[0][1]
+    assert info_calls == []          # no modal box: it would hold up the panel until closed
     assert len(statuses) == 1 and note1 in statuses[0]
     assert "7.0.0" in panel.table.item(0, 1).text() and "6.1.1" in panel.table.item(0, 1).text()
     assert not panel.lbl_version_note.isHidden()
@@ -279,7 +278,7 @@ def test_post_run_version_mismatch_notified_once_without_tray(qtbot, tmp_path: P
     # Calling the finish handler a second time does not show the notice again
     note2 = panel.handle_job_finished(job)
     assert note2 is None
-    assert len(info_calls) == 1
+    assert info_calls == []
     assert len(statuses) == 1
 
 
@@ -303,7 +302,7 @@ def test_post_run_version_mismatch_included_in_tray_notification(qtbot, tmp_path
 
         assert len(tray_msgs) == 1
         assert "7.0.0" in tray_msgs[0][1] and "6.1.1" in tray_msgs[0][1]
-        assert info_calls == []  # tray showed it, so no duplicate QMessageBox.information
+        assert info_calls == []  # never a modal box
     finally:
         win.jobs_panel._jobs = []
         tray.hide()
@@ -343,7 +342,6 @@ def test_all_new_version_warning_strings_exist_in_both_languages():
         "iss.orca7_syntax_on_orca6": {"words": "SmartSCF"},
         "jobs.orca7_on_6_title": {},
         "jobs.orca7_on_6_body": {"file": "a.inp", "words": "TightPNO/2026", "install": "ORCA 6", "version": "6.1.1"},
-        "jobs.version_mismatch_title": {},
         "jobs.version_mismatch": {"actual": "7.0.0", "install": "ORCA 6", "expected": "6.1.1"},
         "jobs.version_mismatch_short": {"actual": "7.0.0", "expected": "6.1.1"},
     }

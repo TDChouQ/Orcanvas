@@ -204,7 +204,8 @@ Orcanvas flags the main differences between ORCA 6 and ORCA 7 so results are not
 - **ORCA 6 target + ORCA-7-only syntax**: flags the ORCA 7 keywords in the dialog.
 - **Running an ORCA 7 input with an ORCA 6 installation**: asks for confirmation before starting.
 - **Version mismatch after a run**: shows a note if the output's ORCA version differs from the
-  installation's configured version.
+  installation's configured version: the job's row turns orange with the note, and the status bar and
+  the tray notification say it too; no dialog has to be closed.
 
 ### GPU acceleration (ORCA 7)
 

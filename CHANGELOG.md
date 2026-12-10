@@ -51,7 +51,8 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
 - **ORCA 6 / 7 version warnings**: in the setup dialog for ORCA 7 + BP86/P86 (energies differ from
   ORCA 6), ORCA 7 + IRC (different defaults), and ORCA-7-only syntax on an ORCA 6 target; a confirmation
   prompt before running an ORCA 7 input with an ORCA 6 installation; and a post-run note when the
-  output's ORCA version differs from the installation's.
+  output's ORCA version differs from the installation's (in the job list, the status bar and the tray
+  notification, without a dialog that would hold up the job list).
 - **Info panel**: shows the integral approximation (`RI-J`, `RIJCOSX`, `RI-JK`, …) and, for ORCA 7
   outputs, whether the GPU was used (`GPU: Yes` / `No`).
 - **ORCA 7 outputs and input syntax**: reads ORCA 7 IRC path summaries (cumulative displacement `SDispl.`
