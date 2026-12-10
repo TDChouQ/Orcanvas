@@ -343,7 +343,7 @@ def facts_from_text(text: str, path: str | Path = "") -> OutputFacts:
         f.cosx = bool(re.search(r"RIJ-COSX \(HFX calculated with COS-X\)\)?\s*\.+\s*on\b", text))
     f.gpu = (
         "SETTING UP GPU DATA" in text
-        or any(re.search(r"\busegpu\s+true\b", j.blocks.get("method", ""), re.I) for j in f.jobs)
+        or any(re.search(r"\busegpu\s+(?:true|1)\b", j.blocks.get("method", ""), re.I) for j in f.jobs)
     )
     for m in re.finditer(r"Your calculation utilizes the (auxiliary )?basis: ([^\s,]+),?\n((?:\s{2,}\S.*\n)*)", text):
         name = m.group(2)

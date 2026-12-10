@@ -257,7 +257,9 @@ def test_gpu_offered_for_checked_hand_typed_hybrids(method: str):
     assert not [i for i in issues if i.code == "rijk_exchange_unknown"]
 
 
-@pytest.mark.parametrize("method", ["wr2SCAN", "wB2PLYP", "wB2GP-PLYP", "wB88PP86", "wPBEPP86", "RSX-QIDH", "RSX-0DH"])
+@pytest.mark.parametrize("method", ["wr2SCAN", "wB2PLYP", "wB2GP-PLYP", "wB88PP86", "wPBEPP86", "RSX-QIDH", "RSX-0DH",
+                                    "wPr2SCAN50", "COACH", "SCS-wB88PP86", "SOS-wPBEPP86", "SCS/SOS-wB2PLYP",
+                                    "SCS-wB2GP-PLYP", "SCS-RSX-QIDH", "RI-wB2PLYP", "RI-RSX-QIDH", "RI-wB88PP86"])
 def test_gpu_refuses_hand_typed_range_separated_functionals(method: str):
     """ORCA 7.0.0 ran wr2SCAN and wB2PLYP on the GPU to the end, 7.6 and 3.5 Eh off (review E)."""
     assert gpu_errors(method, "7.0.0") == [("gpu_range_separated", {"method": method})]
@@ -269,6 +271,13 @@ def test_gpu_refuses_hand_typed_range_separated_functionals(method: str):
 def test_more_pure_functional_names_are_refused(method: str):
     spec = JobSpec(task="sp", method=method, basis="def2-SVP", integral="RI-JK", orca_version="7.0.0")
     assert any(i.level == "error" and i.code == "rijk_unsupported_method" for i in validate(spec, WATER))
+
+
+@pytest.mark.parametrize("method", ["PBE0", "B3LYP", "RI-MP2", "DLPNO-CCSD(T)", "RI-JK", "CAM", "LCAO"])
+def test_prefix_stripping_does_not_make_other_names_range_separated(method: str):
+    from orcanvas.inputgen.versions import is_range_separated
+
+    assert not is_range_separated(method)
 
 
 def test_text_mode_refuses_gpu_with_a_range_separated_hybrid():
@@ -527,3 +536,38 @@ def test_dialog_gpu_zh_cn_and_read_settings_from(qtbot, tmp_path: Path):
     assert _bang_words(txt).count("RI-JK") == 1
     assert txt.count('AUXJK "def2/JKsmall"') == 1
     assert txt.count("UseGPU true") == 1
+
+
+def _text(bang: str, method_block: str) -> str:
+    return (f"! {bang}\n%basis AUXJK \"def2/JKsmall\" end\n%method\n{method_block}\nend\n"
+            "* xyz 0 1\nO 0 0 0\nH 0 0 0.96\nH 0 0.93 -0.24\n*\n")
+
+
+def test_text_mode_gpu_checks_cover_usegpu_1_functional_keyword_and_unchecked_names():
+    """Review G: ORCA 7.0.0 takes UseGPU 1 and %method functional wB97X (both checked); COACH is
+    range-separated (5.95 Eh off on the GPU); unchecked names get a warning like in the form."""
+    from orcanvas.gui.dialogs.job_setup import manual_text_issues
+
+    def codes(text):
+        return [(i.level, i.code) for i in manual_text_issues(text, orca_version="7.0.0")]
+
+    assert ("error", "gpu_range_separated") in codes(_text("COACH def2-SVP RI-JK", "  UseGPU true"))
+    assert ("error", "gpu_range_separated") in codes(_text("wB97X-D4 def2-SVP RI-JK", "  UseGPU 1"))
+    assert ("error", "gpu_range_separated") in codes(_text("def2-SVP RI-JK", "  method dft\n  functional wB97X\n  UseGPU true"))
+    assert ("warning", "gpu_text_unverified") in codes(_text("MyHybrid def2-SVP RI-JK", "  UseGPU true"))
+    ok = codes(_text("PBE0 def2-SVP RI-JK", "  UseGPU 1"))
+    assert not [c for c in ok if c[1].startswith("gpu_")]
+    assert not [c for c in codes(_text("COACH def2-SVP RI-JK", "  UseGPU 0")) if c[1].startswith("gpu_")]
+    for lang in ("en", "zh_CN"):
+        set_language(lang)
+        assert "UseGPU" in tr("iss.gpu_text_unverified")
+    set_language("en")
+
+
+def test_usegpu_1_is_recognised_everywhere():
+    from orcanvas.inputgen.from_input import spec_from_input_text
+    from orcanvas.runtime.remote import input_uses_gpu
+
+    text = _text("PBE0 def2-SVP RI-JK", "  UseGPU 1")
+    assert input_uses_gpu(text) and not input_uses_gpu(_text("PBE0 def2-SVP RI-JK", "  UseGPU 0"))
+    assert spec_from_input_text(text).spec.use_gpu is True

@@ -280,7 +280,7 @@ def _stripped_body(b: Block, name: str) -> list[str]:
     return [ln.strip() for ln in _ATOM_LIST_RE.sub(canon, "\n".join(lines)).splitlines()]
 
 
-_USEGPU_TRUE_RE = re.compile(r"^usegpu\s+true$", re.IGNORECASE)
+_USEGPU_TRUE_RE = re.compile(r"^usegpu\s+(?:true|1)$", re.IGNORECASE)
 _AUXJK_RE = re.compile(r'^auxjk\s+(?:"([^"]+)"|\'([^\']+)\')$', re.IGNORECASE)
 
 

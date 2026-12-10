@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -126,12 +127,18 @@ def manual_text_issues(text: str, *, orca_version: str = "") -> list:
     from orcanvas.runtime.remote import input_uses_gpu
 
     if input_uses_gpu(text):
-        # a range-separated hybrid on the GPU ends normally with energies several Eh off
+        # a range-separated hybrid on the GPU ends normally with energies several Eh off; the method may
+        # also be named in %method (``functional wB97X`` works in ORCA 7.0.0)
+        from orcanvas.inputgen.builder import gpu_errors
+
         words = [w for ln in lines if ln.startswith("!") for w in ln[1:].split()]
-        for w in words:
-            if is_range_separated(w):
-                issues.append(Issue("error", "gpu_range_separated", {"method": w}))
-                break
+        words += re.findall(r"^\s*functional\s+(\S+)", "\n".join(lines), re.I | re.M)
+        bad = next((w for w in words if is_range_separated(w)), None)
+        if bad is not None:
+            issues.append(Issue("error", "gpu_range_separated", {"method": bad}))
+        elif not any(not gpu_errors(w, "7.0.0") for w in words):
+            # the form offers the GPU only for checked methods; here none of the words is one
+            issues.append(Issue("warning", "gpu_text_unverified"))
     issues.append(Issue("info", "manual_mode"))
     return issues
 

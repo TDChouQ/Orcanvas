@@ -167,8 +167,8 @@ RANGE_SEPARATED: frozenset[str] = frozenset({
 })
 #: name patterns of range-separated hybrids typed by hand; ORCA 7.0.0 prints "Exchange Range Separation ...
 #: Long Range" for wr2SCAN, wB2PLYP, wB2GP-PLYP, wB88PP86, wPBEPP86, RSX-QIDH and RSX-0DH (review E)
-_RANGE_SEPARATED_PREFIXES: tuple[str, ...] = ("WB97", "\u03a9B97", "CAM-", "LC-", "LRC-", "WR2SCAN", "WB2", "WB88",
-                                              "WPBE", "RSX-")
+_RANGE_SEPARATED_PREFIXES: tuple[str, ...] = ("WB97", "\u03a9B97", "CAM-", "LC-", "LRC-", "WR2SCAN", "WPR2SCAN",
+                                              "WB2", "WB88", "WPBE", "RSX-")
 RANGE_SEPARATED_EVIDENCE: str = (
     'manual §2.26.2 p.270 "Range-separated hybrid functionals can be configured with UseGPU true, '
     'however the energies are not correct."'
@@ -222,12 +222,25 @@ def available(key: str, major: int | None) -> bool:
     return m >= feat.since
 
 
+#: range-separated names that no prefix catches (ORCA 7.0.0: "Exchange Range Separation ... Long Range";
+#: COACH on the GPU came out 5.95 Eh off, review G)
+_RANGE_SEPARATED_NAMES: frozenset[str] = frozenset({"COACH"})
+#: spin-component scaling and RI/DLPNO in front of a double hybrid's name (SCS-wB2PLYP, DLPNO-wB2PLYP)
+_METHOD_PREFIXES: tuple[str, ...] = ("SCS-", "SOS-", "SCS/SOS-", "RI-", "DLPNO-")
+
+
 def is_range_separated(method: str) -> bool:
     """True when ``method`` is a range-separated hybrid functional (catalog or user-typed)."""
     up = method.strip().upper()
+    stripped = True
+    while up and stripped:
+        stripped = False
+        for p in _METHOD_PREFIXES:
+            if up.startswith(p) and len(up) > len(p):
+                up, stripped = up[len(p):], True
     if not up:
         return False
-    return up in RANGE_SEPARATED or up.startswith(_RANGE_SEPARATED_PREFIXES)
+    return up in RANGE_SEPARATED or up in _RANGE_SEPARATED_NAMES or up.startswith(_RANGE_SEPARATED_PREFIXES)
 
 
 def default_auxjk(basis: str) -> str:

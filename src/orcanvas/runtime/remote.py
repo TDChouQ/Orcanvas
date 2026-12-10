@@ -235,7 +235,8 @@ _PAL_BLOCK = re.compile(r"%pal\b.*?\bnprocs\s*=?\s*(\d+)", re.I | re.S)
 _PAL_KEYWORD = re.compile(r"^\s*!.*?\bPAL(\d+)\b", re.I | re.M)
 _MAXCORE = re.compile(r"^\s*%maxcore\s+(\d+)", re.I | re.M)
 _METHOD_BLOCK = re.compile(r"(?:^|\s)%method\b((?:(?!(?:^|\n)\s*%\w).)*?)\bend\b", re.I | re.S)
-_USEGPU_VAL = re.compile(r"\busegpu\s*=?\s*(true|false)\b", re.I)
+#: ORCA 7.0.0 takes ``UseGPU 1`` as on, too (checked: "SETTING UP GPU DATA" in the output)
+_USEGPU_VAL = re.compile(r"\busegpu\s*=?\s*(true|false|1|0)\b", re.I)
 _XYZFILE = re.compile(r"^\s*\*\s*(?:xyzfile|gzmtfile|pdbfile|molfile|sdffile)\s+-?\d+\s+\d+\s+(\S+)", re.I | re.M)
 _QUOTED = re.compile(r'"([^"\n]+)"')
 _WRITES = re.compile(r"\b(dump|%base|base)\b", re.I)
@@ -262,7 +263,7 @@ def input_uses_gpu(text: str) -> bool:
     for m in _METHOD_BLOCK.finditer(clean):
         val = False
         for um in _USEGPU_VAL.finditer(m.group(1)):
-            val = um.group(1).lower() == "true"
+            val = um.group(1).lower() in ("true", "1")
         if val:
             return True
     return False
