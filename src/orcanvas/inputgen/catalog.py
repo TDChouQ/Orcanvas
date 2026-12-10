@@ -68,6 +68,8 @@ NO_EXACT_EXCHANGE: frozenset[str] = frozenset({
     "B97M-V", "B97M-D3BJ", "B97M-D4", "RI-BP86", "RI-PBE",
     # accepted by ORCA 7.0.0 without exact exchange (review E, should-fix 5); BP is BP86's other name
     "BP", "HFS", "VWN3", "GLYP", "MPWLYP", "RPW86PBE", "PWP", "SCANFUNC",
+    # also accepted by ORCA 7.0.0 without exact exchange (review G; OPBE + RI-JK: "no AuxJ basis set")
+    "BNULL", "BVWN", "GP", "PW86PBE", "BPBE", "BPW", "OPBE", "LB94", "XHF",
 })
 
 #: Hybrid functionals outside :data:`METHODS` that were checked on ORCA 7.0.0's GPU path (upper case):

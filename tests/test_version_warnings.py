@@ -282,6 +282,30 @@ def test_post_run_version_mismatch_notified_once_without_tray(qtbot, tmp_path: P
     assert len(statuses) == 1
 
 
+def test_version_note_follows_the_job_that_finished_last(qtbot, tmp_path: Path):
+    """Review G: the note under the list stayed for the whole session; it now follows the job that
+    finished last (whichever row is selected), the orange row of the old job stays."""
+    set_language("en")
+    panel = JobsPanel()
+    qtbot.addWidget(panel)
+    panel.chk_auto_open.setChecked(False)
+    wrong = _make_finished_job(tmp_path, "first_wrong", expected_version="6.1.1", install_name="ORCA 6")
+    panel._jobs.insert(0, wrong)
+    note = panel.handle_job_finished(wrong)
+    assert note and panel.lbl_version_note.text() == f"first_wrong.inp: {note}"   # no row selected
+    right = _make_finished_job(tmp_path, "then_right", expected_version="7.0.0", install_name="ORCA 7")
+    panel._jobs.insert(0, right)
+    assert panel.handle_job_finished(right) is None
+    panel.table.clearSelection()
+    panel._update_buttons()
+    assert panel.lbl_version_note.isHidden()
+    panel.table.selectRow(1)                                 # the old job still explains itself
+    assert panel.lbl_version_note.text() == note
+    assert "6.1.1" in panel.table.item(1, 1).text()
+    panel.table.selectRow(0)
+    assert panel.lbl_version_note.isHidden()
+
+
 def test_post_run_version_mismatch_included_in_tray_notification(qtbot, tmp_path: Path, monkeypatch):
     set_language("en")
     win = MainWindow(settings=Settings(), settings_path=tmp_path / "s.json", restore_state=False)

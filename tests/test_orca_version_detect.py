@@ -210,3 +210,29 @@ def test_orbitals_tab_switches_tools_once_the_version_is_known(qtbot, tmp_path, 
     win.enable_version_detection(delay_ms=0)
     slow.release.set()
     assert _wait(qtbot, lambda: tool() == "/o700/orca_plot")
+
+
+def test_one_retry_chain_while_detection_runs(qtbot, tmp_path, monkeypatch):
+    """Review G: every call while the detector ran added another 200 ms timer; now there is one."""
+    from orcanvas.gui.main_window import MainWindow
+
+    slow = _SlowVersion({"/o700/orca": "7.0.0"})
+    monkeypatch.setattr(tools_mod, "orca_version", slow)
+    s = _one_install("/o700/orca")
+    win = MainWindow(settings=s, settings_path=tmp_path / "s.json", restore_state=False)
+    qtbot.addWidget(win)
+    win.enable_version_detection(delay_ms=0)
+    qtbot.waitUntil(lambda: slow.asked == ["/o700/orca"], timeout=3000)
+    retries = []
+    orig = win._retry_detect_versions
+    monkeypatch.setattr(win, "_retry_detect_versions", lambda: (retries.append(1), orig()))
+    for _ in range(5):                                # settings applied five times in a row
+        assert not win.detect_orca_versions()
+    assert win._detect_retry_pending
+    qtbot.wait(450)
+    slow.release.set()
+    assert _wait(qtbot, lambda: s.orca_installs[0].version == "7.0.0")
+    qtbot.wait(300)
+    assert not win._detect_retry_pending
+    # one chain: at most one retry per 200 ms, not five at a time
+    assert 1 <= len(retries) <= 4

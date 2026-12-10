@@ -14,7 +14,10 @@ configured installation (paths filled in automatically by the settings dialog st
 from __future__ import annotations
 
 from dataclasses import dataclass
+import ntpath
+import posixpath
 import re
+import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Iterable
 
@@ -58,10 +61,25 @@ def companion_config(orca_cfg: ToolConfig, tool_name: str) -> ToolConfig:
 
 
 def _norm(path: str, mode: str) -> str:
-    p = path.strip()
-    if mode != "wsl":
-        p = p.replace("/", "\\").lower()
+    """A path in a form two spellings of the same program share (review G): no quotes, ``..`` and
+    doubled separators resolved; a Windows path also case-insensitive and with ``.exe``. A path on Linux
+    or in WSL keeps its case (two names differing in case are two programs there)."""
+    p = path.strip().strip('"').strip("'").strip()
+    if not p:
+        return ""
+    if mode == "wsl" or not ("\\" in p or re.match(r"^[A-Za-z]:", p) or sys.platform == "win32"):
+        return posixpath.normpath(p)
+    p = ntpath.normpath(p.replace("/", "\\")).lower()
+    if not ntpath.splitext(p)[1]:
+        p += ".exe"
     return p
+
+
+def _same_distro(a: ToolConfig, b: ToolConfig) -> bool:
+    """Two WSL distributions differ only when both are named (empty means the default one, which
+    settings of older versions left empty for the tools)."""
+    da, db = a.distro.strip().lower(), b.distro.strip().lower()
+    return a.mode != "wsl" or not da or not db or da == db
 
 
 def _version_key(version: str) -> tuple[int, ...]:
@@ -120,7 +138,8 @@ def is_manual(settings, tool_name: str) -> bool:
         return False
     mine = _norm(cfg.path, cfg.mode)
     for orca in _orca_configs(settings):
-        if orca.mode == cfg.mode and _norm(derive_companion_tool_path(orca.path, tool_name, orca.mode), orca.mode) == mine:
+        if (orca.mode == cfg.mode and _same_distro(orca, cfg)
+                and _norm(derive_companion_tool_path(orca.path, tool_name, orca.mode), orca.mode) == mine):
             return False
     return True
 

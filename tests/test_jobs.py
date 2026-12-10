@@ -157,7 +157,9 @@ def test_wsl_job_really_runs_at_low_priority(tmp_path):
             if nice or job.poll() != "running":
                 break
             time.sleep(0.2)
-        if not nice and job.poll() != "running":
+        # skip only when the job really ran and ended too quickly; one that failed (wrong path, input
+        # refused) must fail the test (review G)
+        if not nice and job.poll() == "finished":
             pytest.skip("the ORCA job ended before its priority could be read")
         assert nice == "19"
     finally:

@@ -98,6 +98,11 @@ been tried natively on Windows or Linux.
     like a changed path.
   - `orca_vpot` runs in a temporary folder of its own, so it never touches `<name>.SHARKINP.tmp` of a
     job running in the result folder (orca_vpot deletes that file itself, even after success).
+  - Small ones: nine more pure functional names refused with RI-JK; the note under the job list
+    follows the job that finished last; companion paths compared without quotes, `..`, doubled
+    separators or a missing `.exe` (case kept on Linux and in WSL, another named WSL distribution is
+    another program); one detection retry at a time; the low-priority test skips only a job that
+    finished.
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 

@@ -122,6 +122,40 @@ def test_native_paths_compare_without_case_or_slash_differences():
     assert not is_manual(s, "orca_plot")
 
 
+@pytest.mark.parametrize("written", [r"D:\ORCA_6_1_1\orca_plot", r'"D:\ORCA_6_1_1\orca_plot.exe"',
+                                     r"D:\ORCA_6_1_1\sub\..\orca_plot.exe", "D://ORCA_6_1_1//orca_plot.exe"])
+def test_windows_spellings_of_the_same_program_are_automatic(written: str):
+    """Review G: no .exe, quotes, '..' and doubled slashes are the same program."""
+    inst = OrcaInstall(id="w", version="6.1.1", tool=ToolConfig(mode="native", path=r"D:\ORCA_6_1_1\orca.exe"))
+    s = Settings(orca_installs=[inst], default_orca="w")
+    s.tools["orca_plot"] = ToolConfig(mode="native", path=written)
+    assert not is_manual(s, "orca_plot")
+
+
+def test_wsl_spellings_distribution_and_case():
+    s = _settings(orca_plot=ToolConfig(mode="wsl", path="/home/user/apps//orca_7_0_0/./orca_plot", distro="Ubuntu"))
+    assert not is_manual(s, "orca_plot")
+    # another named distribution is another program, even at the same path
+    s = _settings(orca_plot=ToolConfig(mode="wsl", path="/home/user/apps/orca_7_0_0/orca_plot", distro="Debian"))
+    assert is_manual(s, "orca_plot")
+    # empty = default distribution (what older settings wrote for the tools): still automatic
+    s = _settings(orca_plot=ToolConfig(mode="wsl", path="/home/user/apps/orca_7_0_0/orca_plot"))
+    assert not is_manual(s, "orca_plot")
+    # case matters in WSL
+    s = _settings(orca_plot=ToolConfig(mode="wsl", path="/home/user/apps/ORCA_7_0_0/orca_plot", distro="Ubuntu"))
+    assert is_manual(s, "orca_plot")
+
+
+@pytest.mark.skipif(__import__("sys").platform == "win32", reason="Linux native paths")
+def test_linux_native_paths_keep_their_case():
+    inst = OrcaInstall(id="l", version="7.0.0", tool=ToolConfig(mode="native", path="/opt/orca/orca"))
+    s = Settings(orca_installs=[inst], default_orca="l")
+    s.tools["orca_plot"] = ToolConfig(mode="native", path="/opt/ORCA/orca_plot")
+    assert is_manual(s, "orca_plot")
+    s.tools["orca_plot"] = ToolConfig(mode="native", path="/opt//orca/orca_plot")
+    assert not is_manual(s, "orca_plot")
+
+
 def test_bare_orca_command_gives_bare_tool_names():
     """'orca' on the PATH (WSL or native) must not become './orca_plot' in the result folder."""
     from orcanvas.runtime.companion import derive_companion_tool_path

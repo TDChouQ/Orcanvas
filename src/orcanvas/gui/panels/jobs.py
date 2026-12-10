@@ -111,6 +111,9 @@ class JobsPanel(QWidget):
         self._handled_finished: set[int] = set()
         #: job id -> (actual_version, expected_version, translated_note)
         self._version_mismatches: dict[int, tuple[str, str, str]] = {}
+        #: the job that finished last: the note under the list follows it, so a mismatch fixed in the
+        #: settings stops showing once a job with the right version has finished (review G)
+        self._last_finished_id: int | None = None
         #: transient hand-off to AppTray during synchronous job_done emission
         self._active_finish_note: str = ""
         self._timer = QTimer(self)
@@ -310,9 +313,9 @@ class JobsPanel(QWidget):
         if mismatch is not None:
             self.lbl_version_note.setText(mismatch[2])
             self.lbl_version_note.setVisible(True)
-        elif self._version_mismatches:
-            # the latest mismatch stays in view whichever row is selected
-            last_id = next(reversed(self._version_mismatches))
+        elif self._last_finished_id in self._version_mismatches:
+            # the mismatch of the job that finished last stays in view whichever row is selected
+            last_id = self._last_finished_id
             name = next((j.inp_path.name for j in self._jobs if j.id == last_id), "")
             note = self._version_mismatches[last_id][2]
             self.lbl_version_note.setText(f"{name}: {note}" if name else note)
@@ -350,6 +353,8 @@ class JobsPanel(QWidget):
         if job.id in self._handled_finished or job.version_mismatch_notified:
             return None
         self._handled_finished.add(job.id)
+        if job.state in ("finished", "failed"):
+            self._last_finished_id = job.id
         note = self._check_version_mismatch(job)
         if _rebuild:
             self._rebuild_table()
@@ -386,6 +391,8 @@ class JobsPanel(QWidget):
                 finished.append(job)
         for job in finished:
             self._check_version_mismatch(job)
+            if job.state in ("finished", "failed"):
+                self._last_finished_id = job.id
         self._rebuild_table()
         for job in finished:
             self.handle_job_finished(job, _rebuild=False)

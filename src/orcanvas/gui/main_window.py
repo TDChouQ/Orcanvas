@@ -163,6 +163,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._version_detector.found.connect(self._on_versions_found)
         self._version_thread: threading.Thread | None = None
         self._version_tried: set[tuple[str, str, str, str]] = set()
+        self._detect_retry_pending = False
         #: versions detected this session, by installation configuration (see _fill_known_versions)
         self._versions_found: dict[tuple[str, str, str, str], str] = {}
 
@@ -1645,10 +1646,13 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         from orcanvas.runtime.orca_installs import needs_version
 
         if self._version_thread is not None and self._version_thread.is_alive():
-            if self._auto_detect_versions:          # e.g. called from its own result, before it ended
+            if self._auto_detect_versions and not self._detect_retry_pending:
+                # e.g. called from its own result, before it ended; one retry chain at a time, and none
+                # after the window is gone (the window is the timer's context)
                 from PySide6.QtCore import QTimer
 
-                QTimer.singleShot(200, self.detect_orca_versions)
+                self._detect_retry_pending = True
+                QTimer.singleShot(200, self, self._retry_detect_versions)
             return False
         todo = [i for i in self._settings.orca_installs
                 if needs_version(i) and self._install_key(i) not in self._version_tried]
@@ -1657,6 +1661,10 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._version_tried.update(self._install_key(i) for i in todo)
         self._version_thread = self._version_detector.start(todo)
         return True
+
+    def _retry_detect_versions(self) -> None:
+        self._detect_retry_pending = False
+        self.detect_orca_versions()
 
     def _on_versions_found(self, found: dict) -> None:
         changed = []

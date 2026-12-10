@@ -267,7 +267,8 @@ def test_gpu_refuses_hand_typed_range_separated_functionals(method: str):
     assert any(i.level == "error" and i.code == "gpu_range_separated" for i in validate(spec, WATER))
 
 
-@pytest.mark.parametrize("method", ["BP", "HFS", "VWN3", "GLYP", "MPWLYP", "RPW86PBE", "PWP", "SCANfunc"])
+@pytest.mark.parametrize("method", ["BP", "HFS", "VWN3", "GLYP", "MPWLYP", "RPW86PBE", "PWP", "SCANfunc",
+                                    "BNULL", "BVWN", "GP", "PW86PBE", "BPBE", "BPW", "OPBE", "LB94", "XHF"])
 def test_more_pure_functional_names_are_refused(method: str):
     spec = JobSpec(task="sp", method=method, basis="def2-SVP", integral="RI-JK", orca_version="7.0.0")
     assert any(i.level == "error" and i.code == "rijk_unsupported_method" for i in validate(spec, WATER))
