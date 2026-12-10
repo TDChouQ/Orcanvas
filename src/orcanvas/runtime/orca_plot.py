@@ -43,6 +43,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from orcanvas.io.cube import read_cube_header_shape
+from orcanvas.runtime.companion import gbw_version_mismatch
 from orcanvas.runtime.tools import (
     ToolCancelled,
     ToolConfig,
@@ -210,12 +211,20 @@ def probe_menu(cfg: ToolConfig, gbw: Path, *, timeout: float = _PROBE_TIMEOUT,
         # Even if an unknown version looped on EOF, the first block still holds its menu.
         if _extract_main_menu(exc.stdout):
             return parse_menu(exc.stdout)
+        if gbw_version_mismatch(exc.stdout + exc.stderr):
+            raise OrcaPlotError("gbw_version", _tail(exc.stdout + exc.stderr)) from exc
         raise OrcaPlotError("failed", str(exc)) from exc
     except OSError as exc:
         raise OrcaPlotError("failed", str(exc)) from exc
+    if gbw_version_mismatch(stdout + proc.stderr):
+        raise OrcaPlotError("gbw_version", _tail(stdout + proc.stderr))
     if not _extract_main_menu(stdout):
         return None
     return parse_menu(stdout)
+
+
+def _tail(text: str, n: int = 12) -> str:
+    return "\n".join(text.strip().splitlines()[-n:])
 
 
 def get_menu(cfg: ToolConfig, gbw: Path, *, timeout: float = _PROBE_TIMEOUT,
@@ -350,6 +359,10 @@ def _run_plot(cfg: ToolConfig, g: Path, make_answers: Callable[[Mapping[str, int
             raise OrcaPlotError("failed", str(exc)) from exc
         except OSError as exc:
             raise OrcaPlotError("failed", str(exc)) from exc
+        if gbw_version_mismatch(proc.stdout + proc.stderr):
+            if out.is_file():
+                out.unlink()
+            raise OrcaPlotError("gbw_version", _tail(proc.stdout + proc.stderr))
         changed = menu_mismatch(proc.stdout)
         if changed:                          # another orca_plot version: never keep what it made
             if out.is_file():
@@ -489,6 +502,8 @@ def esp_on_points(cfg: ToolConfig, gbw: str | Path, points_angstrom, *, timeout:
     except OSError as exc:
         raise OrcaPlotError("failed", str(exc)) from exc
     try:
+        if gbw_version_mismatch(proc.stdout + proc.stderr):
+            raise OrcaPlotError("gbw_version", _tail(proc.stdout + proc.stderr))
         rows = ofile.read_text(encoding="latin-1").split()
         n = int(rows[0])
         values = np.array(rows[1:1 + 4 * n], dtype=np.float64).reshape(n, 4)[:, 3]

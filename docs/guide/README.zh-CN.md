@@ -20,7 +20,7 @@ Orcanvas 在 ORCA 6.1.1 和 7.0.0 上测试过（7.0.0 目前只在 Windows 的 
 | WSL | *WSL*，发行版（如 `Ubuntu`），Linux 路径（如 `/home/me/orca_6_1_1/orca`），需要的话再填环境初始化命令，如 `source ~/env/orca.sh`（Open MPI 路径、xtb 的 `XTBEXE`） |
 | Linux | *Linux 本机*，完整路径和环境初始化命令 |
 
-**测试** 按钮会运行一次 ORCA 并显示版本号。可以同时添加多个 ORCA 安装（比如把 ORCA 6.1 和 7.0 放在一起按需选用，见第 6 节）。`orca_plot`、`orca_vpot`、`orca_2mkl` 同样设置（它们和 `orca` 在同一目录），用来生成轨道和密度的 cube。
+**测试** 按钮会运行一次 ORCA 并显示版本号。可以同时添加多个 ORCA 安装（比如把 ORCA 6.1 和 7.0 放在一起按需选用，见第 6 节）。`orca_plot`、`orca_vpot`、`orca_2mkl` 用来生成轨道和密度的 cube，一般不用填：Orcanvas 按输出文件的 ORCA 版本，从对应那套 ORCA 安装的目录里取（ORCA 6.1 的 `orca_plot` 读不了 ORCA 7.0 的 `.gbw`，反过来可以）。只有程序放在别处时才需要手动填写，填了就对所有文件都用它。
 
 ## 2. 看结果
 
@@ -115,7 +115,7 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 - **过渡态搜索（DHS，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**提供 **过渡态搜索（DHS）**（`DHS-TS` 与 `%dhs product`，可选 `OptimizeInitials true`），共用 NEB 的产物结构选择器；完成后建议在过渡态结构上再算一次频率（`Freq`）确认虚频。
 - **溶剂化自由能（`GSOLV`，ORCA 7）**：目标版本为 ORCA 7 且使用 `CPCM`（单点、`Opt` 或 `Opt + Freq`，不含 SMD、`%cpcm`、TD-DFT、多尺度或 XTB）时，**计算设置**在溶剂旁提供 **溶剂化自由能（GSOLV，ORCA 7）** 复选框；输出里的 `SOLVATION FREE ENERGY (GSOLV)` 块会被解析并在**信息**面板以 Eh 和 kcal/mol 显示。
 - **SURFF 力场（`SURFF` / `L-Opt`，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**的方法列表提供 `SURFF`（支持单点能和 `L-Opt` 结构优化，固定拓扑，无基组/色散/溶剂），并可选 **从 .mol 文件读取成键拓扑（`* MolFile`）** 写出同名 `.mol` 文件；输出不含坐标块时会自动回退读取同目录的 `.xyz` / `_trj.xyz`。
-- **`orca_plot`**：轨道、电子密度和 TD-DFT 差分/跃迁密度同时支持 ORCA 6.1 和 7.0。ORCA 7 调整了交互菜单编号，Orcanvas 会先读取菜单再按实际编号作答。
+- **`orca_plot`**：轨道、电子密度和 TD-DFT 差分/跃迁密度同时支持 ORCA 6.1 和 7.0。ORCA 7 调整了交互菜单编号，Orcanvas 会先读取菜单再按实际编号作答。`orca_plot`、`orca_vpot` 取自与输出文件 ORCA 版本相同的那套安装；如果读不了别的版本写的 `.gbw`，轨道页会说明是哪两个版本不匹配。
 
 ### 版本差异提醒
 

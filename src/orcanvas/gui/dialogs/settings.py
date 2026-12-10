@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Callable, Sequence
 
 from PySide6.QtCore import Qt, QThread, Signal
@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 from orcanvas import orca_versions
 from orcanvas.gui.i18n import tr
 from orcanvas.gui.icons import make_icon
+from orcanvas.runtime.companion import derive_companion_tool_path
 from orcanvas.runtime.orca_installs import OrcaInstall
 from orcanvas.runtime.settings import DEFAULT_BACKGROUND_COLOR, Settings
 from orcanvas.runtime.tools import (
@@ -50,19 +51,6 @@ _TOOL_SPECS: tuple[tuple[str, str, str], ...] = (
     ("orca_vpot", "orca_vpot", "/home/<user>/orca_6_1_1/orca_vpot"),
     ("orca_2mkl", "orca_2mkl", "/home/<user>/orca_6_1_1/orca_2mkl"),
 )
-
-
-def derive_companion_tool_path(orca_path: str, tool_name: str, mode: str) -> str:
-    """Derive ``orca_plot`` / ``orca_vpot`` / ``orca_2mkl`` path in the same folder as ``orca_path``."""
-    raw = orca_path.strip()
-    if not raw:
-        return ""
-    if mode == "wsl":
-        parent = str(PurePosixPath(raw).parent)
-        return f"{parent.rstrip('/')}/{tool_name}"
-    p = Path(raw)
-    suffix = p.suffix if p.suffix.lower() == ".exe" else ""
-    return str(p.parent / f"{tool_name}{suffix}")
 
 
 def _translated_check_with_version(cfg: ToolConfig, with_version: bool = False) -> tuple[bool, str, str]:
@@ -525,6 +513,10 @@ class SettingsDialog(QDialog):
         tools_layout.addWidget(self.orca_section)
 
         # Companion tools
+        self.lbl_companion_note = QLabel(tr("settings.companion_auto_note"))
+        self.lbl_companion_note.setWordWrap(True)
+        self.lbl_companion_note.setStyleSheet("color: #475569;")
+        tools_layout.addWidget(self.lbl_companion_note)
         for key, title, wsl_ph in _TOOL_SPECS[1:]:
             grp = _ToolConfigGroup(
                 key,

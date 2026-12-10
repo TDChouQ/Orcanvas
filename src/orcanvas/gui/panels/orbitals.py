@@ -130,6 +130,10 @@ class OrbitalsPanel(QWidget):
         self._cube_label = ""
         self._tool = ToolConfig()
         self._vpot = ToolConfig()
+        #: picks (orca_plot, orca_vpot) for the ORCA version of the output on screen (None: fixed tools)
+        self._resolver = None
+        #: ORCA version of the orca_plot in use ("" = unknown, e.g. a path set by hand)
+        self._tool_version = ""
         self._esp_mesh = None
         self._worker: _PlotWorker | None = None
         self._busy = False
@@ -331,10 +335,34 @@ class OrbitalsPanel(QWidget):
 
     # ------------------------------------------------------------------ public API
     def set_tool_config(self, cfg: ToolConfig, vpot: ToolConfig | None = None) -> None:
+        """Use these tools for every file (no per-version choice)."""
+        self._resolver = None
+        self._tool_version = ""
         self._tool = cfg
         if vpot is not None:
             self._vpot = vpot
         self._update_plot_button()
+
+    def set_tool_resolver(self, resolver) -> None:
+        """``resolver(output_version)`` returns ``(orca_plot, orca_vpot)`` as
+        :class:`orcanvas.runtime.companion.ResolvedTool`: the tools of the ORCA that wrote the file."""
+        self._resolver = resolver
+        self._refresh_tools()
+        self._update_plot_button()
+
+    def _output_version(self) -> str:
+        result = self._doc.result if self._doc is not None else None
+        return (getattr(result, "version", None) or "").strip()
+
+    def _refresh_tools(self) -> None:
+        if self._resolver is None:
+            return
+        plot, vpot = self._resolver(self._output_version() or None)
+        self._tool, self._vpot = plot.cfg, vpot.cfg
+        self._tool_version = plot.version
+        tip = tr("orb.tool_tip", path=plot.cfg.path, v=plot.version or tr("orb.tool_version_unknown")) \
+            if plot.cfg.path.strip() else ""
+        self.btn_plot.setToolTip(tip)
 
     def plot_esp(self) -> bool:
         """Electron density surface (ρ = 0.001) coloured by the electrostatic potential."""
@@ -390,6 +418,7 @@ class OrbitalsPanel(QWidget):
         self._fill_orbital_files()
         self._fill_table()
         self._fill_states()
+        self._refresh_tools()
         self._update_plot_button()
         if cube is not None:
             self.show_cube(cube, doc.path.name)
@@ -628,6 +657,11 @@ class OrbitalsPanel(QWidget):
         self._busy = False
         self.btn_cancel_plot.setVisible(False)
         self._update_plot_button()
+        if code == "gbw_version":
+            unknown = tr("orb.tool_version_unknown")
+            self.lbl_orb_status.setText(tr("orb.err.gbw_version", gbw=self._output_version() or unknown,
+                                           tool=self._tool_version or unknown))
+            return
         msg = tr(f"orb.err.{code}")
         self.lbl_orb_status.setText(msg + (f"\n{detail}" if detail else ""))
 

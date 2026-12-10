@@ -63,7 +63,10 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   paper; describes `RI-JK` with its JK auxiliary basis reference, `EnGrad` tasks and GPU runs, and adds
   a note when ORCA 6 and 7 outputs are mixed (P86 changed in ORCA 7).
 - **`orca_plot`**: reads the interactive menu before running orbitals, densities and TD-DFT densities,
-  so both ORCA 6.1 and ORCA 7.0 (which renumbered its menu) work.
+  so both ORCA 6.1 and ORCA 7.0 (which renumbered its menu) work. `orca_plot` and `orca_vpot` are now
+  taken from the configured ORCA installation that matches the output's version (ORCA 6.1.1's tools
+  cannot read an ORCA 7.0.0 `.gbw`), unless a path elsewhere is set by hand; a `.gbw` from another
+  version gets a clear message instead of "OUT OF MEMORY ERROR".
 
 ### Fixed
 - RI-MP2 with `def2-QZVP` now writes `def2-QZVPP/C` instead of `def2-QZVP/C` (which does not exist in

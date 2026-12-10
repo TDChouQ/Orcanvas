@@ -66,10 +66,10 @@ from orcanvas.io.registry import Document, load_file
 from orcanvas.io.structure_formats import is_periodic_target, write_structure
 from orcanvas.io.textenc import read_text
 from orcanvas.io.xyz import write_xyz
+from orcanvas.runtime.companion import resolve_plot_tools
 from orcanvas.runtime.orca_installs import major_of
 from orcanvas.runtime.resources import machine_resources
 from orcanvas.runtime.settings import Settings
-from orcanvas.runtime.tools import ToolConfig
 
 logger = logging.getLogger("orcanvas")
 
@@ -1558,15 +1558,8 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self.orbitals_panel.index_base = settings.atom_index_base
         self.spectrum_panel.nmr.set_atom_index_base(settings.atom_index_base)
         self.spectrum_panel.nmr.set_references(settings.nmr_references)
-        plot_cfg = settings.tools.get("orca_plot", ToolConfig())
-        vpot_cfg = settings.tools.get("orca_vpot", ToolConfig())
-        if not vpot_cfg.path.strip() and plot_cfg.path.strip():
-            from orcanvas.gui.dialogs.settings import derive_companion_tool_path
-
-            vpot_cfg = ToolConfig(mode=plot_cfg.mode, path=derive_companion_tool_path(plot_cfg.path, "orca_vpot",
-                                                                                      plot_cfg.mode),
-                                  distro=plot_cfg.distro, env_setup=plot_cfg.env_setup, mount_root=plot_cfg.mount_root)
-        self.orbitals_panel.set_tool_config(plot_cfg, vpot_cfg)
+        # orca_plot / orca_vpot of the ORCA that wrote the file on screen (6.1.1's cannot read 7.0.0 files)
+        self.orbitals_panel.set_tool_resolver(lambda ver, s=settings: resolve_plot_tools(s, ver))
         if save:
             self._save_settings_silent()
 

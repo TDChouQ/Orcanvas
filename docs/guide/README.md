@@ -24,7 +24,10 @@ Looking at results needs no setup at all; ORCA is only needed to run inputs.
 
 The **Test** button runs ORCA once and shows its version. You can add more than one ORCA installation
 (for instance ORCA 6.1 and 7.0 side by side; see section 6). `orca_plot`, `orca_vpot` and `orca_2mkl`
-are set the same way (they are next to `orca`); they make orbital and density cubes.
+make orbital and density cubes. They usually need no setting: Orcanvas takes them from the folder of
+the installation that matches the output file's ORCA version (ORCA 6.1's `orca_plot` cannot read an
+ORCA 7.0 `.gbw`; the other way round works). Enter a path only when they live somewhere else; that
+program is then used for every file.
 
 ## 2. Reading a result
 
@@ -188,6 +191,8 @@ the default.
   `.xyz` / `_trj.xyz` files.
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
+  `orca_plot` and `orca_vpot` come from the installation matching the output's ORCA version; when they
+  cannot read a `.gbw` from another version, the Orbitals tab says which versions do not match.
 
 ### Version-difference warnings
 
