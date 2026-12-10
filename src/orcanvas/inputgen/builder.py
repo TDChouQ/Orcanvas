@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import re
-import tempfile
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from orcanvas.core.molecule import Molecule
 from orcanvas.inputgen.blocks import Block, split_blocks
@@ -851,14 +849,11 @@ def _xyz_text(mol: Molecule, comment: str) -> str:
     return "\n".join(rows) + "\n"
 
 
-def _mol_text(mol: Molecule, name: str) -> str:
-    """Serialize ``mol`` as an MDL Molfile (``.mol``) via :func:`write_structure`."""
-    from orcanvas.io.structure_formats import write_structure
+def _mol_text(mol: Molecule) -> str:
+    """``mol`` as an MDL Molfile (V2000), bonds as Orcanvas perceives them."""
+    from orcanvas.io.structure_formats import mol_block
 
-    with tempfile.TemporaryDirectory() as tmp:
-        dest = Path(tmp) / name
-        write_structure(dest, [mol])
-        return dest.read_text(encoding="utf-8")
+    return mol_block(mol)
 
 
 def auxiliary_files(spec: JobSpec, stem: str, mol: Molecule | None = None) -> dict[str, str]:
@@ -870,7 +865,7 @@ def auxiliary_files(spec: JobSpec, stem: str, mol: Molecule | None = None) -> di
     if fu:
         out[followup_name(stem)] = fu
     if _molfile_active(spec) and mol is not None and mol.natoms > 0:
-        out[names["mol"]] = _mol_text(mol, names["mol"])
+        out[names["mol"]] = _mol_text(mol)
     if spec.task in ("neb_ts", "neb_ci"):
         if spec.neb_product is not None:
             out[names["product"]] = _xyz_text(spec.neb_product, "NEB end point (product), written by Orcanvas")
