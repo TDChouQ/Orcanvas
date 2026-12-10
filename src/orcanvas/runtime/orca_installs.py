@@ -69,6 +69,12 @@ class OrcaInstall:
         return cls(id=inst_id, name=name, tool=tool, version=version)
 
 
+def install_key(inst: OrcaInstall) -> tuple[str, str, str, str]:
+    """What decides an installation's version: run mode, path, WSL distribution and environment command."""
+    t = inst.tool
+    return (t.mode, t.path.strip(), t.distro.strip(), t.env_setup.strip())
+
+
 def needs_version(inst: OrcaInstall) -> bool:
     """True when ``inst`` has a path but no detected version (e.g. settings migrated from 0.6)."""
     return bool(inst.tool.path.strip()) and not inst.version.strip()

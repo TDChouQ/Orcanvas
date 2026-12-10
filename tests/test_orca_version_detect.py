@@ -129,3 +129,84 @@ def test_detection_message_in_both_languages():
 def test_app_turns_detection_on():
     text = (Path(__file__).parents[1] / "src" / "orcanvas" / "app.py").read_text(encoding="utf-8")
     assert "win.enable_version_detection()" in text
+
+
+# ------------------------------------------------------------------ settings changed while detecting (review E)
+class _SlowVersion:
+    """Stand-in for orca_version: blocks until released, answers by path."""
+
+    def __init__(self, answers):
+        import threading
+
+        self.answers = answers
+        self.release = threading.Event()
+        self.asked = []
+
+    def __call__(self, cfg, timeout=30.0):
+        self.asked.append(cfg.path)
+        self.release.wait(5)
+        return self.answers.get(cfg.path)
+
+
+def _one_install(path):
+    return Settings(orca_installs=[OrcaInstall(id="x", name="ORCA", tool=ToolConfig(path=path))], default_orca="x")
+
+
+def test_answer_for_an_old_path_is_not_written_to_a_changed_entry(qtbot, tmp_path, monkeypatch):
+    slow = _SlowVersion({"/o611/orca": "6.1.1", "/o700/orca": "7.0.0"})
+    monkeypatch.setattr(tools_mod, "orca_version", slow)
+    from orcanvas.gui.main_window import MainWindow
+
+    s = _one_install("/o611/orca")
+    win = MainWindow(settings=s, settings_path=tmp_path / "s.json", restore_state=False)
+    qtbot.addWidget(win)
+    win.enable_version_detection(delay_ms=0)
+    qtbot.waitUntil(lambda: slow.asked == ["/o611/orca"], timeout=3000)
+    changed = _one_install("/o700/orca")              # the user points the same entry at ORCA 7
+    win.apply_settings(changed, save=True)
+    slow.release.set()
+    assert _wait(qtbot, lambda: changed.orca_installs[0].version == "7.0.0")
+    assert slow.asked == ["/o611/orca", "/o700/orca"]
+
+
+def test_dialog_writing_back_an_old_copy_gets_the_detected_version(qtbot, tmp_path, monkeypatch):
+    slow = _SlowVersion({"/o611/orca": "6.1.1"})
+    monkeypatch.setattr(tools_mod, "orca_version", slow)
+    from orcanvas.gui.main_window import MainWindow
+
+    s = _one_install("/o611/orca")
+    win = MainWindow(settings=s, settings_path=tmp_path / "s.json", restore_state=False)
+    qtbot.addWidget(win)
+    stale = Settings.from_dict(s.to_dict())           # what a settings dialog opened now would return
+    win.enable_version_detection(delay_ms=0)
+    slow.release.set()
+    assert _wait(qtbot, lambda: s.orca_installs[0].version == "6.1.1")
+    win.apply_settings(stale, save=True)              # dialog closed with OK after detection ended
+    assert stale.orca_installs[0].version == "6.1.1"
+    assert slow.asked == ["/o611/orca"]              # not asked again
+
+
+def test_orbitals_tab_switches_tools_once_the_version_is_known(qtbot, tmp_path, monkeypatch):
+    import shutil
+
+    from orcanvas.gui.main_window import MainWindow
+
+    slow = _SlowVersion({"/o700/orca": "7.0.0"})
+    monkeypatch.setattr(tools_mod, "orca_version", slow)
+    s = Settings(orca_installs=[
+        OrcaInstall(id="a", name="ORCA 6.1.1", version="6.1.1", tool=ToolConfig(path="/o611/orca")),
+        OrcaInstall(id="b", name="ORCA 7", tool=ToolConfig(path="/o700/orca")),
+    ], default_orca="a")
+    out = tmp_path / "h7.out"
+    shutil.copy(Path(__file__).parent / "data" / "orca700" / "h2o_optfreq.out", out)
+    out.with_suffix(".gbw").write_bytes(b"x")
+    win = MainWindow(settings=s, settings_path=tmp_path / "s.json", restore_state=False)
+    qtbot.addWidget(win)
+    assert win.load_document(out, show_error_dialog=False)
+    def tool():                                       # native paths come back with backslashes on Windows
+        return win.orbitals_panel._tool.path.replace("\\", "/")
+
+    assert tool() == "/o611/orca_plot"                 # 7 not known yet: the default
+    win.enable_version_detection(delay_ms=0)
+    slow.release.set()
+    assert _wait(qtbot, lambda: tool() == "/o700/orca_plot")

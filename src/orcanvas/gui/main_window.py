@@ -115,12 +115,14 @@ class _VersionDetector(QObject):
     found = Signal(dict)
 
     def start(self, installs) -> threading.Thread:
-        from orcanvas.runtime.orca_installs import OrcaInstall, detect_missing_versions
+        """Emits ``found({install id: (version, install key at detection time)})``."""
+        from orcanvas.runtime.orca_installs import OrcaInstall, detect_missing_versions, install_key
 
         snapshot = [OrcaInstall.from_dict(i.to_dict()) for i in installs]
+        keys = {i.id: install_key(i) for i in snapshot}
 
         def work() -> None:
-            result = detect_missing_versions(snapshot)
+            result = {k: (v, keys[k]) for k, v in detect_missing_versions(snapshot).items()}
             try:
                 self.found.emit(result)
             except RuntimeError:          # the window (and this object) is already gone
@@ -161,6 +163,8 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._version_detector.found.connect(self._on_versions_found)
         self._version_thread: threading.Thread | None = None
         self._version_tried: set[tuple[str, str, str, str]] = set()
+        #: versions detected this session, by installation configuration (see _fill_known_versions)
+        self._versions_found: dict[tuple[str, str, str, str], str] = {}
 
         self.setWindowTitle(tr("app.window_title"))
         self.setWindowIcon(make_app_icon())
@@ -1592,6 +1596,8 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self.spectrum_panel.nmr.set_references(settings.nmr_references)
         # orca_plot / orca_vpot of the ORCA that wrote the file on screen (6.1.1's cannot read 7.0.0 files)
         self.orbitals_panel.set_tool_resolver(lambda ver, s=settings: resolve_plot_tools(s, ver))
+        if self._fill_known_versions():
+            self.orbitals_panel.refresh_tools()
         if save:
             self._save_settings_silent()
         if self._auto_detect_versions:
@@ -1616,8 +1622,21 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
 
     @staticmethod
     def _install_key(inst) -> tuple[str, str, str, str]:
-        t = inst.tool
-        return (t.mode, t.path.strip(), t.distro.strip(), t.env_setup.strip())
+        from orcanvas.runtime.orca_installs import install_key
+
+        return install_key(inst)
+
+    def _fill_known_versions(self) -> bool:
+        """Give installations without a version the one detected earlier for the same configuration
+        (the settings dialog, open while detection ran, writes its older copy back). True if any."""
+        filled = False
+        for inst in self._settings.orca_installs:
+            if not inst.version.strip():
+                ver = self._versions_found.get(self._install_key(inst), "")
+                if ver:
+                    inst.version = ver
+                    filled = True
+        return filled
 
     def detect_orca_versions(self) -> bool:
         """Start detecting the versions of ORCA installations that have none (settings migrated
@@ -1626,6 +1645,10 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         from orcanvas.runtime.orca_installs import needs_version
 
         if self._version_thread is not None and self._version_thread.is_alive():
+            if self._auto_detect_versions:          # e.g. called from its own result, before it ended
+                from PySide6.QtCore import QTimer
+
+                QTimer.singleShot(200, self.detect_orca_versions)
             return False
         todo = [i for i in self._settings.orca_installs
                 if needs_version(i) and self._install_key(i) not in self._version_tried]
@@ -1637,14 +1660,21 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
 
     def _on_versions_found(self, found: dict) -> None:
         changed = []
-        for inst_id, ver in found.items():
+        for inst_id, (ver, key) in found.items():
+            self._versions_found[key] = ver
             inst = self._settings.orca_install(inst_id)
-            if inst is not None and not inst.version.strip():
-                inst.version = ver
-                name = inst.name.strip() or tr("settings.orca.unnamed")
-                changed.append(name if ver in name else f"{name} {ver}")
+            if inst is None or inst.version.strip():
+                continue
+            if self._install_key(inst) != key:
+                # the entry was changed while ORCA was asked: that answer is not its version
+                self._version_tried.discard(self._install_key(inst))
+                continue
+            inst.version = ver
+            name = inst.name.strip() or tr("settings.orca.unnamed")
+            changed.append(name if ver in name else f"{name} {ver}")
         if changed:
             self._save_settings_silent()
+            self.orbitals_panel.refresh_tools()       # the file on screen may now get other tools
             self.statusBar().showMessage(tr("app.orca_version_detected", what=", ".join(changed)), 8000)
         # an installation added while this ran is picked up now
         if self._auto_detect_versions:

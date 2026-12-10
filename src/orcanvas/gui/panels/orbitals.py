@@ -352,6 +352,11 @@ class OrbitalsPanel(QWidget):
         self._refresh_tools()
         self._update_plot_button()
 
+    def refresh_tools(self) -> None:
+        """Choose the tools again for the file on screen (e.g. after an ORCA version was detected)."""
+        self._refresh_tools()
+        self._update_plot_button()
+
     def _output_version(self) -> str:
         result = self._doc.result if self._doc is not None else None
         return (getattr(result, "version", None) or "").strip()
