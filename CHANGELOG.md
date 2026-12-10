@@ -28,7 +28,8 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   M062X (GPU and CPU RI-JK agree to 1e-11 Eh).
 - **ORCA 7 SCF solver choice** in **Calculation Setup**: **SCF solver** (`Default (LeanSCF)`, `SmartSCF`,
   `SmartSCF(AH)`), enabled only when targeting ORCA 7, with `.inp` read-back and `SMARTSCF CONVERGED`
-  output reading.
+  output reading; its note says to compare energies with the default solver at `TightSCF` (they can
+  differ by 3e-5 Eh at the default convergence).
 - **Integral approximation (`RI-JK`)** in **Calculation Setup**: **Integral approximation**
   (`Default` / `RI-JK`) with **AuxJK basis** on CPU as well as GPU, for methods with exact exchange,
   allowing analytic frequencies with `RI-JK` on ORCA 7 (blocked on ORCA 6) and `.inp` read-back.

@@ -193,7 +193,8 @@ the default.
   and `L-Opt` geometry optimisations (fixed topology, no basis/dispersion/solvent) with an optional **Read
   bonds from a .mol file** (`* MolFile`) checkbox; outputs without coordinate blocks fall back to sibling
   `.xyz` / `_trj.xyz` files. SCF convergence, SCF solver, integral approximation, grid and optimisation
-  criteria are greyed out (a force field has no SCF). An `L-Opt` can only fix atoms: ORCA 7.0.0 refuses
+  criteria are greyed out and set back to their defaults, and the GPU box is unticked (a force field has no
+  SCF); switching to another method does not bring the old choices back. An `L-Opt` can only fix atoms: ORCA 7.0.0 refuses
   bond, angle and dihedral constraints ("Non Cartesian constraint found").
 - **`orca_plot`**: orbitals, densities and TD-DFT densities work with both ORCA 6.1 and 7.0. ORCA 7
   renumbered its interactive menu; Orcanvas reads the menu first instead of assuming fixed item numbers.
@@ -236,7 +237,8 @@ Limits to keep in mind:
   CPU; the Info panel then reports `GPU: No`.
 - **Checked**: caffeine PBE0/def2-SVP on the GPU gives the same energy as the hand-written reference
   input (within `1e-9 Eh`); water with `HF`, `B3LYP`, `PBE0`, `TPSSh` and `M062X` gives the same energy
-  on the GPU as with RI-JK on the CPU (within `1e-11 Eh`).
+  on the GPU as with RI-JK on the CPU (within `1e-11 Eh`); open shells were tried once only (OH radical,
+  B3LYP: `7e-8 Eh`, within the default SCF convergence).
 - **Cluster job scripts**: when the input contains `UseGPU true`, Orcanvas requests one GPU automatically
   — Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"`. For Tianhe the GPU
   directive is not known; add it yourself under **Extra directives**.

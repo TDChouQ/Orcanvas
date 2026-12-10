@@ -494,3 +494,23 @@ def test_dialog_greys_out_scf_settings_for_surff(qtbot, tmp_path):
     dlg.combo_method.setCurrentText("B3LYP")
     assert dlg.combo_scf.isEnabled() and dlg.combo_grid.isEnabled() and dlg.combo_integral.isEnabled()
     assert dlg.combo_scf.toolTip() == ""
+
+
+def test_gpu_then_surff_then_back_keeps_controls_and_input_consistent(qtbot, tmp_path):
+    """Review E ran this sequence as a script (r3); kept here as a test, with the tooltips coming back."""
+    dlg = _make_dialog(tmp_path, WATER, version="7.0.0")
+    qtbot.addWidget(dlg)
+    tips = {c: c.toolTip() for c in (dlg.combo_auxjk, dlg.combo_optconv)}
+    dlg.combo_method.setCurrentText("PBE0")
+    dlg.chk_use_gpu.setChecked(True)
+    assert "UseGPU true" in dlg.preview.toPlainText()
+    dlg.combo_method.setCurrentText("SURFF")
+    dlg.combo_task.setCurrentIndex(dlg.combo_task.findData("opt"))
+    assert not dlg.chk_use_gpu.isChecked() and not dlg.chk_use_gpu.isEnabled()
+    text = dlg.preview.toPlainText()
+    assert "UseGPU" not in text and "AUXJK" not in text.upper() and _bang_words(text) == ["SURFF", "L-Opt"]
+    dlg.combo_method.setCurrentText("PBE0")
+    assert dlg.chk_use_gpu.isEnabled() and dlg.combo_integral.isEnabled()
+    assert "SURFF" not in dlg.preview.toPlainText()
+    for combo, tip in tips.items():
+        assert combo.toolTip() == tip

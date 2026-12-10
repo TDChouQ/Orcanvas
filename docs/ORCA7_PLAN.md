@@ -80,6 +80,16 @@ been tried natively on Windows or Linux.
   - SURFF: SCF settings greyed out and left out of the input; bond/angle/dihedral constraints refused
     (L-Opt only takes fixed atoms).
   - The post-run version mismatch no longer opens a modal dialog.
+- [x] **Second review fixes**:
+  - A "different ORCA version" warning stops a plot only when the tool really fails: ORCA 7.0.0's
+    `orca_plot` reads 6.1.1 files despite the warning; `orca_vpot` needs the same version, and the
+    `<name>.SHARKINP.tmp` a failed one leaves is removed.
+  - The GPU only for checked methods: hand-typed range-separated hybrids (`wr2SCAN`, `wB2PLYP`, …) ran to
+    the end on the GPU 3.5–7.6 Eh off; six hand-typed hybrids were checked and are allowed.
+  - `orca_plot` / `orca_vpot` / `orca_2mkl` paths stay empty (automatic); paths older versions filled in
+    are emptied on reading the settings.
+  - The post-run version note survives opening the result; detected versions are only written to the
+    configuration they were detected for, and survive a settings dialog that was open meanwhile.
 - [x] **User documentation**: updated `CHANGELOG.md`, `README.md`, `README.zh-CN.md`,
   `docs/guide/README.md`, `docs/guide/README.zh-CN.md`, and screenshots.
 

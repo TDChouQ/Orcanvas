@@ -114,7 +114,7 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 - **DLPNO 精度**：选择 DLPNO 方法时，**计算设置**提供 **DLPNO 精度**（`默认（NormalPNO）`、`LoosePNO`、`NormalPNO`、`TightPNO`，以及仅限 ORCA 7 闭壳层的 `NormalPNO/2026`、`TightPNO/2026`，耗时约为标准预设的 2–4 倍）。
 - **过渡态搜索（DHS，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**提供 **过渡态搜索（DHS）**（`DHS-TS` 与 `%dhs product`，可选 `OptimizeInitials true`），共用 NEB 的产物结构选择器；完成后建议在过渡态结构上再算一次频率（`Freq`）确认虚频。
 - **溶剂化自由能（`GSOLV`，ORCA 7）**：目标版本为 ORCA 7 且使用 `CPCM`（单点、`Opt` 或 `Opt + Freq`，不含 SMD、`%cpcm`、TD-DFT、多尺度或 XTB）时，**计算设置**在溶剂旁提供 **溶剂化自由能（GSOLV，ORCA 7）** 复选框；输出里的 `SOLVATION FREE ENERGY (GSOLV)` 块会被解析并在**信息**面板以 Eh 和 kcal/mol 显示。
-- **SURFF 力场（`SURFF` / `L-Opt`，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**的方法列表提供 `SURFF`（支持单点能和 `L-Opt` 结构优化，固定拓扑，无基组/色散/溶剂），并可选 **从 .mol 文件读取成键拓扑（`* MolFile`）** 写出同名 `.mol` 文件；输出不含坐标块时会自动回退读取同目录的 `.xyz` / `_trj.xyz`。选 SURFF 后 SCF 收敛、SCF 求解器、积分近似、积分格点和优化收敛都会变灰（力场没有 SCF）；`L-Opt` 只能固定原子坐标，不能固定键长、键角或二面角（ORCA 7.0.0 会报 "Non Cartesian constraint found" 并退出）。
+- **SURFF 力场（`SURFF` / `L-Opt`，ORCA 7）**：目标版本为 ORCA 7 时，**计算设置**的方法列表提供 `SURFF`（支持单点能和 `L-Opt` 结构优化，固定拓扑，无基组/色散/溶剂），并可选 **从 .mol 文件读取成键拓扑（`* MolFile`）** 写出同名 `.mol` 文件；输出不含坐标块时会自动回退读取同目录的 `.xyz` / `_trj.xyz`。选 SURFF 后 SCF 收敛、SCF 求解器、积分近似、积分格点和优化收敛都会变灰并恢复默认，GPU 也会取消勾选（力场没有 SCF），切回别的方法时不会恢复原来的选择；`L-Opt` 只能固定原子坐标，不能固定键长、键角或二面角（ORCA 7.0.0 会报 "Non Cartesian constraint found" 并退出）。
 - **`orca_plot`**：轨道、电子密度和 TD-DFT 差分/跃迁密度同时支持 ORCA 6.1 和 7.0。ORCA 7 调整了交互菜单编号，Orcanvas 会先读取菜单再按实际编号作答。`orca_plot`、`orca_vpot` 取自与输出文件 ORCA 版本相同的那套安装；如果读不了别的版本写的 `.gbw`，轨道页会说明是哪两个版本不匹配。
 
 ### 版本差异提醒
@@ -138,7 +138,7 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 - **不开放的情形**：ORCA 6 不可选；范围分离杂化泛函（`wB97X-D4`、`wB97M-V`、`CAM-B3LYP`、`wB97X-3c`，ORCA 手册指出它们在 GPU 上给出的能量不对）不可选；不含精确（HF）交换的方法也不可选：`PBE`、`BP86`、`r2SCAN`、`TPSS` 等纯泛函（ORCA 7.0.0 会关掉 RI-JK 然后报错退出）、"3c" 复合方法、双杂化、电子相关方法和 xtb。手动输入的方法只有核实过的（`B3PW91`、`M06`、`PW6B95`、`BHandHLYP`、`TPSS0`、`r2SCAN0`）才能用 GPU，其他名字一律不开放：范围分离泛函（比如 `wr2SCAN`、`wB2PLYP`）在 GPU 上会正常结束但能量错几个 Eh，ORCA 不报错。不用 GPU 时，不认识的方法选 RI-JK 只给提醒。实测水分子上 `wB97X-D4` 在 GPU 上的能量偏低 6 Eh。
 - **加速范围与显存**：只有 RI-J/K 积分在 GPU 上计算，其余部分仍用 CPU 核心；显存大小限制了能算的体系规模。
 - **需要带 GPU 支持编译的 ORCA 7**：纯 CPU 版 ORCA 7 会忽略 `UseGPU true` 并退回 CPU 计算，此时信息页会显示 `GPU：否`。
-- **已验证**：咖啡因 `PBE0/def2-SVP` 的 GPU 计算能量与手写参考输入一致（差值在 `1e-9 Eh` 以内）；水分子用 `HF`、`B3LYP`、`PBE0`、`TPSSh`、`M062X` 时，GPU 与 CPU 上 RI-JK 的能量一致（差值在 `1e-11 Eh` 以内）。
+- **已验证**：咖啡因 `PBE0/def2-SVP` 的 GPU 计算能量与手写参考输入一致（差值在 `1e-9 Eh` 以内）；水分子用 `HF`、`B3LYP`、`PBE0`、`TPSSh`、`M062X` 时，GPU 与 CPU 上 RI-JK 的能量一致（差值在 `1e-11 Eh` 以内）；开壳层只测过 OH 自由基（B3LYP），差 `7e-8 Eh`，在默认 SCF 收敛范围内。
 - **集群作业脚本**：提交的输入包含 `UseGPU true` 时，作业脚本会自动申请 1 张 GPU：Slurm 写 `--gres=gpu:1`，PBS Pro 写 `ngpus=1`，Torque 写 `gpus=1`，LSF 写 `-gpu "num=1"`。天河的 GPU 申请语法暂未确定，需自行加到 **附加指令** 中。
 
 ## 7. 接下来

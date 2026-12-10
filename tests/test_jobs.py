@@ -151,7 +151,14 @@ def test_wsl_job_really_runs_at_low_priority(tmp_path):
             time.sleep(0.1)
         sid = job.pid_file.read_text().strip()
         wsl = ["wsl.exe", *(["-d", cfg.distro] if cfg.distro else []), "--exec", "ps", "-o", "ni=", "-p", sid]
-        nice = subprocess.run(wsl, capture_output=True, text=True, timeout=20).stdout.strip()
+        nice = ""
+        for _ in range(5):            # the small job can end before ps looks (it did on an idle machine)
+            nice = subprocess.run(wsl, capture_output=True, text=True, timeout=20).stdout.strip()
+            if nice or job.poll() != "running":
+                break
+            time.sleep(0.2)
+        if not nice and job.poll() != "running":
+            pytest.skip("the ORCA job ended before its priority could be read")
         assert nice == "19"
     finally:
         job.cancel()

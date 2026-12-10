@@ -643,6 +643,9 @@ class JobSetupDialog(QDialog):
         root.addLayout(btns)
 
         self._constraints: list[Constraint] = list(spec.constraints)
+        #: tooltips the SURFF rule replaces and gives back (the dynamic ones are set again on each refresh)
+        self._base_tooltips = {id(c): c.toolTip() for c in (self.combo_scf, self.combo_scf_solver, self.combo_integral,
+                                                              self.combo_grid, self.combo_optconv, self.combo_auxjk)}
         self._load_spec(spec)
 
         for w in (self.combo_task, self.combo_pno_preset, self.combo_disp, self.combo_solv, self.combo_scf,
@@ -1213,7 +1216,7 @@ class JobSetupDialog(QDialog):
                 combo.setEnabled(False)
                 combo.setToolTip(tr("job.surff_no_scf_tip"))
             elif combo.toolTip() == tr("job.surff_no_scf_tip"):
-                combo.setToolTip("")
+                combo.setToolTip(self._base_tooltips.get(id(combo), ""))
         # the others are enabled or not by the rules above (and the task, for the optimisation criteria)
         self.combo_scf.setEnabled(not surff_on)
         self.combo_grid.setEnabled(not surff_on)
