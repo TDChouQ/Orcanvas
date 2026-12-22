@@ -107,16 +107,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # File dialogs
         "dialog.open_title": "打开量子化学文件",
         "dialog.open_filter": (
-            "支持的全部文件 (*.out *.log *.hess *.xyz *.allxyz *.inp *.gjf *.com *.mol *.sdf *.mol2 *.pdb *.cif *.vasp POSCAR* CONTCAR* *.cube *.cub);;"
+            "支持的全部文件 (*.out *.log *.hess *.xyz *.allxyz *.inp *.gjf *.com *.mol *.sdf *.mol2 *.pdb *.cif *.vasp POSCAR* CONTCAR* *.cube *.cub *.molden *.molden.input *.fchk *.fch);;"
             "ORCA 输出 (*.out *.log);;"
             "ORCA Hessian (*.hess);;"
             "XYZ 结构/轨迹 (*.xyz *.allxyz);;"
             "ORCA 输入 (*.inp);;"
+            "Gaussian 输出 (*.log *.out *.fchk *.fch);;"
             "Gaussian 输入 (*.gjf *.com);;"
             "MDL Molfile / SD (*.mol *.sdf);;"
             "Tripos Mol2 (*.mol2);;"
             "PDB (*.pdb *.ent);;"
             "周期性结构 CIF / VASP (*.cif *.vasp POSCAR* CONTCAR*);;"
+            "Molden 轨道文件 (*.molden *.molden.input);;"
             "Cube 体数据 (*.cube *.cub);;"
             "所有文件 (*)"
         ),
@@ -450,16 +452,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # File dialogs
         "dialog.open_title": "Open Quantum Chemistry File",
         "dialog.open_filter": (
-            "All Supported Files (*.out *.log *.hess *.xyz *.allxyz *.inp *.gjf *.com *.mol *.sdf *.mol2 *.pdb *.cif *.vasp POSCAR* CONTCAR* *.cube *.cub);;"
+            "All Supported Files (*.out *.log *.hess *.xyz *.allxyz *.inp *.gjf *.com *.mol *.sdf *.mol2 *.pdb *.cif *.vasp POSCAR* CONTCAR* *.cube *.cub *.molden *.molden.input *.fchk *.fch);;"
             "ORCA Output (*.out *.log);;"
             "ORCA Hessian (*.hess);;"
             "XYZ Structure/Trajectory (*.xyz *.allxyz);;"
             "ORCA Input (*.inp);;"
+            "Gaussian Output (*.log *.out *.fchk *.fch);;"
             "Gaussian Input (*.gjf *.com);;"
             "MDL Molfile / SD (*.mol *.sdf);;"
             "Tripos Mol2 (*.mol2);;"
             "PDB (*.pdb *.ent);;"
             "Periodic CIF / VASP (*.cif *.vasp POSCAR* CONTCAR*);;"
+            "Molden Orbitals (*.molden *.molden.input);;"
             "Cube Volume Data (*.cube *.cub);;"
             "All Files (*)"
         ),
@@ -704,12 +708,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
 
 def _merge_extra() -> None:
     from orcanvas.gui import (strings_build, strings_export, strings_extra, strings_jobs, strings_orbitals,
-                              strings_struct, strings_symmetry, strings_cube,
+                              strings_struct, strings_symmetry, strings_cube, strings_files,
                               strings_library, strings_methods, strings_remote, strings_support, strings_thermo)
 
     for module in (strings_extra, strings_jobs, strings_struct, strings_orbitals, strings_build, strings_export,
                    strings_symmetry, strings_cube, strings_library, strings_remote, strings_thermo, strings_methods,
-                   strings_support):
+                   strings_support, strings_files):
         for lang, table in module.EXTRA.items():
             TRANSLATIONS.setdefault(lang, {}).update(table)
 

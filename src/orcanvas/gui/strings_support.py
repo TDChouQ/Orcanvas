@@ -29,6 +29,17 @@ EXTRA: dict[str, dict[str, str]] = {
         "graphics.use_software": "改用软件渲染并重新启动",
         "graphics.problem_soft": "已经在用软件渲染，三维视图仍然没有正常画出来。请在“帮助 → 显卡与诊断信息”里"
                                  "复制信息，到 GitHub 上报告这个问题。",
+        "menu.help.updates": "检查新版本…",
+        "update.title": "检查新版本",
+        "update.asking": "正在询问 GitHub…",
+        "update.available": "Orcanvas {v} 已发布",
+        "update.available_long": "Orcanvas {v} 已发布，你用的是 {now}。",
+        "update.current": "你用的 {now} 已经是最新版本。",
+        "update.failed": "没有连上 GitHub，不知道有没有新版本。可以直接打开发布页面看看。",
+        "update.open": "打开发布页面",
+        "update.skip": "跳过这个版本",
+        "settings.check_updates": "启动时检查有没有新版本（每天最多一次）",
+        "settings.check_updates_tip": "只向 GitHub 查询最新版本号，不发送任何个人信息，也不会自动下载或安装。连不上时不提示。",
         "settings.software_gl": "用软件渲染画三维视图（三维视图黑屏时打开，重启后生效）",
     },
     "en": {
@@ -61,6 +72,19 @@ EXTRA: dict[str, dict[str, str]] = {
         "graphics.use_software": "Use Software Rendering and Restart",
         "graphics.problem_soft": "Software rendering is on, but the 3-D view is still not drawn correctly. Please copy "
                                  "the information under Help → Graphics and Diagnostics and report it on GitHub.",
+        "menu.help.updates": "Check for Updates…",
+        "update.title": "Check for Updates",
+        "update.asking": "Asking GitHub…",
+        "update.available": "Orcanvas {v} is available",
+        "update.available_long": "Orcanvas {v} is available; you have {now}.",
+        "update.current": "You have the latest version ({now}).",
+        "update.failed": "GitHub could not be reached, so it is not known whether there is a newer version. "
+                         "You can open the release page yourself.",
+        "update.open": "Release page",
+        "update.skip": "Skip this version",
+        "settings.check_updates": "Look for a new version at start (at most once a day)",
+        "settings.check_updates_tip": "Only asks GitHub for the latest version number. No personal data is sent and "
+                                      "nothing is downloaded or installed. No message when GitHub is not reachable.",
         "settings.software_gl": "Draw the 3-D view with software rendering (if it stays black; needs a restart)",
     },
 }

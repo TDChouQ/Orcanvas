@@ -37,6 +37,9 @@ foreach ($d in @("qml", "translations")) {
     $p = Join-Path $app "_internal\PySide6\$d"
     if (Test-Path $p) { Remove-Item $p -Recurse -Force }
 }
+# VTK is half of the package: keep only what Orcanvas uses (list: packaging\vtk_modules.txt)
+& $py packaging\slim_vtk.py $app
+if ($LASTEXITCODE -ne 0) { throw "slimming VTK failed" }
 # licences, documents and examples next to the program
 Copy-Item LICENSE, packaging\THIRD_PARTY_LICENSES.md, README.md, README.zh-CN.md, CHANGELOG.md $app
 & $py packaging\collect_licenses.py $app

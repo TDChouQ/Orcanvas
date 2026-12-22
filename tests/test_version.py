@@ -55,7 +55,7 @@ def test_help_menu(qtbot, tmp_path, monkeypatch):
     win = MainWindow(settings=Settings(), settings_path=tmp_path / "s.json", restore_state=False)
     qtbot.addWidget(win)
     texts = [a.text() for a in win.menuBar().actions()[-1].menu().actions()]
-    assert len([t for t in texts if t]) == 6
+    assert len([t for t in texts if t]) == 7
     win.report_issue()
     win.open_guide()
     assert opened[0] == orcanvas.__url__ + "/issues" and opened[1].startswith(orcanvas.__url__)

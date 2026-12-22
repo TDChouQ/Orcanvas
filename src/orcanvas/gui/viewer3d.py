@@ -65,6 +65,31 @@ REBOND_MAX_ATOMS = 3000
 _BOND_SPACING = {"ball_and_stick": 0.085, "stick": 0.105, "wireframe": 0.07}
 
 
+HBOND_COLOR = "#0891b2"
+CONTACT_COLOR = "#b45309"
+
+
+def _dashed_tubes(start: np.ndarray, end: np.ndarray, dash: float = 0.13, gap: float = 0.11, radius: float = 0.035):
+    """Dashed lines from ``start`` to ``end`` ((n, 3) each) as one mesh of short tubes (VTK's OpenGL 3
+    renderer has no line stipple); each line begins and ends with a full dash."""
+    import pyvista as pv
+
+    pts = []
+    for a, b in zip(start, end):
+        length = float(np.linalg.norm(b - a))
+        if length < 1e-6:
+            continue
+        n = max(2, int(round((length + gap) / (dash + gap))))
+        period = (length + gap) / n
+        t = np.arange(n) * period / length
+        w = (period - gap) / length
+        pts.append(np.stack([a + t[:, None] * (b - a), a + (t + w)[:, None] * (b - a)], axis=1).reshape(-1, 3))
+    points = np.concatenate(pts)
+    m = len(points) // 2
+    lines = np.column_stack([np.full(m, 2), np.arange(m) * 2, np.arange(m) * 2 + 1]).ravel()
+    return pv.PolyData(points, lines=lines).tube(radius=radius, n_sides=8, capping=True)
+
+
 class Viewer3D(QWidget):
     """3D molecular viewer widget wrapping ``pyvistaqt.QtInteractor``."""
 
@@ -110,6 +135,13 @@ class Viewer3D(QWidget):
         self._place_mode = False
         self._drag_mode = False
         self._drag: dict | None = None
+        #: dashed lines between atoms that are not bonded (View → Weak Interactions)
+        self._show_hbonds = False
+        self._show_contacts = False
+        self._show_contact_distances = False
+        self._contact_finder = None
+        self._contact_bonds: list | None = None
+        self._n_contacts = (0, 0)
         self._scalar_bar_titles: list[str] = []
         self._colorbar_spec: ColorbarSpec | None = None
         self._depth_peeling = False
@@ -344,6 +376,8 @@ class Viewer3D(QWidget):
             self._partial_bond_batch.update(self._coords)
         if self._multi_bond_batch is not None:
             self._multi_bond_batch.update(self._coords)
+        if self._show_hbonds or self._show_contacts:
+            self._rebuild_contacts()
 
         if self._selected_atoms:
             self._rebuild_highlights()
@@ -809,6 +843,7 @@ class Viewer3D(QWidget):
         self._remove_actor_ref("_arrow_actor")
         self._remove_named_actor("atom_labels")
         self._remove_named_actor("measure_labels")
+        self._remove_contacts()
 
     def _remove_actor_ref(self, attr_name: str) -> None:
         actor = getattr(self, attr_name, None)
@@ -965,6 +1000,7 @@ class Viewer3D(QWidget):
         self._rebuild_atom_labels()
         self._rebuild_arrows()
         self._rebuild_cell()
+        self._rebuild_contacts()
 
         # Only switch when the projection actually changes: pyvista's disable_parallel_projection()
         # re-derives the camera distance from parallel_scale, which pulls a perspective camera in
@@ -980,6 +1016,68 @@ class Viewer3D(QWidget):
         else:
             self.plotter.reset_camera_clipping_range()
             self.plotter.render()
+
+    # ------------------------------------------------------------------ weak interactions
+    #: more atoms than this: contacts are not searched (every pair is looked at)
+    CONTACT_MAX_ATOMS = 6000
+
+    def set_contacts(self, *, hbonds: bool | None = None, contacts: bool | None = None,
+                     distances: bool | None = None) -> None:
+        """Dashed lines for hydrogen bonds and for contacts below the van der Waals distance."""
+        if hbonds is not None:
+            self._show_hbonds = bool(hbonds)
+        if contacts is not None:
+            self._show_contacts = bool(contacts)
+        if distances is not None:
+            self._show_contact_distances = bool(distances)
+        self._rebuild_contacts()
+        self.plotter.render()
+
+    @property
+    def contact_counts(self) -> tuple[int, int]:
+        """(hydrogen bonds, other contacts) drawn at the moment."""
+        return self._n_contacts
+
+    def _remove_contacts(self) -> None:
+        for name in ("hbond_lines", "contact_lines", "contact_labels"):
+            self._remove_named_actor(name)
+        self._n_contacts = (0, 0)
+
+    def _rebuild_contacts(self) -> None:
+        self._remove_contacts()
+        mol = self._molecule
+        if mol is None or not (self._show_hbonds or self._show_contacts) or mol.natoms > self.CONTACT_MAX_ATOMS:
+            return
+        from orcanvas.core.contacts import ContactFinder
+
+        if self._contact_finder is None or self._contact_bonds is not self._bonds or \
+                self._contact_finder.symbols != mol.symbols:
+            self._contact_finder = ContactFinder(mol.symbols, self._bonds)
+            self._contact_bonds = self._bonds
+        vis = self._visible_atom_mask()
+        found = self._contact_finder.hydrogen_bonds(self._coords)
+        hb = []
+        for b in found if self._show_hbonds else ():
+            if vis[b.hydrogen]:
+                hb.append((b.hydrogen, b.acceptor, b.distance))
+            else:                                       # hydrogens hidden: from the donor atom
+                hb.append((b.donor, b.acceptor,
+                           float(np.linalg.norm(self._coords[b.donor] - self._coords[b.acceptor]))))
+        other = [c for c in self._contact_finder.close_contacts(self._coords, skip=found if self._show_hbonds else ())
+                 if vis[c[0]] and vis[c[1]]] if self._show_contacts else []
+        self._n_contacts = (len(hb), len(other))
+        for name, pairs, color in (("hbond_lines", hb, HBOND_COLOR), ("contact_lines", other, CONTACT_COLOR)):
+            if pairs:
+                ij = np.array([p[:2] for p in pairs], dtype=np.int64)
+                mesh = _dashed_tubes(self._coords[ij[:, 0]], self._coords[ij[:, 1]])
+                self.plotter.add_mesh(mesh, color=color, name=name, pickable=False, reset_camera=False, render=False,
+                                      smooth_shading=False, ambient=0.45, specular=0.0)
+        if self._show_contact_distances and (hb or other):
+            pairs = hb + other
+            mid = np.array([(self._coords[i] + self._coords[j]) / 2 for i, j, _d in pairs])
+            self.plotter.add_point_labels(mid, [f"{d:.2f}" for *_ij, d in pairs], name="contact_labels", font_size=12,
+                                          text_color=self._contrast_text_color(), shape=None, show_points=False,
+                                          always_visible=True, render=False)
 
     show_cell: bool = True
 

@@ -29,6 +29,7 @@ from orcanvas import orca_versions
 from orcanvas.core.units import HARTREE_TO_EV, convert_energy
 from orcanvas.gui.i18n import tr
 from orcanvas.gui.strings_extra import translate_error, translate_note
+from orcanvas.io.orca_types import CHARGE_SETS
 from orcanvas.io.registry import Document
 
 
@@ -255,7 +256,7 @@ class InfoPanel(QWidget):
         self._add_summary_row("info.file", doc.path.name, plain_lines=plain_lines, tooltip=str(doc.path))
 
         if res is not None and res.version:
-            self._add_summary_row("info.version", f"ORCA {res.version}", plain_lines=plain_lines)
+            self._add_summary_row("info.version", f"{res.program} {res.version}".strip(), plain_lines=plain_lines)
 
         if res is not None and res.keywords:
             kw_str = " ".join(res.keywords)
@@ -265,7 +266,8 @@ class InfoPanel(QWidget):
         if res is not None and res.integral_approx:
             self._add_summary_row("info.integral", tr(f"info.integral.{res.integral_approx}"),
                                   plain_lines=plain_lines)
-        if res is not None and (res.uses_gpu or (orca_versions.major(res.version) or 0) >= 7):
+        if res is not None and res.program == "ORCA" and \
+                (res.uses_gpu or (orca_versions.major(res.version) or 0) >= 7):
             self._add_summary_row("info.gpu", tr("info.gpu.yes" if res.uses_gpu else "info.gpu.no"),
                                   plain_lines=plain_lines)
 
@@ -397,13 +399,14 @@ class InfoPanel(QWidget):
             if res.run_time_s is not None:
                 self._add_summary_row("info.runtime", format_runtime(res.run_time_s), plain_lines=plain_lines)
 
-            term_txt = tr("info.status_normal") if res.terminated_normally else tr("info.status_abnormal")
-            self._add_summary_row(
-                "info.termination",
-                term_txt,
-                plain_lines=plain_lines,
-                highlight_red=not res.terminated_normally,
-            )
+            if res.states_end:
+                term_txt = tr("info.status_normal") if res.terminated_normally else tr("info.status_abnormal")
+                self._add_summary_row(
+                    "info.termination",
+                    term_txt,
+                    plain_lines=plain_lines,
+                    highlight_red=not res.terminated_normally,
+                )
 
         # Warnings & notes
         all_warnings: list[str] = []
@@ -441,7 +444,8 @@ class InfoPanel(QWidget):
             has_mull_s = res is not None and res.mulliken_spins is not None and len(res.mulliken_spins) == n
             has_loew_q = res is not None and res.loewdin_charges is not None and len(res.loewdin_charges) == n
             has_loew_s = res is not None and res.loewdin_spins is not None and len(res.loewdin_spins) == n
-            has_hirsh = res is not None and res.hirshfeld_charges is not None and len(res.hirshfeld_charges) == n
+            more = [(tr(f"info.col.{key}_q"), q) for key in ("hirshfeld", "natural", "esp")
+                    if res is not None and (q := getattr(res, CHARGE_SETS[key])) is not None and len(q) == n]
 
             headers = [
                 tr("info.col.index"),
@@ -458,8 +462,7 @@ class InfoPanel(QWidget):
                 headers.append(tr("info.col.loewdin_q"))
             if has_loew_s:
                 headers.append(tr("info.col.loewdin_spin"))
-            if has_hirsh:
-                headers.append(tr("info.col.hirshfeld_q"))
+            headers += [title for title, _q in more]
 
             self.atom_table.setColumnCount(len(headers))
             self.atom_table.setHorizontalHeaderLabels(headers)
@@ -481,8 +484,7 @@ class InfoPanel(QWidget):
                     row_vals.append(f"{res.loewdin_charges[i]:+.4f}")
                 if has_loew_s and res is not None and res.loewdin_spins is not None:
                     row_vals.append(f"{res.loewdin_spins[i]:+.4f}")
-                if has_hirsh and res is not None and res.hirshfeld_charges is not None:
-                    row_vals.append(f"{res.hirshfeld_charges[i]:+.4f}")
+                row_vals += [f"{q[i]:+.4f}" for _title, q in more]
 
                 for col, text in enumerate(row_vals):
                     item = QTableWidgetItem(text)
@@ -495,6 +497,11 @@ class InfoPanel(QWidget):
             hdr = self.atom_table.horizontalHeader()
             hdr.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
             hdr.setStretchLastSection(True)
+            # the style's cell margins are not counted: the coordinates came out as "0.00..."
+            width = self.atom_table.fontMetrics().horizontalAdvance("-000.0000") + 20
+            for col in (2, 3, 4):
+                hdr.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
+                self.atom_table.setColumnWidth(col, width)
         finally:
             self._syncing_selection = False
 

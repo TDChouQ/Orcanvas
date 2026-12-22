@@ -12,6 +12,25 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
 - **Graphics and Diagnostics** page: versions, graphics card, OpenGL and screens as text to copy into a report.
 - **Error reports**: an unexpected error opens a window with the full report (folder and user names removed) to
   copy or to open as a filled-in GitHub issue. Nothing is sent automatically.
+- **Gaussian results**: `.log` / `.out` (energies, optimisation, frequencies, relaxed and rigid scans, IRC, TD-DFT,
+  NMR, charges, thermochemistry, reasons for a failed run) and formatted checkpoint files `.fchk` (orbitals and
+  densities). A `.fchk` with the same name next to a `.log` is used for its orbitals. Checked with Gaussian 16.
+- **Molden files** (`.molden`, `.molden.input`): orbitals and densities, computed by Orcanvas without `orca_plot`,
+  up to i functions.
+- **NBO results** in ORCA and Gaussian outputs: natural charges and spins, and **Tools → NBO Analysis** with the
+  donor–acceptor interactions E(2) and the natural bond orbitals (filter, highlight in the 3-D view, CSV).
+  Checked with NBO 3.1 in Gaussian 16; the NBO 6/7 layout is taken from the ORCA manual only.
+- **Hydrogen bonds and close contacts** as dashed lines, with distances (**View → Weak Interactions**).
+- **New-version notice**: at most once a day Orcanvas asks GitHub for the latest version number; it downloads and
+  installs nothing. Can be switched off in the settings; **Help → Check for Updates** asks at once.
+- `--plot homo|lumo|N|eldens|spindens|esp` together with `--screenshot` draws a surface from the command line.
+- `ORCANVAS_CONFIG_DIR` names another folder for the settings and the log.
+
+### Changed
+- The Windows package leaves out the VTK libraries Orcanvas never loads (zip about 30 MB smaller).
+
+### Fixed
+- `orca_plot` could not be started in WSL when the program was given a relative path to the output.
 
 ## 0.7.0 (2026-12)
 

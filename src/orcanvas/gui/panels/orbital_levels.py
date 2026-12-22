@@ -126,7 +126,7 @@ class OrbitalLevelsWidget(QWidget):
                         (OCC_COLOR if lv.occupied else VIRT_COLOR), lw=3.2 if hl else 2.0, solid_capstyle="butt")
                 tag = "HOMO" if lv.index == homo else "LUMO" if lv.index == lumo else None
                 if tag:
-                    ax.text(c * 1.6 + 1.05, lv.energy_ev, f"{tag} ({lv.index})", va="center", fontsize=8)
+                    ax.text(c * 1.6 + 1.05, lv.energy_ev, f"{tag} ({lv.index + orb.first_number})", va="center", fontsize=8)
             if homo is not None and lumo is not None:
                 eh, el = float(en[homo]) * HARTREE_TO_EV, float(en[lumo]) * HARTREE_TO_EV
                 x = c * 1.6 + 0.5

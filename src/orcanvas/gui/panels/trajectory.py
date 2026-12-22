@@ -461,6 +461,8 @@ class TrajectoryPanel(QWidget):
                     return tr("traj.xlabel_scan_angle", atoms=atoms_str)
                 if kind_low == "dihedral":
                     return tr("traj.xlabel_scan_dihedral", atoms=atoms_str)
+            if sp is not None and sp.kind:
+                return sp.kind
             return tr("traj.xlabel_scan")
         return tr("traj.xlabel_step")
 
@@ -519,7 +521,7 @@ class TrajectoryPanel(QWidget):
         atoms = "-".join(str(a + self._atom_index_base) for a in sp.atoms)
         key = {"bond": "traj.xlabel_scan_bond", "angle": "traj.xlabel_scan_angle",
                "dihedral": "traj.xlabel_scan_dihedral"}.get(sp.kind.lower())
-        return tr(key, atoms=atoms) if key else atoms
+        return tr(key, atoms=atoms) if key else atoms or sp.kind        # rigid Gaussian scan: name of the variable
 
     def _plot_scan2d(self, coords: np.ndarray, energies: np.ndarray) -> None:
         """Contour map of a 2-D relaxed surface scan; the current point is marked."""

@@ -64,6 +64,7 @@ from orcanvas.gui.panels.trajectory import TrajectoryPanel
 from orcanvas.gui.panels.vibrations import VibrationsPanel
 from orcanvas.gui.viewer3d import DISPLAY_STYLES, LABEL_MODES, Viewer3D
 from orcanvas.inputgen.versions import needs_orca7
+from orcanvas.io.orca_types import CHARGE_SETS
 from orcanvas.io.registry import Document, load_file
 from orcanvas.io.structure_formats import is_periodic_target, write_structure
 from orcanvas.io.textenc import read_text
@@ -227,6 +228,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self.tabs.addTab(self.build_panel, tr("tab.build"))
         self._atom_table: AtomTableDialog | None = None
         self._symmetry = None
+        self._nbo = None
         self._energy_table = None
         self._thermo = None
         self._methods = None
@@ -697,6 +699,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._refresh_color_actions()
         self._refresh_dipole()
         self._refresh_thermo()
+        self._refresh_nbo()
         self.setWindowTitle(tr("app.window_title"))
         self._show_start_page(True)
 
@@ -767,10 +770,11 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
                 out.append((ws.label(), ws.doc.molecule))
         return out
 
-    def _open_tab_outputs(self) -> list[Path]:
-        """ORCA outputs open in the tabs, as files (for the energy table)."""
-        return [Path(ws.doc.path) for ws in self._workspaces if ws.doc is not None and ws.doc.kind != "edited"
-                and ws.doc.kind != "new" and Path(ws.doc.path).suffix.lower() in (".out", ".log")]
+    def _open_tab_outputs(self, kind: str = "") -> list[Path]:
+        """Outputs open in the tabs, as files (``kind`` "orca_out": ORCA's only)."""
+        return [Path(ws.doc.path) for ws in self._workspaces
+                if ws.doc is not None and ws.doc.kind not in ("edited", "new") and kind in ("", ws.doc.kind)
+                and Path(ws.doc.path).suffix.lower() in (".out", ".log")]
 
     def next_tab(self, step: int = 1) -> None:
         n = len(self._workspaces)
@@ -842,7 +846,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
 
     def load_document(self, path: str | Path, *, show_error_dialog: bool = True) -> bool:
         """Load a supported file synchronously into the viewer and panels without crashing."""
-        p = Path(path)
+        p = Path(path).absolute()
         try:
             doc = load_file(p)
         except Exception as exc:
@@ -874,6 +878,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self.trajectory_panel.set_document(doc)
         self.vibrations_panel.set_document(doc)
         self._refresh_thermo()
+        self._refresh_nbo()
         self.spectrum_panel.set_document(doc)
         self.orbitals_panel.set_document(doc)
         self._schedule_view_check()
@@ -957,7 +962,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         finally:
             self._syncing_controls = False
 
-    _CHARGE_ATTR = {"mulliken": "mulliken_charges", "loewdin": "loewdin_charges", "hirshfeld": "hirshfeld_charges"}
+    _CHARGE_ATTR = CHARGE_SETS
 
     def _charge_set(self, key: str):
         """Charges ``key`` of the document on screen, or None (also for an edited structure)."""
@@ -982,7 +987,8 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
     def _set_color_by(self, key: str) -> None:
         values = self._charge_set(key) if key != "off" else None
         self.color_actions["off" if values is None else key].setChecked(True)
-        names = {"mulliken": "Mulliken charges", "loewdin": "Loewdin charges", "hirshfeld": "Hirshfeld charges"}
+        names = {"mulliken": "Mulliken charges", "loewdin": "Loewdin charges", "hirshfeld": "Hirshfeld charges",
+                 "natural": "Natural charges", "esp": "ESP-fitted charges"}
         self.viewer.set_color_by_values(values, names.get(key, "") if values is not None else "")
 
     def _dipole_now(self):
@@ -1041,6 +1047,26 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
             self._settings.show_bond_orders = show
             if self._persist_state:
                 self._save_settings_silent()
+
+    def _set_contacts(self) -> None:
+        """View → Weak Interactions: hydrogen bonds, close contacts and their distances."""
+        s = self._settings
+        s.show_hbonds = self.act_hbonds.isChecked()
+        s.show_contacts = self.act_contacts.isChecked()
+        s.show_contact_distances = self.act_contact_distances.isChecked()
+        self.act_contact_distances.setEnabled(s.show_hbonds or s.show_contacts)
+        self.viewer.set_contacts(hbonds=s.show_hbonds, contacts=s.show_contacts, distances=s.show_contact_distances)
+        mol = self.viewer.molecule
+        if mol is not None and (s.show_hbonds or s.show_contacts):
+            if mol.natoms > self.viewer.CONTACT_MAX_ATOMS:
+                text = tr("contacts.too_big", n=self.viewer.CONTACT_MAX_ATOMS)
+            else:
+                nh, nc = self.viewer.contact_counts
+                text = ", ".join(t for t, on in ((tr("contacts.n_hbonds", n=nh), s.show_hbonds),
+                                                 (tr("contacts.n_contacts", n=nc), s.show_contacts)) if on)
+            self.statusBar().showMessage(text, 8000)
+        if self._persist_state:
+            self._save_settings_silent()
 
     def _set_show_hydrogens(self, show: bool) -> None:
         if self._syncing_controls:
@@ -1308,10 +1334,10 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
 
         if self._methods is None:
             self._methods = MethodsDialog(self)
-            self._methods.tabs_provider = self._open_tab_outputs
+            self._methods.tabs_provider = lambda: self._open_tab_outputs("orca_out")
             self._methods.btn_tabs.setVisible(True)
-            self._methods.add_paths(self._open_tab_outputs())
-        elif self._doc is not None and self._doc.kind != "edited" and \
+            self._methods.add_paths(self._open_tab_outputs("orca_out"))
+        elif self._doc is not None and self._doc.kind == "orca_out" and \
                 self._doc.path.suffix.lower() in (".out", ".log"):
             self._methods.add_paths([self._doc.path])
         if paths:
@@ -1332,6 +1358,27 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._thermo.show()
         self._thermo.raise_()
         return self._thermo
+
+    def _nbo_of_document(self):
+        return self._doc.result.nbo if self._doc is not None and self._doc.result is not None else None
+
+    def open_nbo(self):
+        """Tools → NBO Analysis: donor–acceptor interactions and natural bond orbitals."""
+        from orcanvas.gui.dialogs.nbo import NboDialog
+
+        if self._nbo is None:
+            self._nbo = NboDialog(self)
+            self._nbo.atoms_selected.connect(self.viewer.set_selected_atoms)
+        self._nbo.set_analysis(self._nbo_of_document(), self._settings.atom_index_base)
+        self._nbo.show()
+        self._nbo.raise_()
+        return self._nbo
+
+    def _refresh_nbo(self) -> None:
+        nbo = self._nbo_of_document()
+        self.act_nbo.setEnabled(nbo is not None)
+        if self._nbo is not None and self._nbo.isVisible():
+            self._nbo.set_analysis(nbo, self._settings.atom_index_base)
 
     def _refresh_thermo(self) -> None:
         """An open thermochemistry window follows the current document."""
@@ -1594,6 +1641,14 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self.act_open_in_new_tab.setChecked(settings.open_in_new_tab)
         self.act_open_in_new_tab.blockSignals(False)
         self.viewer.set_show_bond_orders(settings.show_bond_orders)
+        for act, on in ((self.act_hbonds, settings.show_hbonds), (self.act_contacts, settings.show_contacts),
+                        (self.act_contact_distances, settings.show_contact_distances)):
+            act.blockSignals(True)
+            act.setChecked(on)
+            act.blockSignals(False)
+        self.act_contact_distances.setEnabled(settings.show_hbonds or settings.show_contacts)
+        self.viewer.set_contacts(hbonds=settings.show_hbonds, contacts=settings.show_contacts,
+                                 distances=settings.show_contact_distances)
         self.info_panel.set_atom_index_base(settings.atom_index_base)
         self.info_panel.set_energy_unit(settings.energy_unit)
         self.trajectory_panel.set_atom_index_base(settings.atom_index_base)
@@ -1619,6 +1674,54 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._status_after_load[self._path_key(path)] = text
 
     # ------------------------------------------------------------------ graphics
+    def enable_update_check(self) -> None:
+        """Ask once a day, in the background, whether there is a newer release (can be switched off)."""
+        from orcanvas.runtime import updates
+
+        if self._settings.check_updates and updates.due(self._settings.last_update_check):
+            self.check_for_updates()
+
+    def check_for_updates(self, *, manual: bool = False) -> None:
+        from orcanvas.gui.update_notice import UpdateChecker
+
+        if getattr(self, "_update_checker", None) is not None:
+            self._update_manual = self._update_manual or manual
+            return
+        self._update_manual = manual
+        self._update_checker = UpdateChecker(self)
+        self._update_checker.finished.connect(self._on_update_answer)
+        self.act_updates.setEnabled(False)
+        if manual:
+            self.statusBar().showMessage(tr("update.asking"), 8000)
+        self._update_checker.start()
+
+    def _on_update_answer(self, release, error: str) -> None:
+        from datetime import date
+
+        from orcanvas.gui.update_notice import UpdateNotice, show_result
+        from orcanvas.runtime import updates
+
+        self._update_checker.deleteLater()
+        self._update_checker = None
+        self.act_updates.setEnabled(True)
+        if release is not None:                          # after a failure the next start asks again
+            self._settings.last_update_check = date.today().isoformat()
+            if self._persist_state:
+                self._save_settings_silent()
+        if self._update_manual:
+            show_result(self, release, error)
+        elif release is None:
+            logger.info("Update check failed: %s", error)
+        elif updates.is_newer(release.version) and release.version != self._settings.skipped_version:
+            self.update_notice = UpdateNotice(release, self)
+            self.update_notice.skipped.connect(self._skip_version)
+            self.statusBar().addPermanentWidget(self.update_notice)
+
+    def _skip_version(self, version: str) -> None:
+        self._settings.skipped_version = version
+        if self._persist_state:
+            self._save_settings_silent()
+
     def enable_view_check(self, delay_ms: int = 1200) -> None:
         """After the first structure is on screen, look once whether the 3-D view really shows it."""
         self._view_check_delay = delay_ms

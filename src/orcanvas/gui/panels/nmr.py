@@ -69,9 +69,9 @@ def merge_equivalent(atoms: list[int], values: np.ndarray, tol: float) -> list[t
 
 def reference_from_output(path: str | Path, element: str) -> float | None:
     """Mean isotropic shielding of ``element`` in an ORCA NMR output (a reference molecule)."""
-    from orcanvas.io.orca_out import parse_orca_output
+    from orcanvas.io.outputs import parse_output
 
-    rows = [r.isotropic for r in parse_orca_output(Path(path)).nmr_shieldings if r.element == element]
+    rows = [r.isotropic for r in parse_output(Path(path)).nmr_shieldings if r.element == element]
     return float(np.mean(rows)) if rows else None
 
 

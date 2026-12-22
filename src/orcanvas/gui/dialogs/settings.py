@@ -454,6 +454,9 @@ class SettingsDialog(QDialog):
         self.chk_software_gl = QCheckBox(tr("settings.software_gl"))
         self.chk_software_gl.setToolTip(tr("graphics.software_note"))
         gen_form.addRow("", self.chk_software_gl)
+        self.chk_updates = QCheckBox(tr("settings.check_updates"))
+        self.chk_updates.setToolTip(tr("settings.check_updates_tip"))
+        gen_form.addRow("", self.chk_updates)
 
         self.tabs.addTab(general_page, tr("settings.tab_general"))
 
@@ -740,6 +743,7 @@ class SettingsDialog(QDialog):
         self._set_combo_by_data(self.combo_energy, s.energy_unit)
         self.chk_low_priority.setChecked(bool(s.low_priority_jobs))
         self.chk_software_gl.setChecked(bool(s.software_rendering))
+        self.chk_updates.setChecked(bool(s.check_updates))
         self._set_combo_by_data(self.combo_style, s.display_style)
         self._set_bg_color(s.background_color)
 
@@ -815,9 +819,15 @@ class SettingsDialog(QDialog):
             recent_files=list(self._original.recent_files),
             low_priority_jobs=self.chk_low_priority.isChecked(),
             show_bond_orders=self._original.show_bond_orders,
+            show_hbonds=self._original.show_hbonds,
+            show_contacts=self._original.show_contacts,
+            show_contact_distances=self._original.show_contact_distances,
             nmr_references=dict(self._original.nmr_references),
             open_in_new_tab=self._original.open_in_new_tab,
             software_rendering=self.chk_software_gl.isChecked(),
+            check_updates=self.chk_updates.isChecked(),
+            last_update_check=self._original.last_update_check,
+            skipped_version=self._original.skipped_version,
             remote_profiles=list(self._original.remote_profiles),
             orca_installs=installs,
             default_orca=default_inst.id if default_inst is not None else "",

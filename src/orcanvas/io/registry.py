@@ -9,8 +9,11 @@ from typing import Any
 import numpy as np
 
 from orcanvas import orca_versions
+from orcanvas.core.gto import Wavefunction
 from orcanvas.core.molecule import Frame, Molecule
 from orcanvas.io.cube import CubeData, read_cube
+from orcanvas.io.gaussian_fchk import read_fchk
+from orcanvas.io.gaussian_log import parse_gaussian_log
 from orcanvas.io.md import (
     MDData,
     is_md_trajectory,
@@ -20,6 +23,7 @@ from orcanvas.io.md import (
     orca_md_dump_file,
     sibling_energy_file,
 )
+from orcanvas.io.molden import read_molden
 from orcanvas.io.orca_hess import parse_hess
 from orcanvas.io.orca_inp import read_orca_input
 from orcanvas.io.orca_out import (
@@ -29,6 +33,7 @@ from orcanvas.io.orca_out import (
     Vibrations,
     parse_orca_output,
 )
+from orcanvas.io.outputs import is_gaussian_file
 from orcanvas.io.periodic import (
     _cell_note,
     is_poscar_name,
@@ -61,6 +66,9 @@ _NOTE_TEXT_EN = {
     "xyz_truncated": "The last frame of {file} is incomplete and was skipped.",
     "vib_multiple_blocks": "{n} frequency calculations found; showing the last one.",
     "multi_job": "Output contains {n} jobs ($new_job); results shown are from the last job.",
+    "link1_jobs": "Output contains {n} calculations; results shown are from the last one.",
+    "no_basis": "{file}: orbitals cannot be drawn from the basis set in this file ({reason}).",
+    "orbitals_not_normalised": "{file}: the occupied orbitals are not normalised; the pictures may be wrong.",
     "inp_note": "{text}",
     "zmatrix_converted": "Z-matrix in {file} converted to Cartesian coordinates.",
     "structure_2d": "{file} is a 2-D drawing (all z = 0); clean up the geometry before calculating.",
@@ -132,6 +140,8 @@ class Document:
     scan2d: tuple[np.ndarray, np.ndarray] | None = None
     #: volumetric data (opened .cube file)
     cube: CubeData | None = None
+    #: basis set and orbital coefficients (.molden, .fchk): orbitals are drawn without orca_plot
+    wavefunction: Wavefunction | None = None
     #: IRC / NEB energy profile; ``frames`` are the structures along it (see ``frame_x``)
     reaction_path: ReactionPath | None = None
     #: molecular dynamics: time axis and energies / temperature (``frames`` are the snapshots)
@@ -470,6 +480,110 @@ def _load_orca_output_document(p: Path, progress=None, cancel=None) -> Document:
     )
 
 
+def _gaussian_irc(result: OrcaResult, name: str) -> tuple[ReactionPath, list[Frame]] | None:
+    """The IRC of a Gaussian output: transition state in the middle, forward to the right."""
+    pts = [q for q in result.irc_points if q[3] is not None and result.energies[q[3]] is not None]
+    if len(pts) < 2:
+        return None
+    # point 0 is the transition state; path 1 runs forward, path 2 in reverse
+    rows = sorted({(q[2] if q[1] == 1 else -q[2]): q[3] for q in pts}.items())
+    x = np.array([r[0] for r in rows])
+    e = np.array([result.energies[r[1]] for r in rows], dtype=float)
+    ts = int(np.argmin(np.abs(x)))
+    frames = [Frame(molecule=result.geometries[k], energy=result.energies[k], comment=f"IRC {v:.3f}") for v, k in rows]
+    labels = {ts: "TS"} if abs(x[ts]) < 1e-9 else {}
+    return ReactionPath("irc", x, e, x.copy(), ts_point=ts if labels else None, frame_labels=labels, sources=[name],
+                        x_unit="bohr_mw"), frames
+
+
+def _load_gaussian_document(p: Path) -> Document:
+    result = parse_gaussian_log(p)
+    notes: list[Note] = []
+    if encoding_of(p).startswith("utf-16"):
+        notes.append(Note("utf16_output", {"file": p.name}))
+    if not result.terminated_normally:
+        notes.append(Note("not_terminated"))
+    if result.opt_status == "not_converged":
+        notes.append(Note("opt_not_converged"))
+    elif result.opt_status == "incomplete":
+        notes.append(Note("opt_incomplete"))
+    if result.n_jobs > 1:
+        notes.append(Note("link1_jobs", {"n": result.n_jobs}))
+    frames = [Frame(molecule=g, energy=e, comment=f"Step {k + 1}")
+              for k, (g, e) in enumerate(zip(result.geometries, result.energies))]
+    molecule = frames[-1].molecule if frames else None
+    frames_source = "out" if frames else None
+    scan = scan2d = None
+    sp = result.scan_parameters
+    if len(sp) == 1:
+        scan = (sp[0].values, sp[0].energies)
+        frames = [frames[k] for k in result.scan_steps]
+    elif len(sp) == 2:
+        scan2d = (np.column_stack([sp[0].values, sp[1].values]), np.asarray(sp[0].energies, dtype=float))
+        frames = [frames[k] for k in result.scan_steps]
+    elif len(sp) > 2:
+        notes.append(Note("scan_multi_d", {"n": len(sp)}))
+    path = None
+    irc = _gaussian_irc(result, p.name)
+    if irc is not None:
+        path, frames = irc
+        frames_source = "irc"
+        molecule = frames[path.ts_point if path.ts_point is not None else -1].molecule
+        notes.append(Note("reaction_path", {"kind": "IRC", "n": len(path.x), "files": p.name}))
+    # orbitals and densities can be drawn from the formatted checkpoint file next to the output
+    wavefunction = None
+    for ext in (".fchk", ".fch"):
+        side = p.with_suffix(ext)
+        if side.is_file() and molecule is not None and irc is None:
+            try:
+                fmol, fres, wf, _why = read_fchk(side)
+            except Exception as exc:  # noqa: BLE001 - the output itself is fine
+                notes.append(Note("sibling_unreadable", {"file": side.name, "error": str(exc)}))
+                break
+            # the isosurface belongs to the checkpoint file's orientation
+            same = fmol.symbols == molecule.symbols and np.allclose(fmol.coords, molecule.coords, atol=2e-3)
+            if wf is not None and same and result.orbitals is not None:
+                wavefunction, result.orbitals = wf, fres.orbitals
+                notes.append(Note("sibling_used", {"file": side.name, "what": "orbitals"}))
+            elif not same:
+                notes.append(Note("sibling_mismatch", {"file": side.name, "reason": "different geometry"}))
+            break
+    return Document(path=p, kind="gaussian_log", molecule=molecule, frames=frames, result=result,
+                    vibrations=result.vibrations, scan=scan, scan2d=scan2d, scan_parameters=sp,
+                    excited_states=list(result.excited_states), notes=notes,
+                    vibrations_source="out" if result.vibrations is not None else None,
+                    frames_source=frames_source, reaction_path=path, wavefunction=wavefunction)
+
+
+def _load_fchk_document(p: Path) -> Document:
+    mol, result, wf, why = read_fchk(p)
+    notes = []
+    if wf is None and result.orbitals is not None:
+        notes.append(Note("no_basis", {"file": p.name, "reason": why}))
+    elif wf is not None:
+        err = wf.norm_error()
+        if err is not None and err > 1e-3:
+            notes.append(Note("orbitals_not_normalised", {"file": p.name}))
+    return Document(path=p, kind="gaussian_fchk", molecule=mol, result=result,
+                    frames=[Frame(molecule=mol, energy=result.final_energy, comment=p.name)], notes=notes,
+                    vibrations=result.vibrations, wavefunction=wf)
+
+
+def _load_molden_document(p: Path) -> Document:
+    data = read_molden(p)
+    notes = []
+    result = None
+    if data.orbitals is not None:
+        # a molden file says nothing about how the calculation ended
+        result = OrcaResult(program="", states_end=False, orbitals=data.orbitals, terminated_normally=True,
+                            geometries=[data.molecule], vibrations=data.vibrations)
+        if data.norm_ok is False:
+            notes.append(Note("orbitals_not_normalised", {"file": p.name}))
+    return Document(path=p, kind="molden", molecule=data.molecule, result=result,
+                    frames=[Frame(molecule=data.molecule, comment=p.name)], notes=notes,
+                    vibrations=data.vibrations, wavefunction=data.wavefunction)
+
+
 #: extension → (document kind, reader returning (frames, notes))
 STRUCTURE_READERS = {
     ".gjf": ("gjf", read_gjf), ".com": ("gjf", read_gjf), ".gau": ("gjf", read_gjf),
@@ -480,7 +594,9 @@ STRUCTURE_READERS = {
 }
 
 #: Extensions accepted by :func:`load_file` (for file dialogs).
-SUPPORTED_EXTENSIONS = (".out", ".log", ".hess", ".xyz", ".allxyz", ".inp", ".cube", ".cub", *STRUCTURE_READERS)
+SUPPORTED_EXTENSIONS = (".out", ".log", ".hess", ".xyz", ".allxyz", ".inp", ".cube", ".cub", ".molden",
+                        ".fchk", ".fch",
+                        *STRUCTURE_READERS)
 
 
 def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
@@ -489,8 +605,10 @@ def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
     - ORCA output (``.out``, ``.log``, or any other extension whose content looks like ORCA
       output); sibling ``_trj.xyz`` / ``.allxyz`` / ``.relaxscanact.dat`` / ``.hess`` are
       attached only when they are consistent with the output
+    - Gaussian output (``.log``, ``.out``) and formatted checkpoint files (``.fchk``, ``.fch``)
     - ``.hess``, ``.xyz`` (incl. ``_trj.xyz``), ``.allxyz``, ``.inp``
     - Gaussian cube files ``.cube``/``.cub`` (orbitals, densities; shown as isosurfaces)
+    - Molden files ``.molden``/``.molden.input`` (orbitals drawn from the basis set in the file)
     - other structure formats: Gaussian ``.gjf``/``.com``, ``.mol``/``.sdf``, ``.mol2``, ``.pdb``
 
     Raises :class:`UnsupportedFileError` for anything else. Big trajectories are indexed, not read
@@ -503,9 +621,14 @@ def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
 
     ext = p.suffix.lower()
 
+    if ext in (".fchk", ".fch"):
+        return _load_fchk_document(p)
+
     if ext in (".out", ".log"):
+        if is_gaussian_file(p):
+            return _load_gaussian_document(p)
         if not _is_orca_output(p):
-            raise UnsupportedFileError(f"{p.name} does not appear to be an ORCA output file.")
+            raise UnsupportedFileError(f"{p.name} does not appear to be an ORCA or Gaussian output file.")
         return _load_orca_output_document(p, progress, cancel)
 
     if ext == ".hess":
@@ -554,6 +677,9 @@ def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
             notes=[Note("inp_note", {"text": t}) for t in info.notes],
         )
 
+    if ext == ".molden" or p.name.lower().endswith(".molden.input"):
+        return _load_molden_document(p)
+
     if ext in (".cube", ".cub"):
         cube = read_cube(p)
         return Document(path=p, kind="cube", molecule=cube.molecule,
@@ -573,6 +699,8 @@ def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
 
     # Unknown extension: accept it if the content is an ORCA output (e.g. job.txt, slurm-123.out.txt)
     try:
+        if is_gaussian_file(p):
+            return _load_gaussian_document(p)
         if _is_orca_output(p):
             return _load_orca_output_document(p, progress, cancel)
     except OSError:

@@ -34,11 +34,14 @@ EXTRA: dict[str, dict[str, str]] = {
         "info.banner_incomplete": "计算未结束（可能仍在运行，或被中断）",
         "info.col.loewdin_spin": "Löwdin 自旋",
         "info.col.hirshfeld_q": "Hirshfeld 电荷",
+        "info.col.natural_q": "NPA 电荷",
+        "info.col.esp_q": "ESP 拟合电荷",
         # error codes from the parser
         "err.scf_not_converged": "SCF 未收敛",
         "err.input_error": "输入文件有错（关键词无法识别或重复）",
         "err.error_termination": "ORCA 在 {detail} 模块出错终止",
         "err.orca_error": "ORCA 报错",
+        "err.gaussian_error": "Gaussian 出错终止",
         "err.xtb_missing": "找不到 xtb 程序：请设置 XTBEXE 环境变量，或把 xtb 放到 ORCA 所在目录",
         "err.opt_not_converged": "结构优化在最大步数内未收敛",
         # document notes
@@ -131,10 +134,13 @@ EXTRA: dict[str, dict[str, str]] = {
         "info.banner_incomplete": "Calculation not finished (still running, or interrupted)",
         "info.col.loewdin_spin": "Löwdin spin",
         "info.col.hirshfeld_q": "Hirshfeld q",
+        "info.col.natural_q": "Natural q (NPA)",
+        "info.col.esp_q": "ESP-fitted q",
         "err.scf_not_converged": "SCF did not converge",
         "err.input_error": "Input error (unrecognised or duplicated keyword)",
         "err.error_termination": "ORCA stopped with an error in {detail}",
         "err.orca_error": "ORCA error",
+        "err.gaussian_error": "Gaussian stopped with an error",
         "err.xtb_missing": "xtb not found: set XTBEXE or put xtb next to the ORCA binaries",
         "err.opt_not_converged": "Geometry optimisation did not converge within the maximum number of cycles",
         "note.reaction_path": "{kind} path: {n} points from {files}.",
@@ -224,7 +230,7 @@ def translate_error(code: str, detail: str) -> str:
     from orcanvas.gui.i18n import get_language, tr
 
     text = tr(f"err.{code}", detail=detail)
-    if code in ("orca_error", "input_error") and detail:
+    if code in ("orca_error", "input_error", "gaussian_error") and detail:
         sep = "：" if get_language() == "zh_CN" else ": "
         text = f"{text}{sep}{detail}"
     return text

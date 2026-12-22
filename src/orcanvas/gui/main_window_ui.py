@@ -22,6 +22,7 @@ from orcanvas.gui.i18n import tr
 from orcanvas.gui.icons import make_icon
 from orcanvas.gui.paths import default_log_path, default_settings_path  # noqa: F401 - re-exported
 from orcanvas.gui.viewer3d import DISPLAY_STYLES, LABEL_MODES
+from orcanvas.io.orca_types import CHARGE_SETS
 
 logger = logging.getLogger("orcanvas")
 
@@ -101,6 +102,16 @@ class MainWindowUiMixin:
         self.act_bond_orders.setChecked(True)
         self.act_bond_orders.toggled.connect(self._set_show_bond_orders)
 
+        self.act_hbonds = QAction(tr("menu.view.hbonds"), self)
+        self.act_hbonds.setToolTip(tr("menu.view.hbonds_tip"))
+        self.act_hbonds.setShortcut(QKeySequence("Ctrl+Shift+B"))
+        self.act_contacts = QAction(tr("menu.view.contacts"), self)
+        self.act_contacts.setToolTip(tr("menu.view.contacts_tip"))
+        self.act_contact_distances = QAction(tr("menu.view.contact_distances"), self)
+        for act in (self.act_hbonds, self.act_contacts, self.act_contact_distances):
+            act.setCheckable(True)
+            act.toggled.connect(lambda _on: self._set_contacts())
+
         self.act_reset_view = QAction(make_icon("reset_view"), tr("menu.view.reset_view"), self)
         self.act_reset_view.setShortcut(QKeySequence("R"))
         self.act_reset_view.triggered.connect(self.viewer.reset_view)
@@ -119,7 +130,7 @@ class MainWindowUiMixin:
         # colour atoms by charge (one charge set at a time) and the dipole arrow
         self.color_group = QActionGroup(self)
         self.color_actions: dict[str, QAction] = {}
-        for key in ("off", "mulliken", "loewdin", "hirshfeld"):
+        for key in ("off", *CHARGE_SETS):
             act = QAction(tr(f"color.{key}"), self)
             act.setCheckable(True)
             act.triggered.connect(lambda _chk=False, k=key: self._set_color_by(k))
@@ -143,6 +154,10 @@ class MainWindowUiMixin:
         self.act_overlay.triggered.connect(lambda: self.open_overlay())
         self.act_thermo = QAction(tr("menu.tools.thermo"), self)
         self.act_thermo.triggered.connect(lambda: self.open_thermo())
+        self.act_nbo = QAction(tr("menu.tools.nbo"), self)
+        self.act_nbo.setToolTip(tr("menu.tools.nbo_tip"))
+        self.act_nbo.setEnabled(False)
+        self.act_nbo.triggered.connect(lambda: self.open_nbo())
         self.act_energy_table = QAction(tr("menu.tools.energy_table"), self)
         self.act_energy_table.triggered.connect(lambda: self.open_energy_table())
         self.act_methods = QAction(tr("menu.tools.methods"), self)
@@ -190,6 +205,8 @@ class MainWindowUiMixin:
         self.act_graphics.triggered.connect(lambda: self.show_graphics_dialog())
         self.act_about = QAction(tr("menu.help.about"), self)
         self.act_about.triggered.connect(self.show_about_dialog)
+        self.act_updates = QAction(tr("menu.help.updates"), self)
+        self.act_updates.triggered.connect(lambda: self.check_for_updates(manual=True))
         self.act_guide = QAction(tr("menu.help.guide"), self)
         self.act_guide.triggered.connect(self.open_guide)
         self.act_examples = QAction(tr("menu.help.examples"), self)
@@ -238,6 +255,12 @@ class MainWindowUiMixin:
         view_menu.addAction(self.act_cell)
         view_menu.addAction(self.act_show_h)
         view_menu.addAction(self.act_bond_orders)
+        weak_menu = view_menu.addMenu(tr("menu.view.weak"))
+        weak_menu.setToolTipsVisible(True)
+        weak_menu.addAction(self.act_hbonds)
+        weak_menu.addAction(self.act_contacts)
+        weak_menu.addSeparator()
+        weak_menu.addAction(self.act_contact_distances)
         view_menu.addSeparator()
         view_menu.addAction(self.act_reset_view)
 
@@ -272,6 +295,7 @@ class MainWindowUiMixin:
         tools_menu = mb.addMenu(tr("menu.tools"))
         tools_menu.addAction(self.act_energy_table)
         tools_menu.addAction(self.act_thermo)
+        tools_menu.addAction(self.act_nbo)
         tools_menu.addAction(self.act_overlay)
         tools_menu.addAction(self.act_methods)
         tools_menu.addSeparator()
@@ -283,6 +307,7 @@ class MainWindowUiMixin:
         help_menu.addAction(self.act_examples)
         help_menu.addAction(self.act_issue)
         help_menu.addAction(self.act_graphics)
+        help_menu.addAction(self.act_updates)
         help_menu.addSeparator()
         help_menu.addAction(self.act_licences)
         help_menu.addAction(self.act_about)

@@ -41,8 +41,14 @@ from `C:\` outside the venv: the start page, SMILES → structure and an IRC out
 The build runs at below-normal priority (`Start-Process … ; $p.PriorityClass='BelowNormal'`)
 so the computer stays usable.
 
-Most of the size is VTK (vtk.libs 243 MB) and Qt. A further reduction would be an explicit list of
-the VTK modules actually imported instead of `--collect-submodules vtkmodules`.
+Most of the size is VTK and Qt. After PyInstaller, `packaging/slim_vtk.py` removes the VTK libraries that
+none of the modules in `packaging/vtk_modules.txt` needs (it reads the import tables of the DLLs, so
+dependencies stay). The list was recorded while the whole test suite ran; when new code uses another VTK
+module, add it there. Tried on a copy of the 0.7.0 package: 252 files and 106 MB less, zip 136 instead of
+166 MB; a vibration, an orbital and an electrostatic potential were then drawn with that copy. No release has
+been built with it yet. Windows only: `build_linux.sh` does not call it.
+
+`check_package.py --run` also draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 
 Licences of everything the package contains, and how to replace the Qt libraries (LGPL): `packaging/THIRD_PARTY_LICENSES.md`.
 

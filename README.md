@@ -13,7 +13,7 @@
 ## What it does
 
 - **Read results.** ORCA outputs (`.out`/`.log`, also UTF-16 files saved by PowerShell), `.hess`,
-  trajectories, inputs, cubes, Gaussian `.gjf`, `.mol`/`.sdf`, `.mol2`, `.pdb`, CIF and POSCAR.
+  trajectories, inputs, cubes, Molden files, Gaussian `.log`, `.fchk` and `.gjf`, `.mol`/`.sdf`, `.mol2`, `.pdb`, CIF and POSCAR.
   Energies, orbitals, charges, thermochemistry and — when a run failed — *why* it failed.
 - **Look at them.** 3-D structures with bond orders, optimisation and scan curves (1-D and 2-D), IRC and
   NEB paths, vibrations with animations, IR / Raman / VCD / UV-Vis / ECD / NMR spectra, orbitals,

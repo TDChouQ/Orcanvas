@@ -89,12 +89,20 @@ class Settings:
     low_priority_jobs: bool = True
     #: draw double / triple / aromatic bonds as such (off: every bond one stick)
     show_bond_orders: bool = True
+    #: dashed lines for hydrogen bonds / contacts below the van der Waals distance, with distances
+    show_hbonds: bool = False
+    show_contacts: bool = False
+    show_contact_distances: bool = False
     #: NMR reference shieldings σ_ref (ppm) per element, e.g. TMS at the same level for H and C
     nmr_references: dict[str, float] = field(default_factory=dict)
     #: files opened while a document is shown go into a new tab (off: replace the current one)
     open_in_new_tab: bool = True
     #: draw the 3-D view on the CPU (runtime/software_gl.py); takes effect at the next start
     software_rendering: bool = False
+    #: ask GitHub once a day at start whether there is a newer release (runtime/updates.py)
+    check_updates: bool = True
+    last_update_check: str = ""
+    skipped_version: str = ""
     #: machines / clusters reached over SSH (Calculate > Remote Servers)
     remote_profiles: list[RemoteProfile] = field(default_factory=list)
     #: configured local / WSL ORCA installations (tools["orca"] mirrors the default)
@@ -194,9 +202,15 @@ class Settings:
             "recent_files": list(self.recent_files)[:MAX_RECENT_FILES],
             "low_priority_jobs": bool(self.low_priority_jobs),
             "show_bond_orders": bool(self.show_bond_orders),
+            "show_hbonds": bool(self.show_hbonds),
+            "show_contacts": bool(self.show_contacts),
+            "show_contact_distances": bool(self.show_contact_distances),
             "nmr_references": {str(k): float(v) for k, v in self.nmr_references.items()},
             "open_in_new_tab": bool(self.open_in_new_tab),
             "software_rendering": bool(self.software_rendering),
+            "check_updates": bool(self.check_updates),
+            "last_update_check": str(self.last_update_check),
+            "skipped_version": str(self.skipped_version),
             "remote_profiles": [p.to_dict() for p in self.remote_profiles],
             "orca_installs": [i.to_dict() for i in self.orca_installs],
             "default_orca": self.default_orca,
@@ -270,9 +284,15 @@ class Settings:
             recent_files=recent_files,
             low_priority_jobs=bool(data.get("low_priority_jobs", True)),
             show_bond_orders=bool(data.get("show_bond_orders", True)),
+            show_hbonds=bool(data.get("show_hbonds", False)),
+            show_contacts=bool(data.get("show_contacts", False)),
+            show_contact_distances=bool(data.get("show_contact_distances", False)),
             nmr_references=_float_dict(data.get("nmr_references", {})),
             open_in_new_tab=bool(data.get("open_in_new_tab", True)),
             software_rendering=data.get("software_rendering") is True,
+            check_updates=data.get("check_updates") is not False,
+            last_update_check=str(data.get("last_update_check") or ""),
+            skipped_version=str(data.get("skipped_version") or ""),
             remote_profiles=_profiles(data.get("remote_profiles", [])),
             orca_installs=orca_installs,
             default_orca=default_orca,

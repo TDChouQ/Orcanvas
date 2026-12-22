@@ -865,7 +865,8 @@ class RemoteBrowserDialog(QDialog):
 
     open_file = Signal(str)             # a downloaded file to open
 
-    OPENABLE = (".out", ".log", ".xyz", ".hess", ".inp", ".cube", ".cub", ".allxyz", ".molden", ".trj")
+    OPENABLE = (".out", ".log", ".xyz", ".hess", ".inp", ".cube", ".cub", ".allxyz", ".molden", ".fchk", ".fch",
+                ".trj")
     #: ask before downloading more than this at once (the same limit as fetching a job's results)
     ASK_TOTAL_BYTES = 500 * 1024 * 1024
 

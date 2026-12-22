@@ -31,10 +31,10 @@ PATTERNS: list[tuple[str, re.Pattern[bytes]]] = [
 ALLOWED = {"tools/check_public.py"}
 
 
-def tracked_files(roots: list[str]) -> list[Path]:
+def repository_files(roots: list[str]) -> list[Path]:
     if not roots:
         try:
-            out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
+            out = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, check=True).stdout
             return [ROOT / p for p in out.decode("utf-8").split("\0") if p]
         except (OSError, subprocess.CalledProcessError):
             roots = ["."]
@@ -47,7 +47,7 @@ def tracked_files(roots: list[str]) -> list[Path]:
 
 def main(argv: list[str]) -> int:
     problems = 0
-    for f in tracked_files(argv):
+    for f in repository_files(argv):
         rel = f.relative_to(ROOT).as_posix()
         if rel in ALLOWED or "__pycache__" in rel or not f.is_file():
             continue

@@ -11,6 +11,7 @@ GNU LGPL-3.0 and GPL-3.0 texts are `licenses/LGPL-3.0.txt` and `licenses/GPL-3.0
 | Python | the interpreter | Python Software Foundation License |
 | Qt 6 via PySide6 / Shiboken6 | the window, widgets, dialogs | LGPL-3.0 (Qt and PySide6 as distributed on PyPI) |
 | VTK | 3-D rendering | BSD 3-Clause |
+| Mesa 3D (`opengl32sw.dll`, comes with PySide6 on Windows) | drawing without a usable graphics driver | MIT; contains LLVM (Apache-2.0 with LLVM exception) |
 | PyVista, pyvistaqt, scooby, pooch | VTK scenes, the Qt render widget, helpers | MIT / BSD 3-Clause |
 | NumPy | arrays and numerics | BSD 3-Clause (bundles OpenBLAS: BSD 3-Clause) |
 | Matplotlib (with contourpy, cycler, fonttools, kiwisolver, pyparsing, python-dateutil, packaging) | spectra, plots, energy curves | Matplotlib License (PSF-based) and the BSD / MIT / Apache licences of its helpers; DejaVu and STIX fonts under their own free licences |

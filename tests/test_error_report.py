@@ -40,7 +40,7 @@ def test_an_error_in_a_slot_opens_the_report(reporter, qtbot, caplog, capsys):
     assert sys.excepthook == reporter.handle
 
     with caplog.at_level(logging.ERROR, logger="orcanvas"):
-        reporter.handle(*_raise(ValueError("bad value in /home/somebody/secret project/x.out")))
+        reporter.handle(*_raise(ValueError("bad value in /home/alice/secret project/x.out")))
         qtbot.waitUntil(lambda: bool(reporter.dialogs) and reporter.dialogs[0].isVisible())
     text = reporter.dialogs[0].text.toPlainText()
     assert "ValueError: bad value" in text and "Orcanvas" in text and "test_error_report.py" in text

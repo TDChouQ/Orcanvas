@@ -34,7 +34,8 @@ def test_colour_by_charge_and_dipole(win):
 
     assert win.load_document(DATA / "h2o_optfreq.out", show_error_dialog=False)
     enabled = {k: a.isEnabled() for k, a in win.color_actions.items()}
-    assert enabled == {"off": True, "mulliken": True, "loewdin": True, "hirshfeld": False}
+    assert enabled == {"off": True, "mulliken": True, "loewdin": True, "hirshfeld": False,
+                       "natural": False, "esp": False}
     win.color_actions["loewdin"].trigger()
     res = win._doc.result
     assert np.allclose(win.viewer.color_values, res.loewdin_charges)

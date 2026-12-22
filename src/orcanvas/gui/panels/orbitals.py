@@ -34,6 +34,7 @@ from orcanvas.gui.i18n import tr
 from orcanvas.gui.panels.colorbar_controls import ColorbarControls
 from orcanvas.gui.panels.orbital_levels import OrbitalLevelsWidget
 from orcanvas.gui.isosurface import enclosed_fraction, isosurface, orbital_surfaces
+from orcanvas.core.gto import BasisError
 from orcanvas.io.cube import CubeData, read_cube, write_cube
 from orcanvas.io.registry import Document
 from orcanvas.runtime.orca_plot import (
@@ -56,7 +57,7 @@ class _PlotWorker(QThread):
 
     def __init__(self, make_cube, label: str, parent=None):
         super().__init__(parent)
-        self._make_cube = make_cube   # (cancel) -> Path
+        self._make_cube = make_cube   # (cancel) -> Path of a cube file, or CubeData
         self._label = label
         self.cancelled = False
         #: which document this computation belongs to (results for another one are dropped)
@@ -67,10 +68,16 @@ class _PlotWorker(QThread):
 
     def run(self) -> None:
         try:
-            path = self._make_cube(lambda: self.cancelled)
-            cube = read_cube(path)
+            made = self._make_cube(lambda: self.cancelled)
+            cube = made if isinstance(made, CubeData) else read_cube(made)
         except OrcaPlotError as exc:
             self.failed.emit(exc.code, exc.detail)
+            return
+        except InterruptedError:
+            self.failed.emit("cancelled", "")
+            return
+        except BasisError as exc:
+            self.failed.emit("basis", str(exc))
             return
         except Exception as exc:  # unreadable cube etc.
             self.failed.emit("failed", str(exc))
@@ -495,8 +502,23 @@ class OrbitalsPanel(QWidget):
         if sel is not None:
             self.levels.set_highlight(*sel)
 
+    @property
+    def _wavefunction(self):
+        """Basis set and orbitals of a .molden / .fchk file (drawn here, without orca_plot)."""
+        return getattr(self._doc, "wavefunction", None) if self._doc is not None else None
+
     def plot_selected(self) -> bool:
         sel = self.selected_orbital()
+        wf = self._wavefunction
+        if wf is not None and sel is not None and not self.busy:
+            index, spin = sel
+            number = index + self._doc.result.orbitals.first_number
+            key = "orb.label" if not self.combo_spin.isHidden() else "orb.label_r"
+            label = tr(key, n=number, spin="α" if spin == "alpha" else "β", file=self._doc.path.name)
+            points = self.spin_grid.value()
+            self._start(lambda stop: wf.orbital_cube(index, spin, points=points, cancel=stop), label,
+                        tr("orb.running_own", n=number))
+            return True
         gbw = self.orbital_file()
         if sel is None or gbw is None or self.busy:
             return False
@@ -510,8 +532,40 @@ class OrbitalsPanel(QWidget):
                     tr("orb.running", n=index))
         return True
 
+    def plot_named(self, what: str) -> bool:
+        """``homo``, ``lumo``, an orbital number as shown in the table, ``eldens``, ``spindens`` or ``esp``."""
+        what = what.strip().lower()
+        if what == "esp":
+            return self.plot_esp()
+        if what in ("eldens", "spindens"):
+            return self.plot_density(what)
+        orb = self._doc.result.orbitals if self._doc is not None and self._doc.result is not None else None
+        if orb is None:
+            return False
+        if what in ("homo", "lumo"):
+            index = orb.homo_lumo()[0 if what == "homo" else 1]
+        elif what.isdigit():
+            index = int(what) - orb.first_number
+        else:
+            return False
+        if index is None or not 0 <= index < len(orb.energy_alpha):
+            return False
+        self.select_orbital(index)
+        return self.plot_selected()
+
+    @property
+    def has_surface(self) -> bool:
+        """True when a cube file or a computed orbital / density is on screen."""
+        return self._cube is not None
+
     def plot_density(self, kind: str) -> bool:
         """``kind`` = ``eldens`` (electron density) or ``spindens`` (spin density)."""
+        wf = self._wavefunction
+        if wf is not None and not self.busy:
+            points = self.spin_grid.value()
+            self._start(lambda stop: wf.density_cube(kind, points=points, cancel=stop),
+                        tr(f"orb.{kind}_label", file=self._doc.path.name), tr("orb.running_dens"))
+            return True
         gbw = self.gbw_path()
         if gbw is None or self.busy:
             return False
@@ -609,7 +663,7 @@ class OrbitalsPanel(QWidget):
         self.table.setRowCount(len(en))
         for r in range(len(en)):
             idx = r
-            values = [str(idx), f"{occ[r]:.4f}".rstrip("0").rstrip("."), f"{en[r] * HARTREE_TO_EV:.3f}", tags.get(idx, "")]
+            values = [str(idx + orbitals.first_number), f"{occ[r]:.4f}".rstrip("0").rstrip("."), f"{en[r] * HARTREE_TO_EV:.3f}", tags.get(idx, "")]
             for c, v in enumerate(values):
                 item = QTableWidgetItem(v)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -623,6 +677,23 @@ class OrbitalsPanel(QWidget):
             self.table.scrollToItem(self.table.item(homo, 0), QAbstractItemView.ScrollHint.PositionAtCenter)
 
     def _update_plot_button(self) -> None:
+        wf = self._wavefunction
+        if wf is not None:
+            free = not self.busy
+            self.btn_plot.setEnabled(free)
+            self.btn_plot.setToolTip(tr("orb.own_tip"))
+            self.btn_eldens.setEnabled(free)
+            self.btn_eldens.setToolTip(tr("orb.own_density_tip"))
+            self.btn_spindens.setVisible(wf.coef_beta is not None)
+            self.btn_spindens.setEnabled(free)
+            self.btn_spindens.setToolTip(tr("orb.own_density_tip"))
+            self.btn_esp.setEnabled(False)
+            self.btn_esp.setToolTip(tr("orb.no_esp_own"))
+            for b in (self.btn_diff, self.btn_trans, self.btn_hole, self.btn_particle):
+                b.setEnabled(False)
+            self.lbl_orb_status.setText("")
+            return
+        self.btn_esp.setToolTip(tr("orb.esp_tip"))
         gbw = self.gbw_path()
         ok = gbw is not None and bool(self._tool.path.strip()) and not self.busy
         self.btn_plot.setEnabled(ok)

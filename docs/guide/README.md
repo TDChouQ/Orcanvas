@@ -47,7 +47,8 @@ Three ways, all with the same result:
   file → *Open with* → Orcanvas; the program starts with that file open.
 
 Files it opens: ORCA outputs (`.out`, `.log`), Hessians (`.hess`), inputs (`.inp`), trajectories and
-structures (`.xyz`, `.allxyz`), cubes (`.cube`, `.cub`), and Gaussian inputs (`.gjf`, `.com`), `.mol`,
+structures (`.xyz`, `.allxyz`), cubes (`.cube`, `.cub`), Molden files (`.molden`, `.molden.input`), Gaussian
+outputs (`.log`, `.out`), formatted checkpoint files (`.fchk`) and inputs (`.gjf`, `.com`), `.mol`,
 `.sdf`, `.mol2`, `.pdb`, `.cif`, POSCAR/CONTCAR (`.vasp`). Large files (long trajectories, big outputs)
 are read in the background, so the window never freezes. Opening a file that is already open switches
 to its tab and reads it again — handy for following a calculation that is still running.
@@ -67,6 +68,7 @@ Open `02_benzene_optfreq/benzene_optfreq.out`.
   export as PNG, SVG or CSV.
 - **Orbitals**: the orbital list and an energy-level diagram; *Make and show the selected orbital* runs
   `orca_plot` (works with both ORCA 6.1 and 7.0; Orcanvas reads its menu first) and shows the isosurface.
+  For `.molden` and `.fchk` files Orcanvas computes orbitals and densities itself, without `orca_plot`.
   Cubes can also be opened directly:
 
 ![An orbital isosurface](../screenshots/orbital.png)
@@ -76,6 +78,15 @@ Reaction paths (`06_hcn_isomerisation/hcn_irc.out`, NEB outputs) and scans (`04_
 in Bohr from the new `SDispl.` column, and `Direction down` IRCs load cleanly; ORCA 6 keeps step number):
 
 ![IRC of HCN → HNC](../screenshots/irc.png)
+
+**Gaussian results** open the same way. For orbitals, make a formatted checkpoint file (`formchk job.chk job.fchk`)
+and keep it next to the `.log` under the same name; Orcanvas then uses it by itself.
+
+**Hydrogen bonds and close contacts**: **View → Weak Interactions** draws them as dashed lines, with the distances
+if you like.
+
+**NBO**: when the output contains NBO results, **Tools → NBO Analysis** lists the donor–acceptor interactions E(2)
+and the natural bond orbitals; click a row to highlight its atoms. Natural charges are in **Info** with the others.
 
 ## 3. Writing and running an input
 
@@ -252,6 +263,9 @@ Limits to keep in mind:
   start it with `Orcanvas.exe --software-gl`.
 - **An "Unexpected error" window**: copy the report, or click **Report on GitHub…** to open a filled-in page in
   the browser; you decide whether to submit it. Folder and user names are removed from the report.
+- **A bar says that a new version is available**: Orcanvas asks GitHub for the latest version number at most once a
+  day. No personal data is sent and nothing is downloaded. Switch it off with **Look for a new version at start** in
+  the general settings.
 - For any other problem, please add the text of **Help → Graphics and Diagnostics**.
 
 ## 8. Where to go next

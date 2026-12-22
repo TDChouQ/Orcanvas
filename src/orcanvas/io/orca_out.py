@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from orcanvas.io.nbo import attach as attach_nbo
+from orcanvas.io.nbo import has_nbo
 from orcanvas.io.orca_out_blocks import (
     PushbackIter,
     _float_after_colon,
@@ -134,9 +136,12 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
     cap_left = 0                 # lines still to capture (0: not capturing)
     cap_rows = False
 
+    saw_nbo = False
     with open_text(p) as fh:
         it = PushbackIter(fh)
         for line in it:
+            if has_nbo(line):
+                saw_nbo = True
             if "PATH SUMMARY" in line:
                 summary.append(line.rstrip("\n"))
                 cap_left, cap_rows = _SUMMARY_MAX_LINES, False
@@ -611,6 +616,10 @@ def parse_orca_output(path: str | Path) -> OrcaResult:
                                        vcd=vib_vcd)
         if result.masses and len(result.masses) == natoms:
             result.vibrations.masses = np.asarray(result.masses, dtype=np.float64)
+
+    if saw_nbo:
+        with open_text(p) as fh:
+            attach_nbo(result, fh)
 
     result.path_summary = "\n".join(summary)
     if result.goat_ensemble and result.goat_info.get("lowest_eh") is not None:

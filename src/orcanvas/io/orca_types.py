@@ -25,6 +25,24 @@ class Vibrations:
     #: atomic masses (amu) the frequencies were computed with, isotopes included (None: not known)
     masses: np.ndarray | None = None
 
+    @classmethod
+    def from_real_modes(cls, frequencies, modes, ir_intensity=None, **extra) -> "Vibrations":
+        """From the 3N−6 (3N−5) vibrations other programs list: zero rows are put in front, so that
+        the numbering is ORCA's, and every mode is scaled to length 1 as ORCA prints it."""
+        f = np.asarray(frequencies, dtype=np.float64)
+        m = np.asarray(modes, dtype=np.float64)
+        pad = max(0, 3 * m.shape[1] - len(f))
+        norm = np.sqrt((m ** 2).sum(axis=(1, 2)))
+        m = m / np.where(norm > 1e-12, norm, 1.0)[:, None, None]
+
+        def front(a, fill):
+            return None if a is None else np.concatenate([np.full(pad, fill), np.asarray(a, dtype=np.float64)])
+
+        masses = extra.pop("masses", None)
+        return cls(frequencies=front(f, 0.0), modes=np.concatenate([np.zeros((pad, *m.shape[1:])), m]),
+                   ir_intensity=front(np.full(len(f), np.nan) if ir_intensity is None else ir_intensity, np.nan),
+                   masses=masses, **{k: front(v, 0.0) for k, v in extra.items()})
+
 
 @dataclass
 class NtoState:
@@ -102,6 +120,8 @@ class OrbitalSet:
     energy_alpha: np.ndarray
     occ_beta: np.ndarray | None = None
     energy_beta: np.ndarray | None = None
+    #: number shown for the first orbital: 0 as ORCA counts, 1 for Gaussian and most other programs
+    first_number: int = 0
 
     @property
     def restricted(self) -> bool:
@@ -144,7 +164,7 @@ class ErrorInfo:
 
     ``code`` is a stable identifier for the GUI to translate:
     ``scf_not_converged``, ``input_error``, ``error_termination``, ``orca_error``,
-    ``xtb_missing``, ``opt_not_converged``.
+    ``xtb_missing``, ``opt_not_converged``, ``gaussian_error``.
     ``detail`` is the relevant ORCA text (already stripped), for display as-is.
     """
 
@@ -152,10 +172,21 @@ class ErrorInfo:
     detail: str = ""
 
 
+#: charge sets of :class:`OrcaResult`: key (menus, texts) → attribute
+CHARGE_SETS = {
+    "mulliken": "mulliken_charges", "loewdin": "loewdin_charges", "hirshfeld": "hirshfeld_charges",
+    "natural": "natural_charges", "esp": "esp_charges",
+}
+
+
 @dataclass
 class OrcaResult:
-    """Structured result parsed from an ORCA output file."""
+    """Structured result of a calculation: an ORCA output, or what another program's file holds."""
 
+    #: program that wrote it: "ORCA", "Gaussian", or "" when the file does not say (.molden)
+    program: str = "ORCA"
+    #: False for files that say nothing about how the calculation ended (.molden, .fchk)
+    states_end: bool = True
     version: str | None = None
     charge: int | None = None
     multiplicity: int | None = None
@@ -178,6 +209,13 @@ class OrcaResult:
     loewdin_spins: np.ndarray | None = None
     hirshfeld_charges: np.ndarray | None = None
     hirshfeld_spins: np.ndarray | None = None
+    #: charges (and spins) from natural population analysis (NBO) and charges fitted to the
+    #: electrostatic potential (CHELPG, Merz-Kollman)
+    #: everything read from the output of the NBO program (:class:`orcanvas.io.nbo.NboAnalysis`)
+    nbo: object | None = None
+    natural_charges: np.ndarray | None = None
+    natural_spins: np.ndarray | None = None
+    esp_charges: np.ndarray | None = None
     dipole_debye: float | None = None
     dipole_vector_au: np.ndarray | None = None
     temperature_k: float | None = None
@@ -241,6 +279,10 @@ class OrcaResult:
     run_time_s: float | None = None
     scan_parameter: ScanParameter | None = None
     scan_parameters: list[ScanParameter] = field(default_factory=list)
+    #: Gaussian: index of the geometry of every scan point, and the points of an IRC as
+    #: ``[point number, path number (1 forward, 2 reverse), reaction coordinate, geometry index]``
+    scan_steps: list[int] = field(default_factory=list)
+    irc_points: list[list] = field(default_factory=list)
     n_jobs: int = 1
     #: Job-type keywords found on the ``!`` lines, upper-case (e.g. ``["FREQ", "OPT"]``, ``["GOAT"]``).
     job_types: list[str] = field(default_factory=list)

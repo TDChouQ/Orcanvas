@@ -12,7 +12,7 @@ from typing import Iterable, Sequence
 
 import numpy as np
 
-from orcanvas.io.orca_out import parse_orca_output
+from orcanvas.io.outputs import parse_output
 
 EH_TO = {"kcal/mol": 627.5094740631, "kJ/mol": 2625.4996394799, "eV": 27.211386245988, "Eh": 1.0}
 #: quantities that can be compared; "g_comb" = E(el) of this file + G correction of its frequency run
@@ -101,11 +101,11 @@ def read_row(path: str | Path) -> EnergyRow:
     p = Path(path)
     row = EnergyRow(p)
     try:
-        r = parse_orca_output(p)
+        r = parse_output(p)
     except Exception as exc:  # noqa: BLE001
         row.error = str(exc)
         return row
-    row.method = _method(r.input_text)
+    row.method = _method(r.input_text) if r.program == "ORCA" else " ".join(r.keywords).lstrip("# ")
     row.charge, row.multiplicity = r.charge, r.multiplicity
     row.terminated = r.terminated_normally
     row.opt_status = r.opt_status

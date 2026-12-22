@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 from pathlib import Path
 import sys
 from typing import Sequence
@@ -120,7 +121,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"Orcanvas {__version__}")
     # the packaged Windows program has no console: write the version to a file instead (package checks)
     parser.add_argument("--version-file", metavar="OUT.txt", default=None, help=argparse.SUPPRESS)
-    parser.add_argument("file", nargs="?", help="Optional file to open (.out, .log, .hess, .xyz, .allxyz, .inp, .gjf, .mol, .sdf, .mol2, .pdb)")
+    parser.add_argument("file", nargs="?", help="Optional file to open (.out, .log, .fchk, .molden, .hess, .xyz, .allxyz, .inp, .gjf, .mol, .sdf, .mol2, .pdb)")
     parser.add_argument("--screenshot", metavar="OUT.png", help="Render and save a screenshot, then exit")
     parser.add_argument(
         "--tab",
@@ -130,6 +131,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--mode", type=int, default=None, help="Vibrational mode index to select")
     parser.add_argument("--frame", type=int, default=None, help="Trajectory frame index (0-based) to select")
+    parser.add_argument("--plot", metavar="WHAT", default=None,
+                        help="With --screenshot: draw an orbital first (homo, lumo or its number), eldens, spindens or esp")
     parser.add_argument("--size", type=_parse_size, default=(1400, 900), help="Window size WxH (default 1400x900)")
     parser.add_argument("--settings", action="store_true", help="Open the Settings dialog (for screenshot/smoke mode)")
     parser.add_argument(
@@ -173,6 +176,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         Path(args.version_file).write_text(f"Orcanvas {__version__}\n", encoding="utf-8")
         return 0
 
+    if args.file:
+        args.file = str(Path(args.file).absolute())       # WSL refuses a relative working folder
+    if sys.platform == "win32":
+        os.environ.setdefault("WSL_UTF8", "1")            # wsl.exe writes its own messages in UTF-16 otherwise
     _set_windows_app_id()
     app = QApplication.instance()
     created_app = app is None
@@ -266,6 +273,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         win.tray = install_tray(win)   # icon at the bottom right; closing the window still quits
         win.enable_view_check()
+        QTimer.singleShot(3000, win.enable_update_check)
     # ORCA installations without a known version (settings from 0.6) are detected in the background
     win.enable_version_detection()
     if async_open:
@@ -331,6 +339,22 @@ def _run_screenshot_mode(app: QApplication, win, args: argparse.Namespace) -> in
             win.close()
             app.quit()
 
-    QTimer.singleShot(500, _capture_win)
+    def _wait_for_plot(left: int = 600) -> None:
+        """Up to five minutes for orca_plot / orca_vpot, then the picture (exit code 7: nothing was drawn)."""
+        panel = win.orbitals_panel
+        if panel.busy and left > 0:
+            QTimer.singleShot(500, lambda: _wait_for_plot(left - 1))
+            return
+        if panel.busy or not panel.has_surface:
+            print(panel.lbl_orb_status.text(), file=sys.stderr) if sys.stderr else None
+            exit_code[0] = 7
+        QTimer.singleShot(500, _capture_win)
+
+    def _start_plot() -> None:
+        if not win.orbitals_panel.plot_named(args.plot):
+            exit_code[0] = 7
+        _wait_for_plot()
+
+    QTimer.singleShot(500, _start_plot if args.plot else _capture_win)
     app.exec()
     return exit_code[0]

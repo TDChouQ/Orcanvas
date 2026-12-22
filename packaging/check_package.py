@@ -73,6 +73,18 @@ def main(argv: list[str]) -> int:
                 problems.append("the program did not open the benzene example and save a screenshot")
             else:
                 print(f"smoke test: {shot.name} {shot.stat().st_size // 1000} kB")
+        # an orbital from a .molden file: basis functions, isosurface and picture inside the package
+        orbital = dist.parent / "orcanvas_smoke_orbital.png"
+        molden = Path(__file__).resolve().parents[1] / "tests" / "data" / "formats" / "h2o.molden"
+        try:
+            done = subprocess.run([str(exe), str(molden), "--screenshot", str(orbital), "--tab", "orbitals",
+                                   "--plot", "homo"], capture_output=True, timeout=300).returncode
+        except (OSError, subprocess.TimeoutExpired):
+            done = -1
+        if done != 0 or not orbital.is_file():
+            problems.append(f"the program did not draw an orbital (exit code {done})")
+        else:
+            print(f"smoke test: {orbital.name} {orbital.stat().st_size // 1000} kB")
         if orcanvas.__version__ not in text:
             problems.append(f"--version printed {text[:80]!r}, expected {orcanvas.__version__}")
         else:
