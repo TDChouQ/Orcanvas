@@ -8,14 +8,14 @@
 
 > Orcanvas 与 ORCA 开发团队（MPI für Kohlenforschung / FACCTs）无隶属关系。ORCA 是另一个程序，有自己的许可；
 > 发表成果时请按 ORCA 手册的要求引用。
-> 当前状态：**公开预览版（0.7）**。在 Windows 10/11（本机和 WSL）与 Linux 上用 ORCA 6.1.1 测试过，在 WSL 中用 ORCA 7.0.0 测试过。
+> 当前状态：**公开预览版（0.8）**。在 Windows 10/11（本机和 WSL）与 Linux 上用 ORCA 6.1.1 测试过，在 WSL 中用 ORCA 7.0.0 测试过。
 
 ## 能做什么
 
 - **读结果**：ORCA 输出（`.out`/`.log`，PowerShell 存成 UTF-16 的也行）、`.hess`、轨迹、输入、cube、
   Molden 文件、Gaussian 的 `.log`、`.fchk` 和 `.gjf`、`.mol`/`.sdf`、`.mol2`、`.pdb`、CIF、POSCAR。能量、轨道、电荷、热化学，算失败时给出**失败原因**。
 - **看结果**：带键级的三维结构，优化和扫描曲线（一维、二维），IRC、NEB 路径，振动动画，红外 / 拉曼 / VCD /
-  紫外-可见 / ECD / NMR 谱，分子轨道、电子密度、差分密度和跃迁密度、NTO、静电势映射，GOAT 构象系综，分子动力学。
+  紫外-可见 / ECD / NMR 谱，分子轨道、电子密度、差分密度和跃迁密度、NTO、静电势映射，GOAT 构象系综，分子动力学，氢键和近接触，NBO 供体–受体分析。
 - **比较结果**：多个输出的能量汇总表（参比可以是几行之和，支持"高级别单点 + 低级别频率"，换单位，
   并检查各行是否可比），反应能量图，结构叠合与 RMSD，任意温度、压力、浓度、准 RRHO 下重算热化学。
 - **写论文**：根据输出生成中英文"计算方法"段落，带编号引用和参考文献表（GB/T 7714 / ACS，可导出 BibTeX、RIS），
@@ -32,7 +32,7 @@
 
 ### Windows：直接用打包好的程序
 
-1. 从 [Releases](https://github.com/TDChouQ/Orcanvas/releases) 下载 `Orcanvas-0.7.0-win64.zip`，解压到任意文件夹
+1. 从 [Releases](https://github.com/TDChouQ/Orcanvas/releases) 下载 `Orcanvas-0.8.0-win64.zip`，解压到任意文件夹
    （例如 `D:\Programs\Orcanvas`）。
 2. 双击 `Orcanvas.exe`。程序暂时没有数字签名，如果 Windows 提示"Windows 已保护你的电脑"，点 **更多信息 → 仍要运行**。
 3. 打开结果不需要任何设置。要从 Orcanvas 里**运行** ORCA，打开 **工具 → 设置 → 外部程序**（或起始页上的

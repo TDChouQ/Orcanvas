@@ -44,9 +44,12 @@ so the computer stays usable.
 Most of the size is VTK and Qt. After PyInstaller, `packaging/slim_vtk.py` removes the VTK libraries that
 none of the modules in `packaging/vtk_modules.txt` needs (it reads the import tables of the DLLs, so
 dependencies stay). The list was recorded while the whole test suite ran; when new code uses another VTK
-module, add it there. Tried on a copy of the 0.7.0 package: 252 files and 106 MB less, zip 136 instead of
-166 MB; a vibration, an orbital and an electrostatic potential were then drawn with that copy. No release has
-been built with it yet. Windows only: `build_linux.sh` does not call it.
+module, add it there. Windows only: `build_linux.sh` does not call it.
+
+Release build 0.8.0 (2026-12-22): the first one with `slim_vtk.py`, 252 files and 106 MB less. Folder 415 MB,
+`Orcanvas-0.8.0-win64.zip` 136 MB (0.7.0: 166 MB). From the unpacked zip, started from `C:\`: an IRC output,
+SMILES → structure, an orbital from a Gaussian `.log` + `.fchk`, vibrations with `--software-gl`; and by pressing
+the buttons in the window, an orbital (`orca_plot`) and an electrostatic potential (`orca_vpot`) with ORCA in WSL.
 
 `check_package.py --run` also draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 

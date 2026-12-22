@@ -8,7 +8,7 @@
 
 > Orcanvas is not affiliated with the ORCA developers (MPI für Kohlenforschung / FACCTs). ORCA itself is
 > a separate program with its own licence; please cite it as its manual asks.
-> Status: **public preview (0.7)**. Tested with ORCA 6.1.1 on Windows 10/11 (native and WSL) and Linux, and with ORCA 7.0.0 in WSL.
+> Status: **public preview (0.8)**. Tested with ORCA 6.1.1 on Windows 10/11 (native and WSL) and Linux, and with ORCA 7.0.0 in WSL.
 
 ## What it does
 
@@ -18,7 +18,7 @@
 - **Look at them.** 3-D structures with bond orders, optimisation and scan curves (1-D and 2-D), IRC and
   NEB paths, vibrations with animations, IR / Raman / VCD / UV-Vis / ECD / NMR spectra, orbitals,
   densities, difference and transition densities, NTOs, electrostatic potential maps, GOAT ensembles,
-  molecular dynamics.
+  molecular dynamics, hydrogen bonds and close contacts, NBO donor–acceptor analysis.
 - **Compare them.** An energy table across many outputs (with summed references, "high-level single point +
   low-level frequencies", unit switching and checks that rows are comparable), reaction energy diagrams,
   structure overlays with RMSD, thermochemistry recomputed at any temperature, pressure, concentration or
@@ -41,7 +41,7 @@
 
 ### Windows: the packaged program
 
-1. Download `Orcanvas-0.7.0-win64.zip` from the [Releases](https://github.com/TDChouQ/Orcanvas/releases) page
+1. Download `Orcanvas-0.8.0-win64.zip` from the [Releases](https://github.com/TDChouQ/Orcanvas/releases) page
    and unzip it anywhere (a folder without special permissions, e.g. `D:\Programs\Orcanvas`).
 2. Start `Orcanvas.exe`. The program is not code-signed yet: if Windows SmartScreen says
    "Windows protected your PC", click **More info → Run anyway**.
