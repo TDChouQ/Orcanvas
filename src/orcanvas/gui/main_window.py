@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import platform
 import re
+import sys
 import threading
 from pathlib import Path
 
@@ -875,6 +876,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._refresh_thermo()
         self.spectrum_panel.set_document(doc)
         self.orbitals_panel.set_document(doc)
+        self._schedule_view_check()
         if doc.kind != "edited":
             if not switching:
                 self._history.clear()
@@ -1572,7 +1574,10 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
     def open_settings_dialog(self, *, initial_tab: int = 0) -> SettingsDialog:
         dlg = SettingsDialog(self._settings, initial_tab=initial_tab, parent=self)
         dlg.settings_applied.connect(lambda s: self.apply_settings(s, save=True))
+        software = self._settings.software_rendering
         dlg.exec()
+        if self._settings.software_rendering != software:
+            self._offer_restart()
         return dlg
 
     def apply_settings(self, settings: Settings, *, save: bool = True) -> None:
@@ -1612,6 +1617,82 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
 
     def _remember_status_after_load(self, path: str, text: str) -> None:
         self._status_after_load[self._path_key(path)] = text
+
+    # ------------------------------------------------------------------ graphics
+    def enable_view_check(self, delay_ms: int = 1200) -> None:
+        """After the first structure is on screen, look once whether the 3-D view really shows it."""
+        self._view_check_delay = delay_ms
+
+    def _schedule_view_check(self) -> None:
+        delay, self._view_check_delay = getattr(self, "_view_check_delay", None), None
+        if delay is not None:
+            from PySide6.QtCore import QTimer
+
+            QTimer.singleShot(delay, self.check_view)
+
+    def check_view(self) -> str:
+        """Offer software rendering when the graphics driver does not draw the 3-D view."""
+        from orcanvas.gui.diagnostics import view_problem
+        from orcanvas.runtime import software_gl
+
+        try:
+            problem = view_problem(self.viewer) if self._view_stack.currentWidget() is self.viewer else ""
+        except Exception:                                # the check must never be the problem itself
+            logger.exception("Checking the 3-D view failed")
+            return ""
+        if not problem:
+            return ""
+        logger.warning("The 3-D view is not drawn correctly (%s)", problem)
+        if software_gl.is_active():
+            QMessageBox.warning(self, tr("app.name"), tr("graphics.problem_soft"))
+            return problem
+        box = QMessageBox(QMessageBox.Icon.Warning, tr("app.name"), tr("graphics.problem"), parent=self)
+        use = box.addButton(tr("graphics.use_software"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(tr("graphics.later"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is use:
+            self._settings.software_rendering = True
+            self._save_settings_silent()
+            self.restart_program()
+        return problem
+
+    def show_graphics_dialog(self) -> None:
+        """Help → Graphics and Diagnostics."""
+        from orcanvas.gui.diagnostics import environment_text
+        from orcanvas.gui.dialogs.graphics import GraphicsDialog
+
+        dlg = GraphicsDialog(environment_text(self.viewer.plotter.render_window),
+                             self._settings.software_rendering, self)
+        dlg.exec()
+        changed = dlg.chk_software.isChecked() != self._settings.software_rendering
+        if changed:
+            self._settings.software_rendering = dlg.chk_software.isChecked()
+            self._save_settings_silent()
+        if changed and dlg.restart_needed:
+            self._offer_restart()
+
+    def _offer_restart(self) -> None:
+        box = QMessageBox(QMessageBox.Icon.Question, tr("graphics.restart_title"), tr("graphics.restart"), parent=self)
+        now = box.addButton(tr("graphics.restart_now"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(tr("graphics.later"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is now:
+            self.restart_program()
+
+    def restart_program(self) -> bool:
+        """Close (with the usual questions about unsaved structures and running jobs) and start again
+        with the file on screen."""
+        from PySide6.QtCore import QProcess
+
+        from orcanvas.runtime import software_gl
+
+        doc = self._doc
+        files = [str(doc.path)] if doc is not None and Path(doc.path).is_file() else []
+        if not self.close():
+            return False
+        software_gl.reset_environment()
+        args = files if getattr(sys, "frozen", False) else ["-m", "orcanvas", *files]
+        return bool(QProcess.startDetached(sys.executable, args)[0])
 
     # ------------------------------------------------------------------ ORCA version detection
     def enable_version_detection(self, delay_ms: int = 1500) -> None:

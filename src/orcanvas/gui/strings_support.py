@@ -1,0 +1,66 @@
+"""Texts of the error report, the graphics page and the notice about new versions."""
+
+from __future__ import annotations
+
+EXTRA: dict[str, dict[str, str]] = {
+    "zh_CN": {
+        "error_report.title": "程序出错",
+        "error_report.intro": "Orcanvas 刚才遇到了一个意外错误，刚才的操作可能没有完成。程序还可以继续用，"
+                              "建议先保存正在编辑的结构。把下面的报告发给开发者，有助于尽快修好它。",
+        "error_report.privacy": "报告不会自动发送。文件夹名和用户名已经去掉，发送前请再看一眼，可以直接在上面删改。",
+        "error_report.issue": "在 GitHub 上报告…",
+        "error_report.copy": "复制报告",
+        "error_report.copied": "已复制",
+        "error_report.close": "关闭",
+        "menu.help.graphics": "显卡与诊断信息…",
+        "graphics.title": "显卡与诊断信息",
+        "graphics.software": "用软件渲染画三维视图（不使用显卡）",
+        "graphics.software_note": "三维视图全黑、画不出分子，或者在远程桌面、虚拟机里使用时打开它。"
+                                  "画面一样，只是大体系转动会慢一些。重新启动 Orcanvas 后生效。",
+        "graphics.copy": "复制信息",
+        "graphics.open_log": "打开日志文件夹",
+        "graphics.restart_title": "需要重新启动",
+        "graphics.restart": "这项改动在重新启动 Orcanvas 后生效。现在重新启动吗？",
+        "graphics.restart_now": "现在重新启动",
+        "graphics.later": "以后再说",
+        "graphics.problem": "三维视图在这台电脑上没有正常画出来，多半是显卡驱动的 OpenGL 有问题。\n\n"
+                            "可以改用软件渲染：画面一样，只是大体系转动会慢一些。以后可以在"
+                            "“帮助 → 显卡与诊断信息”里改回来。更新显卡驱动也可能解决这个问题。",
+        "graphics.use_software": "改用软件渲染并重新启动",
+        "graphics.problem_soft": "已经在用软件渲染，三维视图仍然没有正常画出来。请在“帮助 → 显卡与诊断信息”里"
+                                 "复制信息，到 GitHub 上报告这个问题。",
+        "settings.software_gl": "用软件渲染画三维视图（三维视图黑屏时打开，重启后生效）",
+    },
+    "en": {
+        "error_report.title": "Unexpected error",
+        "error_report.intro": "Orcanvas ran into an unexpected error, and the last action may not have been completed. "
+                              "You can go on working; save an edited structure first. Sending the report below to the "
+                              "developers helps to get it fixed.",
+        "error_report.privacy": "Nothing is sent automatically. Folder and user names have been removed; please look "
+                                "through the text before sending it. You can edit it above.",
+        "error_report.issue": "Report on GitHub…",
+        "error_report.copy": "Copy Report",
+        "error_report.copied": "Copied",
+        "error_report.close": "Close",
+        "menu.help.graphics": "Graphics and Diagnostics…",
+        "graphics.title": "Graphics and Diagnostics",
+        "graphics.software": "Draw the 3-D view with software rendering (without the graphics card)",
+        "graphics.software_note": "For a 3-D view that stays black or empty, and for remote desktops and virtual "
+                                  "machines. The picture is the same; large systems turn more slowly. Takes effect "
+                                  "when Orcanvas is started again.",
+        "graphics.copy": "Copy",
+        "graphics.open_log": "Open Log Folder",
+        "graphics.restart_title": "Restart needed",
+        "graphics.restart": "The change takes effect when Orcanvas is started again. Restart now?",
+        "graphics.restart_now": "Restart Now",
+        "graphics.later": "Later",
+        "graphics.problem": "The 3-D view is not drawn correctly on this computer, most likely because of the OpenGL "
+                            "of the graphics driver.\n\nSoftware rendering avoids the driver: the picture is the same, "
+                            "only large systems turn more slowly. You can change it back under Help → Graphics and "
+                            "Diagnostics. Updating the graphics driver may also solve the problem.",
+        "graphics.use_software": "Use Software Rendering and Restart",
+        "graphics.problem_soft": "Software rendering is on, but the 3-D view is still not drawn correctly. Please copy "
+                                 "the information under Help → Graphics and Diagnostics and report it on GitHub.",
+        "settings.software_gl": "Draw the 3-D view with software rendering (if it stays black; needs a restart)",
+    },
+}

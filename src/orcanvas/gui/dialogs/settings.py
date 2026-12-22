@@ -451,6 +451,9 @@ class SettingsDialog(QDialog):
         bg_row.addWidget(self.btn_bg)
         bg_row.addStretch(1)
         gen_form.addRow(tr("settings.bg_color"), bg_row)
+        self.chk_software_gl = QCheckBox(tr("settings.software_gl"))
+        self.chk_software_gl.setToolTip(tr("graphics.software_note"))
+        gen_form.addRow("", self.chk_software_gl)
 
         self.tabs.addTab(general_page, tr("settings.tab_general"))
 
@@ -736,6 +739,7 @@ class SettingsDialog(QDialog):
         self._set_combo_by_data(self.combo_base, s.atom_index_base)
         self._set_combo_by_data(self.combo_energy, s.energy_unit)
         self.chk_low_priority.setChecked(bool(s.low_priority_jobs))
+        self.chk_software_gl.setChecked(bool(s.software_rendering))
         self._set_combo_by_data(self.combo_style, s.display_style)
         self._set_bg_color(s.background_color)
 
@@ -813,6 +817,7 @@ class SettingsDialog(QDialog):
             show_bond_orders=self._original.show_bond_orders,
             nmr_references=dict(self._original.nmr_references),
             open_in_new_tab=self._original.open_in_new_tab,
+            software_rendering=self.chk_software_gl.isChecked(),
             remote_profiles=list(self._original.remote_profiles),
             orca_installs=installs,
             default_orca=default_inst.id if default_inst is not None else "",

@@ -153,6 +153,10 @@ class Viewer3D(QWidget):
         return self._coords
 
     @property
+    def background_color(self) -> str:
+        return self._background_color
+
+    @property
     def selected_atoms(self) -> list[int]:
         return list(self._selected_atoms)
 

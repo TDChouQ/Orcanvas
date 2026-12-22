@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -20,25 +20,12 @@ from PySide6.QtWidgets import (
 
 from orcanvas.gui.i18n import tr
 from orcanvas.gui.icons import make_icon
+from orcanvas.gui.paths import default_log_path, default_settings_path  # noqa: F401 - re-exported
 from orcanvas.gui.viewer3d import DISPLAY_STYLES, LABEL_MODES
 
 logger = logging.getLogger("orcanvas")
 
 TAB_KEYS: tuple[str, ...] = ("info", "trajectory", "vibrations", "spectra", "orbitals", "build", "jobs")
-
-
-def default_settings_path() -> Path:
-    """Return ``<AppConfigLocation>/settings.json``."""
-    loc = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
-    base = Path(loc) if loc else (Path.home() / ".config" / "Orcanvas")
-    return base / "settings.json"
-
-
-def default_log_path() -> Path:
-    """Return ``<AppDataLocation>/orcanvas.log``."""
-    loc = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-    base = Path(loc) if loc else (Path.home() / ".local" / "share" / "Orcanvas")
-    return base / "orcanvas.log"
 
 
 class MainWindowUiMixin:
@@ -199,6 +186,8 @@ class MainWindowUiMixin:
         self.act_build_tab.setShortcut(QKeySequence("Ctrl+B"))
         self.act_build_tab.triggered.connect(lambda: self.tabs.setCurrentWidget(self.build_panel))
 
+        self.act_graphics = QAction(tr("menu.help.graphics"), self)
+        self.act_graphics.triggered.connect(lambda: self.show_graphics_dialog())
         self.act_about = QAction(tr("menu.help.about"), self)
         self.act_about.triggered.connect(self.show_about_dialog)
         self.act_guide = QAction(tr("menu.help.guide"), self)
@@ -293,6 +282,7 @@ class MainWindowUiMixin:
         help_menu.addAction(self.act_guide)
         help_menu.addAction(self.act_examples)
         help_menu.addAction(self.act_issue)
+        help_menu.addAction(self.act_graphics)
         help_menu.addSeparator()
         help_menu.addAction(self.act_licences)
         help_menu.addAction(self.act_about)

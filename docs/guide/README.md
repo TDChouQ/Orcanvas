@@ -243,7 +243,18 @@ Limits to keep in mind:
   — Slurm `--gres=gpu:1`, PBS Pro `ngpus=1`, Torque `gpus=1`, LSF `-gpu "num=1"`. For Tianhe the GPU
   directive is not known; add it yourself under **Extra directives**.
 
-## 7. Where to go next
+## 7. When something goes wrong
+
+- **The 3-D view is black, or a file opens but no molecule appears**: usually the OpenGL of the graphics driver;
+  also common on remote desktops and in virtual machines. Open **Help → Graphics and Diagnostics**, check
+  **Draw the 3-D view with software rendering** and restart. The picture is the same; large systems turn more
+  slowly. Orcanvas also offers this by itself when the first structure is not drawn. If the menus cannot be used,
+  start it with `Orcanvas.exe --software-gl`.
+- **An "Unexpected error" window**: copy the report, or click **Report on GitHub…** to open a filled-in page in
+  the browser; you decide whether to submit it. Folder and user names are removed from the report.
+- For any other problem, please add the text of **Help → Graphics and Diagnostics**.
+
+## 8. Where to go next
 
 - Examples and what each shows: [examples/README.md](../../examples/README.md)
 - Problems and ideas: [Issues](https://github.com/TDChouQ/Orcanvas/issues)

@@ -8,19 +8,24 @@ from pathlib import Path
 import sys
 from typing import Sequence
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QCoreApplication, QTimer
 from PySide6.QtWidgets import QApplication
 
+from orcanvas.gui import paths
 from orcanvas.gui.icons import make_app_icon
+from orcanvas.runtime import software_gl
 
 # The main window pulls in VTK, PyVista and Matplotlib (about 1.5 s): it is imported only after the
 # splash screen is up, so a double-click answers at once. These names are looked up on first use.
 # Plain ``from ... import`` statements (not importlib) so PyInstaller still finds the modules.
-_LAZY = ("MainWindow", "default_log_path", "default_settings_path", "SettingsDialog", "set_language", "Settings")
+_LAZY = ("MainWindow", "SettingsDialog", "set_language", "Settings")
+
+default_log_path = paths.default_log_path
+default_settings_path = paths.default_settings_path
 
 
 def __getattr__(name: str):
-    if name in ("MainWindow", "default_log_path", "default_settings_path"):
+    if name == "MainWindow":
         from orcanvas.gui import main_window as mod
     elif name == "SettingsDialog":
         from orcanvas.gui.dialogs import settings as mod
@@ -81,7 +86,7 @@ def _make_splash(app: QApplication):
 
 
 def _configure_logging() -> None:
-    log_path = _g("default_log_path")()
+    log_path = default_log_path()
     try:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         handler = logging.FileHandler(log_path, encoding="utf-8")
@@ -134,6 +139,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Initial tab inside the Settings dialog when --settings is passed",
     )
     parser.add_argument("--lang", choices=["auto", "zh_CN", "en"], default=None, help="Override UI language")
+    parser.add_argument("--software-gl", action="store_true",
+                        help="Draw the 3-D view on the processor (Mesa) instead of the graphics card")
     parser.add_argument("--smiles", metavar="SMILES", default=None,
                         help="Build a new structure from SMILES (needs RDKit) instead of opening a file")
     parser.add_argument("--job-setup", action="store_true",
@@ -169,20 +176,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     _set_windows_app_id()
     app = QApplication.instance()
     created_app = app is None
+    QCoreApplication.setOrganizationName("Orcanvas")      # the settings folder is named after these
+    QCoreApplication.setApplicationName("Orcanvas")
+    settings_path = default_settings_path()
     if app is None:
+        # before Qt or VTK load an OpenGL library
+        if software_gl.requested(settings_path, args.software_gl):
+            software_gl.activate(settings_path.parent)
         app = QApplication([sys.argv[0]])
     assert isinstance(app, QApplication)
 
-    app.setOrganizationName("Orcanvas")
-    app.setApplicationName("Orcanvas")
     app.setStyle("Fusion")
     app.setWindowIcon(make_app_icon())
     screenshot_mode = args.screenshot is not None
     splash = _make_splash(app) if created_app and not screenshot_mode else None
 
     _configure_logging()
+    if software_gl.last_error():
+        logging.getLogger("orcanvas").warning("Software rendering is off: %s", software_gl.last_error())
+    reporter = None
+    if created_app and not screenshot_mode:
+        from orcanvas.gui.error_report import ErrorReporter
 
-    settings_path = _g("default_settings_path")()
+        reporter = ErrorReporter(app)
+        reporter.install(default_log_path().with_name("crash.log"))
+
     settings = _g("Settings").load(settings_path)
     _g("set_language")(args.lang if args.lang is not None else settings.language)
 
@@ -191,6 +209,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         settings_path=settings_path,
         restore_state=not screenshot_mode,
     )
+    if created_app:
+        from orcanvas.gui.diagnostics import capture_vtk_messages
+
+        capture_vtk_messages()
+    if reporter is not None:
+        reporter.window = win
     if screenshot_mode:
         from PySide6.QtCore import Qt
 
@@ -241,6 +265,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         from orcanvas.gui.tray import install_tray
 
         win.tray = install_tray(win)   # icon at the bottom right; closing the window still quits
+        win.enable_view_check()
     # ORCA installations without a known version (settings from 0.6) are detected in the background
     win.enable_version_detection()
     if async_open:

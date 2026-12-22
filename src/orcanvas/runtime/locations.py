@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 from orcanvas import __url__
 
@@ -36,3 +37,26 @@ def guide_url(lang: str = "en") -> str:
 
 def issues_url() -> str:
     return f"{__url__}/issues"
+
+
+#: GitHub (and some browsers) refuse much longer addresses
+MAX_ISSUE_URL = 7000
+
+
+def new_issue_url(title: str, body: str) -> str:
+    """The "new issue" page with title and text filled in; a long text is cut at the start of its
+    middle part, so the environment and the end of the traceback (the error itself) stay."""
+    head = f"{__url__}/issues/new?title={quote(title[:120])}&body="
+    intro = "What I did:\n\n(please describe)\n\n```\n"
+    room = MAX_ISSUE_URL - len(head) - len(quote(intro + "\n```\n"))
+    text = body.strip()
+    if len(quote(text)) > room:
+        lines = text.splitlines()
+        keep = min(8, len(lines) // 2)
+        top, rest = lines[:keep], lines[keep:]
+        while rest and len(quote("\n".join([*top, "[...]", *rest]))) > room:
+            rest.pop(0)
+        text = "\n".join([*top, "[...]", *rest])
+        while len(quote(text)) > room:
+            text = text[: int(len(text) * 0.8)]
+    return head + quote(f"{intro}{text}\n```\n")

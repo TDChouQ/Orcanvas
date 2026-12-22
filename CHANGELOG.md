@@ -3,6 +3,16 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## Unreleased
+
+### Added
+- **Software rendering** for computers whose graphics driver leaves the 3-D view black or empty (old drivers,
+  remote desktops, virtual machines): **Help → Graphics and Diagnostics**, the general settings page or
+  `--software-gl`. Orcanvas looks once whether the first structure is really drawn and offers the switch if not.
+- **Graphics and Diagnostics** page: versions, graphics card, OpenGL and screens as text to copy into a report.
+- **Error reports**: an unexpected error opens a window with the full report (folder and user names removed) to
+  copy or to open as a filled-in GitHub issue. Nothing is sent automatically.
+
 ## 0.7.0 (2026-12)
 
 ### Added

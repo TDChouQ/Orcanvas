@@ -93,6 +93,8 @@ class Settings:
     nmr_references: dict[str, float] = field(default_factory=dict)
     #: files opened while a document is shown go into a new tab (off: replace the current one)
     open_in_new_tab: bool = True
+    #: draw the 3-D view on the CPU (runtime/software_gl.py); takes effect at the next start
+    software_rendering: bool = False
     #: machines / clusters reached over SSH (Calculate > Remote Servers)
     remote_profiles: list[RemoteProfile] = field(default_factory=list)
     #: configured local / WSL ORCA installations (tools["orca"] mirrors the default)
@@ -194,6 +196,7 @@ class Settings:
             "show_bond_orders": bool(self.show_bond_orders),
             "nmr_references": {str(k): float(v) for k, v in self.nmr_references.items()},
             "open_in_new_tab": bool(self.open_in_new_tab),
+            "software_rendering": bool(self.software_rendering),
             "remote_profiles": [p.to_dict() for p in self.remote_profiles],
             "orca_installs": [i.to_dict() for i in self.orca_installs],
             "default_orca": self.default_orca,
@@ -269,6 +272,7 @@ class Settings:
             show_bond_orders=bool(data.get("show_bond_orders", True)),
             nmr_references=_float_dict(data.get("nmr_references", {})),
             open_in_new_tab=bool(data.get("open_in_new_tab", True)),
+            software_rendering=data.get("software_rendering") is True,
             remote_profiles=_profiles(data.get("remote_profiles", [])),
             orca_installs=orca_installs,
             default_orca=default_orca,
