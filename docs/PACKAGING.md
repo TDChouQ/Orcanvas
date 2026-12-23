@@ -6,8 +6,9 @@
 powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1 -Out ..\Orcanvas_build
 ```
 
-PyInstaller 6.22 in the project `.venv`, `--onedir --windowed`. Result:
-`<Out>\dist\Orcanvas\Orcanvas.exe` plus its `_internal` folder.
+PyInstaller 6.22 in the project `.venv`, recipe `packaging/orcanvas.spec` (since 0.8.1). Result: in
+`<Out>\dist\Orcanvas\` the window program `Orcanvas.exe`, the command line `orcanvas-cli.exe` (a console program,
+[CLI.md](CLI.md)) and the `_internal` folder both use.
 
 First trial (2026-12-01, v0.1.0-rc1, Python 3.11.9, PySide6 6.12.1, VTK 9.7.2):
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -75,6 +74,7 @@ from orcanvas.inputgen.catalog import (
     SOLVENTS,
     TASKS,
 )
+from orcanvas.inputgen.text_check import manual_text_issues
 from orcanvas.inputgen.from_input import spec_from_input_text
 from orcanvas.inputgen.versions import available, default_auxjk, target_major
 from orcanvas.inputgen.multiscale import MODES as MS_MODES
@@ -96,51 +96,6 @@ from orcanvas.io.textenc import read_text
 from orcanvas.runtime.orca_installs import OrcaInstall
 from orcanvas.runtime.remote import RemoteProfile
 from orcanvas.runtime.tools import suggest_safe_basename, validate_input_basename
-
-
-def manual_text_issues(text: str, *, orca_version: str = "") -> list:
-    """Basic checks of an input typed by hand: a ! line, a structure, closed % blocks."""
-    from orcanvas.inputgen.blocks import split_blocks
-    from orcanvas.inputgen.builder import Issue
-    from orcanvas.inputgen.versions import needs_orca7, target_major
-
-    issues = []
-    lines = [ln.split("#", 1)[0].strip() for ln in text.splitlines()]
-    if not any(ln.startswith("!") for ln in lines):
-        issues.append(Issue("error", "manual_no_keywords"))
-    star = [i for i, ln in enumerate(lines) if ln.startswith("*")]
-    if not star:
-        issues.append(Issue("error", "manual_no_structure"))
-    else:
-        head = "\n".join(ln for ln in text.splitlines()[:star[0]] if not ln.strip().startswith(("!", "#")))
-        for b in split_blocks(head)[0]:
-            if not b.closed:
-                issues.append(Issue("error", "blocks_unclosed", {"name": b.name}))
-        kind = lines[star[0]].lstrip("*").split()[:1]
-        if kind and kind[0].lower() in ("xyz", "int", "gzmt") and len(star) < 2:
-            issues.append(Issue("error", "manual_structure_open"))
-    if target_major(orca_version) < 7:
-        orca7_words = needs_orca7(text)
-        if orca7_words:
-            issues.append(Issue("warning", "orca7_syntax_on_orca6", {"words": ", ".join(orca7_words)}))
-    from orcanvas.inputgen.versions import is_range_separated
-    from orcanvas.runtime.remote import input_uses_gpu
-
-    if input_uses_gpu(text):
-        # a range-separated hybrid on the GPU ends normally with energies several Eh off; the method may
-        # also be named in %method (``functional wB97X`` works in ORCA 7.0.0)
-        from orcanvas.inputgen.builder import gpu_errors
-
-        words = [w for ln in lines if ln.startswith("!") for w in ln[1:].split()]
-        words += re.findall(r"^\s*functional\s+(\S+)", "\n".join(lines), re.I | re.M)
-        bad = next((w for w in words if is_range_separated(w)), None)
-        if bad is not None:
-            issues.append(Issue("error", "gpu_range_separated", {"method": bad}))
-        elif not any(not gpu_errors(w, "7.0.0") for w in words):
-            # the form offers the GPU only for checked methods; here none of the words is one
-            issues.append(Issue("warning", "gpu_text_unverified"))
-    issues.append(Issue("info", "manual_mode"))
-    return issues
 
 
 #: Spec fields remembered between dialog openings (per session).

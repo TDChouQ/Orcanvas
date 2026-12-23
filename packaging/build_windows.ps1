@@ -9,24 +9,8 @@ $py = ".venv\Scripts\python.exe"
 $version = (& $py -c "import sys; sys.path.insert(0, 'src'); import orcanvas; print(orcanvas.__version__)").Trim()
 $dist = Join-Path $Out "dist"
 $work = Join-Path $Out "work"
-# Left out: ffmpeg (GPL; MP4 export uses an ffmpeg on PATH) and Qt modules Orcanvas does not use.
-& $py -m PyInstaller --noconfirm --clean --onedir --windowed `
-    --name Orcanvas `
-    --icon (Resolve-Path packaging\orcanvas.ico) `
-    --distpath $dist --workpath $work --specpath $Out `
-    --collect-submodules vtkmodules `
-    --collect-data pyvista `
-    --collect-data matplotlib `
-    --collect-data orcanvas `
-    --hidden-import pyvistaqt `
-    --exclude-module tkinter --exclude-module mypy `
-    --exclude-module imageio_ffmpeg `
-    --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtQuickWidgets `
-    --exclude-module PySide6.QtPdf --exclude-module PySide6.QtPdfWidgets `
-    --exclude-module PySide6.QtVirtualKeyboard --exclude-module PySide6.QtDataVisualization `
-    --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets `
-    --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtCharts --exclude-module PySide6.QtMultimedia `
-    packaging\launcher.py
+# the window program and the command line, sharing one _internal folder
+& $py -m PyInstaller --noconfirm --clean --distpath $dist --workpath $work packaging\orcanvas.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 $app = Join-Path $dist "Orcanvas"
 # what PyInstaller's hooks still pull in for these modules
@@ -47,6 +31,7 @@ if ($LASTEXITCODE -ne 0) { throw "collecting licences failed" }
 & $py tools\make_examples.py
 Copy-Item examples (Join-Path $app "examples") -Recurse -Force
 New-Item -ItemType Directory -Force (Join-Path $app "docs") | Out-Null
+Copy-Item docs\CLI.md (Join-Path $app "docs")
 Copy-Item docs\guide (Join-Path $app "docs\guide") -Recurse -Force
 Copy-Item docs\screenshots (Join-Path $app "docs\screenshots") -Recurse -Force
 Get-ChildItem (Join-Path $app "docs\screenshots") -Filter "iter1b_*" | Remove-Item -Force

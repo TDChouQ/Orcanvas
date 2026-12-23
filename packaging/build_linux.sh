@@ -9,20 +9,7 @@ OUT="${1:-../Orcanvas_build_linux}"
 PY=".venv/bin/python"
 [ -x "$PY" ] || PY="$(command -v python3)"
 "$PY" -m pip install -q pyinstaller
-"$PY" -m PyInstaller --noconfirm --clean --onedir --windowed \
-    --name Orcanvas \
-    --icon packaging/orcanvas.png \
-    --distpath "$OUT/dist" --workpath "$OUT/work" --specpath "$OUT" \
-    --collect-submodules vtkmodules \
-    --collect-data pyvista \
-    --collect-data matplotlib \
-    --collect-data orcanvas \
-    --hidden-import pyvistaqt \
-    --exclude-module tkinter --exclude-module mypy \
-    --exclude-module imageio_ffmpeg \
-    --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf \
-    --exclude-module PySide6.QtVirtualKeyboard --exclude-module PySide6.QtDataVisualization \
-    packaging/launcher.py
+"$PY" -m PyInstaller --noconfirm --clean --distpath "$OUT/dist" --workpath "$OUT/work" packaging/orcanvas.spec
 APP="$(cd "$OUT/dist/Orcanvas" && pwd)"
 # licences, documents and examples next to the program (Qt is LGPL: say what is inside and how to
 # replace it; ffmpeg is not shipped — MP4 export uses the system's)
@@ -30,7 +17,7 @@ cp LICENSE packaging/THIRD_PARTY_LICENSES.md README.md README.zh-CN.md CHANGELOG
 "$PY" packaging/collect_licenses.py "$APP"
 "$PY" tools/make_examples.py
 cp -r examples "$APP/examples"
-mkdir -p "$APP/docs" && cp -r docs/guide docs/screenshots "$APP/docs/" && rm -f "$APP"/docs/screenshots/iter1b_*
+mkdir -p "$APP/docs" && cp -r docs/CLI.md docs/guide docs/screenshots "$APP/docs/" && rm -f "$APP"/docs/screenshots/iter1b_*
 "$PY" packaging/check_package.py "$APP"
 # desktop entry: copy to ~/.local/share/applications/ to get a menu item and "Open with" for ORCA files
 cat > "$APP/orcanvas.desktop" <<DESKTOP

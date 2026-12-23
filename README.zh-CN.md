@@ -27,12 +27,14 @@
 - **多版本 ORCA 与 GPU**：可同时配置多个 ORCA 6 / 7 安装（Windows / WSL / Linux），每次计算按需选择并提示版本差异；
   支持 ORCA 7 的 RI-JK GPU 加速开关，提交到 Slurm、PBS、Torque、LSF 时自动申请 1 张 GPU。
 - **建模**：SMILES 生成三维结构（需要 RDKit），改元素、补氢、片段库、按数值设键长键角、点群识别与对称化。
+- **给 AI 和脚本用的命令行**：`orcanvas-cli` 不开窗口就能读结果、写和检查输入、运行 ORCA、出光谱图、cube 和分子图，
+  每条命令返回一个 JSON。说明见 [docs/CLI.md](docs/CLI.md)（英文）。
 
 ## 安装
 
 ### Windows：直接用打包好的程序
 
-1. 从 [Releases](https://github.com/TDChouQ/Orcanvas/releases) 下载 `Orcanvas-0.8.0-win64.zip`，解压到任意文件夹
+1. 从 [Releases](https://github.com/TDChouQ/Orcanvas/releases) 下载 `Orcanvas-0.8.1-win64.zip`，解压到任意文件夹
    （例如 `D:\Programs\Orcanvas`）。
 2. 双击 `Orcanvas.exe`。程序暂时没有数字签名，如果 Windows 提示"Windows 已保护你的电脑"，点 **更多信息 → 仍要运行**。
 3. 打开结果不需要任何设置。要从 Orcanvas 里**运行** ORCA，打开 **工具 → 设置 → 外部程序**（或起始页上的

@@ -3,6 +3,16 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## 0.8.1 (2026-12)
+
+### Added
+- **Command line for AI agents and scripts**: `orcanvas-cli` (in the Windows package `orcanvas-cli.exe`) answers
+  every command with one JSON object. It reads results (energies, structures, frequencies, orbitals, charges,
+  excited states, NMR, scans, paths, NBO), converts structures, recomputes thermochemistry, compares energies,
+  makes spectra, cube files and pictures, writes and checks ORCA inputs, runs ORCA and looks at a running job, and
+  drafts the methods section. No window opens. `orcanvas-cli commands` describes itself; see
+  [docs/CLI.md](docs/CLI.md).
+
 ## 0.8.0 (2026-12)
 
 ### Added

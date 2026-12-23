@@ -36,12 +36,14 @@
   acceleration (with automatic GPU requests for Slurm, PBS, Torque and LSF).
 - **Build.** SMILES to 3-D (with RDKit), element changes, hydrogens, a fragment library, bond lengths
   and angles by value, point-group detection and symmetrisation.
+- **Command line for AI agents and scripts**: `orcanvas-cli` reads results, writes, checks and runs inputs and makes
+  spectra, cubes and pictures without opening a window; every answer is one JSON object. See [docs/CLI.md](docs/CLI.md).
 
 ## Install
 
 ### Windows: the packaged program
 
-1. Download `Orcanvas-0.8.0-win64.zip` from the [Releases](https://github.com/TDChouQ/Orcanvas/releases) page
+1. Download `Orcanvas-0.8.1-win64.zip` from the [Releases](https://github.com/TDChouQ/Orcanvas/releases) page
    and unzip it anywhere (a folder without special permissions, e.g. `D:\Programs\Orcanvas`).
 2. Start `Orcanvas.exe`. The program is not code-signed yet: if Windows SmartScreen says
    "Windows protected your PC", click **More info → Run anyway**.

@@ -8,6 +8,7 @@ is shipped; the examples are there; the program reports the expected version (--
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -18,6 +19,26 @@ MUST_NAME = {"PySide6": "PySide6", "VTK": "vtkmodules", "NumPy": "numpy", "Matpl
              "Pillow": "PIL", "PyVista": "pyvista"}
 #: licence folders that must exist under licenses/ (prefix match)
 MUST_LICENSE = ("PySide6", "shiboken6", "vtk", "numpy", "matplotlib", "pillow", "pyvista", "Python")
+
+
+def _check_cli(dist: Path, molden: Path) -> list[str]:
+    """The command-line program next to the window: a result read, a picture drawn."""
+    exe = dist / ("orcanvas-cli.exe" if sys.platform == "win32" else "orcanvas-cli")
+    example = dist / "examples" / "02_benzene_optfreq" / "benzene_optfreq.out"
+    picture = dist.parent / "orcanvas_smoke_cli.png"
+    problems = []
+    for args in (["info", str(example)], ["image", str(molden), str(picture), "--plot", "homo", "--force"]):
+        try:
+            done = subprocess.run([str(exe), *args], capture_output=True, timeout=300)
+            answer = json.loads(done.stdout.decode("utf-8"))
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            problems.append(f"orcanvas-cli {args[0]}: {exc}")
+            continue
+        if done.returncode != 0 or not answer.get("ok"):
+            problems.append(f"orcanvas-cli {args[0]}: {answer.get('error')}")
+        else:
+            print(f"smoke test: orcanvas-cli {args[0]}")
+    return problems
 
 
 def main(argv: list[str]) -> int:
@@ -85,6 +106,7 @@ def main(argv: list[str]) -> int:
             problems.append(f"the program did not draw an orbital (exit code {done})")
         else:
             print(f"smoke test: {orbital.name} {orbital.stat().st_size // 1000} kB")
+        problems += _check_cli(dist, molden)
         if orcanvas.__version__ not in text:
             problems.append(f"--version printed {text[:80]!r}, expected {orcanvas.__version__}")
         else:

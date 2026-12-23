@@ -260,9 +260,10 @@ class Viewer3D(QWidget):
         if include_surfaces and self._surface_names:
             for name in self._surface_names:
                 actor = self.plotter.actors.get(name)
-                if actor is None:
+                bounds = actor.GetBounds() if actor is not None else None
+                if bounds is None:                       # the title of a colour bar has no place in the scene
                     continue
-                b = np.array(actor.GetBounds()).reshape(3, 2)
+                b = np.array(bounds).reshape(3, 2)
                 corners = np.array([[b[0, i], b[1, j], b[2, k]] for i in (0, 1) for j in (0, 1) for k in (0, 1)])
                 span = max(span, float(np.max(np.linalg.norm(corners - center, axis=1))) * 0.8)
         dist = max(6.2, span * 4.2 + 2.8)

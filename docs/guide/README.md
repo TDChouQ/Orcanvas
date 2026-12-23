@@ -268,7 +268,18 @@ Limits to keep in mind:
   the general settings.
 - For any other problem, please add the text of **Help → Graphics and Diagnostics**.
 
-## 8. Where to go next
+## 8. Letting an AI assistant use Orcanvas
+
+An assistant that can run commands on your computer (Claude Code, Codex, Cursor and similar) can work with ORCA
+results and inputs through `orcanvas-cli.exe`, next to `Orcanvas.exe`. Give it the path once, for example:
+
+> Use `D:\Programs\Orcanvas\orcanvas-cli.exe` for ORCA files. Run it with `commands` first to see what it can do.
+
+It answers in JSON, opens no window, never replaces an existing file unless told to, and uses the ORCA paths from
+your Orcanvas settings. `run` starts real calculations: tell the assistant how many cores it may use. Details:
+[docs/CLI.md](../CLI.md).
+
+## 9. Where to go next
 
 - Examples and what each shows: [examples/README.md](../../examples/README.md)
 - Problems and ideas: [Issues](https://github.com/TDChouQ/Orcanvas/issues)

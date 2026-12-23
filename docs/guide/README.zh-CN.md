@@ -154,7 +154,17 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 - **提示有新版本**：Orcanvas 每天最多向 GitHub 查询一次最新版本号，不发送个人信息，也不会自动下载。不需要的话，在常规设置里取消 **启动时检查有没有新版本**。
 - 反馈其他问题时，请附上 **帮助 → 显卡与诊断信息** 里的内容。
 
-## 8. 接下来
+## 8. 让 AI 助手使用 Orcanvas
+
+能在你电脑上执行命令的 AI 助手（Claude Code、Codex、Cursor 等）可以通过 `Orcanvas.exe` 旁边的 `orcanvas-cli.exe`
+读 ORCA 结果、写输入、跑计算。把路径告诉它一次就行，例如：
+
+> 处理 ORCA 文件时用 `D:\Programs\Orcanvas\orcanvas-cli.exe`，先运行 `commands` 看它能做什么。
+
+它用 JSON 回答，不开窗口，没有明确要求时不会覆盖已有文件，ORCA 路径用的是你在 Orcanvas 里设置好的。
+`run` 会真的开始计算，记得告诉助手最多用几个核。详细说明见 [docs/CLI.md](../CLI.md)（英文）。
+
+## 9. 接下来
 
 - 每个示例展示什么：[examples/README.md](../../examples/README.md)
 - 问题和建议：[Issues](https://github.com/TDChouQ/Orcanvas/issues)

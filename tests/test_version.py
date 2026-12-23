@@ -107,8 +107,10 @@ def test_application_icon():
     sizes = Image.open(ico).info["sizes"]
     assert {(16, 16), (32, 32), (48, 48), (256, 256)} <= set(sizes)
     assert Image.open(ROOT / "packaging" / "orcanvas.png").size == (256, 256)
-    assert "--icon" in (ROOT / "packaging" / "build_windows.ps1").read_text(encoding="utf-8")
-    assert "--icon" in (ROOT / "packaging" / "build_linux.sh").read_text(encoding="utf-8")
+    recipe = (ROOT / "packaging" / "orcanvas.spec").read_text(encoding="utf-8")
+    assert "icon=" in recipe and "orcanvas.ico" in recipe and "orcanvas.png" in recipe
+    for script in ("build_windows.ps1", "build_linux.sh"):
+        assert "orcanvas.spec" in (ROOT / "packaging" / script).read_text(encoding="utf-8")
 
 
 def test_app_icon_has_every_size(qapp):

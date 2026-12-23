@@ -53,6 +53,7 @@ video = [
 
 [project.scripts]
 orcanvas = "orcanvas.app:main"
+orcanvas-cli = "orcanvas.cli:main"
 
 [tool.hatch.version]
 path = "src/orcanvas/__init__.py"
