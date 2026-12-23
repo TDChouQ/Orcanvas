@@ -13,6 +13,9 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
   drafts the methods section. No window opens. `orcanvas-cli commands` describes itself; see
   [docs/CLI.md](docs/CLI.md).
 
+### Fixed
+- Resetting the view while an ESP-coloured surface with a colour bar is shown no longer fails.
+
 ## 0.8.0 (2026-12)
 
 ### Added

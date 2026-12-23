@@ -52,7 +52,12 @@ Release build 0.8.0 (2026-12-22): the first one with `slim_vtk.py`, 252 files an
 SMILES → structure, an orbital from a Gaussian `.log` + `.fchk`, vibrations with `--software-gl`; and by pressing
 the buttons in the window, an orbital (`orca_plot`) and an electrostatic potential (`orca_vpot`) with ORCA in WSL.
 
-`check_package.py --run` also draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
+Release build 0.8.1 (2026-12-23): the first one from `packaging/orcanvas.spec`, with `orcanvas-cli.exe`. Folder 431 MB,
+`Orcanvas-0.8.1-win64.zip` 151 MB: each of the two programs carries its own copy of the Python modules (about 15 MB).
+From the unpacked zip, started from `C:\`: twelve calls of the command line, among them a small ORCA run in WSL, an
+orbital cube and an ESP picture; and SMILES → structure and an ORCA output in the window program.
+
+`check_package.py --run` also tries `orcanvas-cli` and draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 
 Licences of everything the package contains, and how to replace the Qt libraries (LGPL): `packaging/THIRD_PARTY_LICENSES.md`.
 
