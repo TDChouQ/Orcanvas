@@ -3,7 +3,7 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
-## Unreleased
+## 0.8.3 (2026-12)
 
 ### Fixed
 - **Densities and ESP from remote jobs**: `.densitiesinfo` was left on the server (and lost when the job ran in a

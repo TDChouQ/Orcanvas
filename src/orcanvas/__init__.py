@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 #: the one place the version is set (pyproject.toml reads it); releases are tagged v<version>
-__version__ = "0.8.2"
+__version__ = "0.8.3"
 #: the project's home page (the About box, the Help menu and pyproject.toml point here)
 __url__ = "https://github.com/TDChouQ/Orcanvas"
 

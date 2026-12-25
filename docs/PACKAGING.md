@@ -61,6 +61,9 @@ Release build 0.8.2 (2026-12-25): adds the tutorial and its example. Folder 434 
 Tried from the unpacked zip in the same way as 0.8.1, and with the files of `14_tutorial_vinyl_alcohol`: the relative
 energies of the tutorial and the HOMO from the `.molden.input`.
 
+Release build 0.8.3 (2026-12-25): same size. Tried in the same way; an ESP without its `.densities` file names the
+missing file.
+
 `check_package.py --run` also tries `orcanvas-cli` and draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 
 Licences of everything the package contains, and how to replace the Qt libraries (LGPL): `packaging/THIRD_PARTY_LICENSES.md`.

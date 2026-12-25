@@ -34,7 +34,7 @@
 
 ### Windows：直接用打包好的程序
 
-1. 从 [Releases](https://github.com/TDChouQ/Orcanvas/releases) 下载 `Orcanvas-0.8.2-win64.zip`，解压到任意文件夹
+1. 从 [Releases](https://github.com/TDChouQ/Orcanvas/releases) 下载 `Orcanvas-0.8.3-win64.zip`，解压到任意文件夹
    （例如 `D:\Programs\Orcanvas`）。
 2. 双击 `Orcanvas.exe`。程序暂时没有数字签名，如果 Windows 提示"Windows 已保护你的电脑"，点 **更多信息 → 仍要运行**。
 3. 打开结果不需要任何设置。要从 Orcanvas 里**运行** ORCA，打开 **工具 → 设置 → 外部程序**（或起始页上的
