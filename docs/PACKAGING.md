@@ -57,6 +57,10 @@ Release build 0.8.1 (2026-12-23): the first one from `packaging/orcanvas.spec`, 
 From the unpacked zip, started from `C:\`: twelve calls of the command line, among them a small ORCA run in WSL, an
 orbital cube and an ESP picture; and SMILES → structure and an ORCA output in the window program.
 
+Release build 0.8.2 (2026-12-25): adds the tutorial and its example. Folder 434 MB, `Orcanvas-0.8.2-win64.zip` 153 MB.
+Tried from the unpacked zip in the same way as 0.8.1, and with the files of `14_tutorial_vinyl_alcohol`: the relative
+energies of the tutorial and the HOMO from the `.molden.input`.
+
 `check_package.py --run` also tries `orcanvas-cli` and draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 
 Licences of everything the package contains, and how to replace the Qt libraries (LGPL): `packaging/THIRD_PARTY_LICENSES.md`.

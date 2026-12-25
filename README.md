@@ -43,7 +43,7 @@
 
 ### Windows: the packaged program
 
-1. Download `Orcanvas-0.8.1-win64.zip` from the [Releases](https://github.com/TDChouQ/Orcanvas/releases) page
+1. Download `Orcanvas-0.8.2-win64.zip` from the [Releases](https://github.com/TDChouQ/Orcanvas/releases) page
    and unzip it anywhere (a folder without special permissions, e.g. `D:\Programs\Orcanvas`).
 2. Start `Orcanvas.exe`. The program is not code-signed yet: if Windows SmartScreen says
    "Windows protected your PC", click **More info → Run anyway**.
