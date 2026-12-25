@@ -151,6 +151,26 @@ def test_orca_plot_in_wsl_makes_a_normalised_homo(tmp_path):
     assert _norm(cube) == pytest.approx(1.0, abs=0.01)
 
 
+def test_density_files_are_both_needed(tmp_path):
+    """Without ``.densities`` (left on the server when very large) orca_plot stops with a raw ORCA error."""
+    from orcanvas.runtime.orca_plot import (
+        OrcaPlotError, densities_available, esp_on_points, missing_density_files, plot_density_cube,
+    )
+
+    gbw = tmp_path / "w.gbw"
+    gbw.write_bytes(b"x")
+    assert missing_density_files(gbw) == ["w.densities", "w.densitiesinfo"]
+    (tmp_path / "w.densitiesinfo").write_bytes(b"x")
+    assert missing_density_files(gbw) == ["w.densities"] and not densities_available(gbw)
+    cfg = ToolConfig(path="orca_plot")
+    for call in (lambda: plot_density_cube(cfg, gbw), lambda: esp_on_points(cfg, gbw, [[0, 0, 3.0]])):
+        with pytest.raises(OrcaPlotError) as e:
+            call()
+        assert e.value.code == "no_densities" and "w.densities" in str(e.value)
+    (tmp_path / "w.densities").write_bytes(b"x")
+    assert densities_available(gbw)
+
+
 @needs_wsl
 def test_orca_plot_in_wsl_densities_integrate_to_electron_counts(tmp_path):
     """CH3 radical (UKS): ∫ρ = 9 electrons, ∫ρ_spin = 1 unpaired electron."""
@@ -321,6 +341,7 @@ def test_orbital_and_spin_density_through_the_panel(qtbot, tmp_path):
     qtbot.waitUntil(lambda: not panel.busy, timeout=20000)
     assert (work / "ch3.mo4b.cube").is_file(), panel.lbl_orb_status.text()
     assert win.viewer.has_surfaces and "4" in panel.lbl_source.text()
+    (work / "ch3.densities").write_text("x")
     (work / "ch3.densitiesinfo").write_text("x")
     panel.set_tool_config(panel._tool)
     assert panel.btn_spindens.isEnabled()
@@ -338,6 +359,7 @@ def test_esp_mapped_on_density_surface(qtbot, tmp_path):
     out = work / "ch3.out"
     out.write_bytes((DATA / "ch3_uks_b3lyp.out").read_bytes())
     (work / "ch3.gbw").write_bytes(b"gbw")
+    (work / "ch3.densities").write_text("x")
     (work / "ch3.densitiesinfo").write_text("x")
     win = _win(qtbot)
     fake = _fake_orca_plot(tmp_path)
@@ -396,6 +418,7 @@ def _calc(tmp_path: Path) -> Path:
     work = tmp_path / "calc"
     work.mkdir()
     (work / "ch3.gbw").write_bytes(b"gbw")
+    (work / "ch3.densities").write_text("x")
     (work / "ch3.densitiesinfo").write_text("x")
     return work / "ch3.gbw"
 

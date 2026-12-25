@@ -257,6 +257,7 @@ def test_plot_functions_use_probed_orca7_menu_and_cache(tmp_path, monkeypatch):
 
     gbw = tmp_path / "h2o.gbw"
     gbw.write_bytes(b"gbw")
+    (tmp_path / "h2o.densities").write_text("x")
     (tmp_path / "h2o.densitiesinfo").write_text("x")
     (tmp_path / "h2o.cis").write_bytes(b"cis")
     cfg = ToolConfig(mode="native", path="/fake/orca7/orca_plot")

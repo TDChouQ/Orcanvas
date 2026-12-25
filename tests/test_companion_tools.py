@@ -258,6 +258,7 @@ def test_orca_vpot_reports_gbw_from_another_version_and_cleans_up(tmp_path, monk
     monkeypatch.setattr(orca_plot, "run_tool", run)
     gbw = tmp_path / "h2o.gbw"
     gbw.write_bytes(b"gbw")
+    (tmp_path / "h2o.densities").write_text("x")
     (tmp_path / "h2o.densitiesinfo").write_text("x")
     (tmp_path / "h2o.tmp0").write_text("a running ORCA job's file")   # not ours: must stay
     (tmp_path / "h2o.SHARKINP.tmp").write_text("running job")         # nor this one
@@ -265,8 +266,8 @@ def test_orca_vpot_reports_gbw_from_another_version_and_cleans_up(tmp_path, monk
         esp_on_points(ToolConfig(mode="native", path="/fake/orca700/orca_vpot"), gbw, [[0.0, 0.0, 0.0]])
     assert exc.value.code == "gbw_version_vpot"
     assert seen["cwd"].parent == tmp_path and seen["cwd"].name.startswith(".orcanvas_vpot_")
-    assert seen["files"] == ["h2o.densitiesinfo", "h2o.gbw", "points.txt"]
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["h2o.SHARKINP.tmp", "h2o.densitiesinfo", "h2o.gbw", "h2o.tmp0"]
+    assert seen["files"] == ["h2o.densities", "h2o.densitiesinfo", "h2o.gbw", "points.txt"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["h2o.SHARKINP.tmp", "h2o.densities", "h2o.densitiesinfo", "h2o.gbw", "h2o.tmp0"]
     assert (tmp_path / "h2o.SHARKINP.tmp").read_text() == "running job"
     assert gbw.read_bytes() == b"gbw"
 
@@ -274,6 +275,7 @@ def test_orca_vpot_reports_gbw_from_another_version_and_cleans_up(tmp_path, monk
 def test_orca_vpot_timeout_and_missing_program_leave_no_scratch_files(tmp_path, monkeypatch):
     gbw = tmp_path / "job.gbw"
     gbw.write_bytes(b"gbw")
+    (tmp_path / "job.densities").write_text("x")
     (tmp_path / "job.densitiesinfo").write_text("x")
 
     def timeout(cfg, args, cwd, **kw):
@@ -285,7 +287,7 @@ def test_orca_vpot_timeout_and_missing_program_leave_no_scratch_files(tmp_path, 
         with pytest.raises(OrcaPlotError) as exc:
             esp_on_points(ToolConfig(mode="native", path="/x/orca_vpot"), gbw, [[0.0, 0.0, 0.0]])
         assert exc.value.code == code
-        assert sorted(p.name for p in tmp_path.iterdir()) == ["job.densitiesinfo", "job.gbw"]
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["job.densities", "job.densitiesinfo", "job.gbw"]
 
 
 @pytest.mark.parametrize("lang", ["en", "zh_CN"])

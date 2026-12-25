@@ -60,7 +60,8 @@ GONE_LIMIT = 3
 #: ORCA's default %maxcore (MB) when the input sets none (ORCA 6.1 manual)
 ORCA_DEFAULT_MAXCORE = 4096
 #: never fetched back: scratch and intermediate files ORCA cleans up or that are of no use
-_SKIP_FETCH = re.compile(r"\.(tmp(\.\d+)?|densitiesinfo|tmp\..*)$|^core(\.\d+)?$|\.orcanvas_exit$", re.I)
+#: (.densities and .densitiesinfo are needed: orca_plot and orca_vpot read them for densities and the ESP)
+_SKIP_FETCH = re.compile(r"\.(tmp(\.\d+)?|tmp\..*)$|^core(\.\d+)?$|\.orcanvas_exit$", re.I)
 _SAFE_REMOTE = re.compile(r"^[A-Za-z0-9_./~+@%-]+$")
 #: node scratch may name variables expanded on the node ($USER, ${SLURM_JOB_ID}, $TMPDIR)
 _SAFE_SCRATCH = re.compile(r"^(~/|/|\$)[A-Za-z0-9_./+@%${}-]*$")
@@ -488,7 +489,7 @@ def _run_block(profile: RemoteProfile, inp_name: str, chain: Sequence[str], uplo
     scratch = profile.scratch_dir.strip()
     copy_back: list[str] = []
     if scratch:
-        skip = "|".join(["*.tmp", "*.tmp.*", "*.densitiesinfo", *(shlex.quote(n) for n in [inp_name, *chain])])
+        skip = "|".join(["*.tmp", "*.tmp.*", *(shlex.quote(n) for n in [inp_name, *chain])])
         copy_back = ['  if [ -n "$WORK" ] && [ -d "$WORK" ]; then',
                      '    for f in "$WORK"/*; do',
                      '      [ -f "$f" ] || continue',

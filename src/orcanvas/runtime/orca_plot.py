@@ -28,7 +28,7 @@ The sub-dialogs and output file names are the same in ORCA 6.1.1 and 7.0.0:
   (spin density → ``<stem>.spindens.cube``), then ``y`` to accept the proposed density file
   (``<stem>.scfp`` / ``<stem>.scfr``). Any other answer is taken as a file name, and when that
   file does not exist ``orca_plot`` silently falls back to the *total* density, so ``y``
-  matters. These need the ``.densitiesinfo`` file ORCA writes next to the ``.gbw``.
+  matters. These need the ``.densities`` and ``.densitiesinfo`` files ORCA writes next to the ``.gbw``.
 - TD-DFT/CIS densities: the difference/transition density dialog asks
   ``Is this the one you want (y/n)?`` for ``<stem>.cis``, then the state list, and writes
   ``<stem>.cisdpNN.cube`` / ``<stem>.cistpNN.cube`` (see :func:`plot_cis_density`).
@@ -317,9 +317,15 @@ def cis_answers(kind: str, vector: int, grid: int = 60,
     return f"{m['grid']}\n{grid}\n{code}\ny\n{vector}\n{m['exit']}\n"
 
 
+def missing_density_files(gbw: str | Path) -> list[str]:
+    """Names of the files next to the ``.gbw`` that orca_plot and orca_vpot need for densities and are not
+    there: ``.densities`` (the data) and ``.densitiesinfo`` (its index)."""
+    files = [Path(gbw).with_suffix(s) for s in (".densities", ".densitiesinfo")]
+    return [f.name for f in files if not f.is_file()]
+
+
 def densities_available(gbw: str | Path) -> bool:
-    """orca_plot needs the ``.densitiesinfo`` file ORCA writes next to the ``.gbw``."""
-    return Path(gbw).with_suffix(".densitiesinfo").is_file()
+    return not missing_density_files(gbw)
 
 
 def own_cube_path(out: Path, grid: int) -> Path:
@@ -492,7 +498,7 @@ def plot_density_cube(cfg: ToolConfig, gbw: str | Path, kind: str = "eldens", *,
     if kind not in DENSITY_KINDS:
         raise ValueError(kind)
     if not densities_available(g) and g.is_file():
-        raise OrcaPlotError("no_densities", str(g.with_suffix(".densitiesinfo").name))
+        raise OrcaPlotError("no_densities", ", ".join(missing_density_files(g)))
     return _run_plot(cfg, g, lambda m: density_answers(kind, grid, m), density_cube_path(g, kind),
                      grid, reuse, timeout, cancel)
 
@@ -515,7 +521,7 @@ def esp_on_points(cfg: ToolConfig, gbw: str | Path, points_angstrom, *, timeout:
     if not g.is_file():
         raise OrcaPlotError("no_gbw", str(g))
     if not densities_available(g):
-        raise OrcaPlotError("no_densities", g.with_suffix(".densitiesinfo").name)
+        raise OrcaPlotError("no_densities", ", ".join(missing_density_files(g)))
     pts = np.asarray(points_angstrom, dtype=np.float64).reshape(-1, 3) / BOHR_TO_ANGSTROM
     try:
         work = _vpot_workdir(g)

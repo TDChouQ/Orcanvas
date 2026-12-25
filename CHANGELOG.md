@@ -3,6 +3,14 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## Unreleased
+
+### Fixed
+- **Densities and ESP from remote jobs**: `.densitiesinfo` was left on the server (and lost when the job ran in a
+  scratch folder), so the density and ESP buttons stayed grey for fetched results. It is now copied back. For older
+  jobs, fetch the results again; jobs that ran in a scratch folder have to be run again.
+- When a density file is missing, the message names the file.
+
 ## 0.8.2 (2026-12)
 
 ### Added

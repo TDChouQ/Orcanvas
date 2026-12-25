@@ -39,8 +39,8 @@ from orcanvas.io.cube import CubeData, read_cube, write_cube
 from orcanvas.io.registry import Document
 from orcanvas.runtime.orca_plot import (
     OrcaPlotError,
-    densities_available,
     esp_on_points,
+    missing_density_files,
     plot_cis_density,
     plot_density_cube,
     plot_mo_cube,
@@ -697,7 +697,8 @@ class OrbitalsPanel(QWidget):
         gbw = self.gbw_path()
         ok = gbw is not None and bool(self._tool.path.strip()) and not self.busy
         self.btn_plot.setEnabled(ok)
-        dens = ok and densities_available(gbw)
+        missing = missing_density_files(gbw) if gbw is not None else []
+        dens = ok and not missing
         self.btn_eldens.setEnabled(dens)
         orbitals = self._doc.result.orbitals if self._doc is not None and self._doc.result is not None else None
         self.btn_spindens.setVisible(orbitals is not None and not orbitals.restricted)
@@ -711,7 +712,7 @@ class OrbitalsPanel(QWidget):
         nto_ok = ok and self._current_nto() is not None
         self.btn_hole.setEnabled(nto_ok)
         self.btn_particle.setEnabled(nto_ok)
-        tip = "" if dens or gbw is None else tr("orb.no_densities", file=gbw.with_suffix(".densitiesinfo").name)
+        tip = tr("orb.no_densities", file=", ".join(missing)) if missing else ""
         self.btn_eldens.setToolTip(tip)
         if tip:
             self.btn_esp.setToolTip(tip)

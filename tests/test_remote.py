@@ -24,6 +24,7 @@ import pytest
 
 from orcanvas.core.molecule import Molecule
 from orcanvas.inputgen import JobSpec, auxiliary_files, build_input
+from orcanvas.runtime.orca_plot import densities_available
 from orcanvas.runtime.remote import (
     ORCA_DEFAULT_MAXCORE, RemoteError, RemoteJob, RemoteProfile, RemoteSession, _apply_status, _classify,
     _pbs_name, file_references, input_resources, job_script, load_jobs, marker_name, merge_jobs, referenced_files,
@@ -335,6 +336,7 @@ class FakeRemote:
             'grep -q BAD "$1" && { echo "INPUT ERROR"; exit 2; }',
             'echo "nprocs $(grep -c nprocs "$1")"',
             'echo gbw > "$stem.gbw"; echo xyz > "$stem.xyz"; echo t > "$stem.tmp"',
+            'echo d > "$stem.densities"; echo i > "$stem.densitiesinfo"',
             'if grep -q SLEEP "$1"; then sleep 30; fi',
             'if grep -qi " Opt" "$1"; then',
             '  if grep -q NOCONV "$1"; then echo "The optimization did not converge but reached the maximum number of"',
@@ -409,7 +411,9 @@ def test_round_trip_with_fake_slurm(tmp_path, fake):
     backed = []
     got = sess.fetch(job, backup=lambda p: backed.append(p.read_text()))
     names = sorted(p.name for p in got)
-    assert names == ["mol.err", "mol.gbw", "mol.out", "mol.xyz"]       # no .tmp, input, marker, uploads
+    # no .tmp, input, marker, uploads; the density files come along (orca_plot and orca_vpot need both)
+    assert names == ["mol.densities", "mol.densitiesinfo", "mol.err", "mol.gbw", "mol.out", "mol.xyz"]
+    assert densities_available(work / "mol.gbw")
     assert "TERMINATED NORMALLY" in (work / "mol.out").read_text() and backed == ["old run\n"]
     assert job.fetched and not list(work.glob(".mol.fetch_*")) and not list(work.glob(".*.lock"))
     assert "TERMINATED" in sess.output_tail(job)
@@ -589,6 +593,7 @@ def test_scratch_copy_back_when_only_the_script_is_signalled(tmp_path, fake):
         time.sleep(0.1)
     assert time.time() - t0 < 8                       # handled at once, not after ORCA's 30 s
     assert (rd / "w.gbw").is_file() and not (rd / "w.tmp").exists() and list(scratch.iterdir()) == []
+    assert densities_available(rd / "w.gbw")          # both density files are copied back from the scratch folder
     assert "running in" in (rd / "w.job.log").read_text()
 
 
