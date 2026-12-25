@@ -6,6 +6,9 @@ This guide follows the program from the first start to a finished reaction profi
 here is in the examples folder (**Help → Open the Examples Folder**, or `examples/` in the source tree).
 Orcanvas is tested on ORCA 6.1.1 and 7.0.0 (7.0.0 so far only in WSL on Windows); ORCA 6.0 outputs still read.
 
+**First time here?** Start with the [tutorial](tutorial.md): one small question from building the molecules to finished
+figures, in eight steps. This guide is for looking things up.
+
 ## 1. First start
 
 ![The start page](../screenshots/start.png)

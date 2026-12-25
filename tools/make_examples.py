@@ -40,6 +40,7 @@ SETS: dict[str, list[str]] = {
     "12_periodic": ["periodic/*"],
     "13_failures": ["orca611/h2o_scf_fail.inp", "orca611/h2o_scf_fail.out", "orca611/bad_keyword.inp",
                     "orca611/bad_keyword.out", "orca611/xtb_missing.inp", "orca611/xtb_missing.out"],
+    "14_tutorial_vinyl_alcohol": ["orca611/tutorial/*"],
 }
 SKIP_SUFFIXES = (".sh",)
 

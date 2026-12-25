@@ -2,7 +2,7 @@
 
 **A desktop GUI for [ORCA](https://www.faccts.de/orca/) 6 and 7: open the results, write the inputs, run the jobs — on your PC, in WSL or on a cluster.**
 
-[中文说明](README.zh-CN.md) · [Getting started](docs/guide/README.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md)
+[中文说明](README.zh-CN.md) · [Tutorial](docs/guide/tutorial.md) · [Getting started](docs/guide/README.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md)
 
 ![Orcanvas showing the IR spectrum of benzene](docs/screenshots/overview.png)
 
@@ -74,7 +74,9 @@ On Linux, Qt 6 needs `libxcb-cursor0` (Ubuntu/Debian `sudo apt install libxcb-cu
 3. **Tools → Energy Table**: add a folder of outputs, pick a reference, read ΔE / ΔG; **Energy diagram**
    draws the profile.
 
-The [getting started guide](docs/guide/README.md) walks through each part with pictures.
+New to Orcanvas? The [tutorial](docs/guide/tutorial.md) follows one small question from building the molecules to
+finished figures; it also works without ORCA. The [getting started guide](docs/guide/README.md) covers each part in
+detail.
 
 ## ORCA versions
 

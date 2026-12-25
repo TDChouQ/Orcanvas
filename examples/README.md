@@ -22,6 +22,7 @@ ORCA 6.1.1 的真实算例，打开即看。程序里：**帮助 → 打开示�
 | `11_multiscale` | `a_qmxtb.out`, `h_hf3c_active.out`, `f_qmmm.out`; `*.inp` in Calculate → Calculation Setup | Info: whole-system energy and parts | QM/QM2、QM/MM 多尺度 |
 | `12_periodic` | `rutile.cif`, `POSCAR`, `nacl_tv.gjf` | View → Show Unit Cell; File → Save Current Structure As… (CIF, POSCAR) | 晶胞显示与格式转换 |
 | `13_failures` | `h2o_scf_fail.out`, `bad_keyword.out`, `xtb_missing.out` | Info: why each run failed | 失败原因 |
+| `14_tutorial_vinyl_alcohol` | all `.out`; `vinyl_alcohol_syn.molden.input` | The files of the [tutorial](../docs/guide/tutorial.md): energy table, energy diagram, IR, orbitals without ORCA | [入门教程](../docs/guide/tutorial.zh-CN.md)用的文件：能量汇总表、能量图、红外谱、不装 ORCA 看轨道 |
 
 To run the inputs yourself, set up ORCA first (Tools → Settings → External programs). The xtb-based
 examples need xtb, given to ORCA through `XTBEXE`.

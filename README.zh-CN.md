@@ -2,7 +2,7 @@
 
 **[ORCA](https://www.faccts.de/orca/) 6 和 7 的桌面图形界面：看结果、写输入、跑计算——在本机、WSL 或超算上。**
 
-[English](README.md) · [上手指南](docs/guide/README.zh-CN.md) · [示例](examples/README.md) · [更新记录](CHANGELOG.md)
+[English](README.md) · [入门教程](docs/guide/tutorial.zh-CN.md) · [上手指南](docs/guide/README.zh-CN.md) · [示例](examples/README.md) · [更新记录](CHANGELOG.md)
 
 ![Orcanvas 显示苯的红外光谱](docs/screenshots/overview.png)
 
@@ -60,6 +60,7 @@ Linux 上 Qt 6 需要 `libxcb-cursor0`（Ubuntu/Debian：`sudo apt install libxc
 2. **文件 → 从 SMILES 新建结构**，输入 `CCO`，再点 **计算 → 计算设置**（Ctrl+G）：选任务和方法，看预览，**保存并运行**。
 3. **工具 → 能量汇总表**：加入一个文件夹的输出，选参比，读 ΔE / ΔG；点 **能量图** 画反应能量图。
 
+第一次用，建议先跟着[入门教程](docs/guide/tutorial.zh-CN.md)做一遍：用一个小问题从建模走到出图，没装 ORCA 也能做。
 [上手指南](docs/guide/README.zh-CN.md) 按功能配图逐一说明。
 
 ## ORCA 版本

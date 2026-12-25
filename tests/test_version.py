@@ -81,7 +81,8 @@ def test_release_files_name_the_version():
 def test_docs_link_to_existing_files():
     """Relative links in the README, guide and examples page point to files that exist."""
     for doc in ["README.md", "README.zh-CN.md", "CONTRIBUTING.md", "docs/guide/README.md",
-                "docs/guide/README.zh-CN.md", "examples/README.md"]:
+                "docs/guide/README.zh-CN.md", "docs/guide/tutorial.md", "docs/guide/tutorial.zh-CN.md",
+                "examples/README.md"]:
         p = ROOT / doc
         for target in re.findall(r"\]\(([^)#]+)\)", p.read_text(encoding="utf-8")):
             if target.startswith(("http://", "https://", "mailto:")):

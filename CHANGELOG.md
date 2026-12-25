@@ -3,6 +3,14 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## Unreleased
+
+### Added
+- **Tutorial** in English and Chinese ([docs/guide/tutorial.md](docs/guide/tutorial.md)): acetaldehyde against vinyl
+  alcohol, from building the molecules through the ORCA runs, the checks, the energy table and diagram to exported
+  figures and the methods section. The finished runs are the new example `14_tutorial_vinyl_alcohol`, so it can be
+  followed without ORCA.
+
 ## 0.8.1 (2026-12)
 
 ### Added
