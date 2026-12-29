@@ -8,7 +8,7 @@
 
 > Orcanvas is not affiliated with the ORCA developers (MPI für Kohlenforschung / FACCTs). ORCA itself is
 > a separate program with its own licence; please cite it as its manual asks.
-> Status: **public preview (0.8)**. Tested with ORCA 6.1.1 on Windows 10/11 (native and WSL) and Linux, and with ORCA 7.0.0 in WSL.
+> Status: **public preview (0.9)**. Tested with ORCA 6.1.1 on Windows 10/11 (native and WSL) and Linux, and with ORCA 7.0.0 in WSL.
 
 ## What it does
 
@@ -46,7 +46,7 @@
 
 ### Windows: the packaged program
 
-1. Download `Orcanvas-0.8.4-win64.zip` from the [Releases](https://github.com/TDChouQ/Orcanvas/releases) page
+1. Download `Orcanvas-0.9.0-win64.zip` from the [Releases](https://github.com/TDChouQ/Orcanvas/releases) page
    and unzip it anywhere (a folder without special permissions, e.g. `D:\Programs\Orcanvas`).
 2. Start `Orcanvas.exe`. The program is not code-signed yet: if Windows SmartScreen says
    "Windows protected your PC", click **More info → Run anyway**.

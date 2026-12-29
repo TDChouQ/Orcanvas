@@ -67,9 +67,10 @@ missing file.
 Release build 0.8.4 (2026-12-28): same size. Tried in the same way, and with an output of two calculations, a CASSCF
 output and a spectrum with spin–orbit coupling; an orbital and an ESP were made from the window.
 
-From the next build on, `Orcanvas.exe` and `orcanvas-cli.exe` share one archive of Python modules,
-`_internal/modules.pyz` (`packaging/orcanvas.spec`, `packaging/shared_modules.py`), about 15 MB less. So far tried with a
-small test program only; check both programs from the unpacked zip.
+Release build 0.9.0 (2026-12-29): `Orcanvas.exe` and `orcanvas-cli.exe` share one archive of Python modules,
+`_internal/modules.pyz` (`packaging/orcanvas.spec`, `packaging/shared_modules.py`). Folder 414 MB,
+`Orcanvas-0.9.0-win64.zip` 136 MB. Tried from the unpacked zip in the same way as 0.8.4; also a reaction project with its
+supporting information from the command line and from the window, and an input continued with the old orbitals and run.
 
 `check_package.py --run` also tries `orcanvas-cli` and draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 

@@ -3,7 +3,7 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
-## Unreleased
+## 0.9.0 (2026-12)
 
 ### Added
 - **Reaction project** (Tools): reactants, transition states and products of a mechanism in one window. Frequency runs
