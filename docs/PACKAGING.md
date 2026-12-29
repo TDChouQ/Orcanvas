@@ -64,6 +64,9 @@ energies of the tutorial and the HOMO from the `.molden.input`.
 Release build 0.8.3 (2026-12-25): same size. Tried in the same way; an ESP without its `.densities` file names the
 missing file.
 
+Release build 0.8.4 (2026-12-28): same size. Tried in the same way, and with an output of two calculations, a CASSCF
+output and a spectrum with spin–orbit coupling; an orbital and an ESP were made from the window.
+
 `check_package.py --run` also tries `orcanvas-cli` and draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 
 Licences of everything the package contains, and how to replace the Qt libraries (LGPL): `packaging/THIRD_PARTY_LICENSES.md`.
