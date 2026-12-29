@@ -107,7 +107,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # File dialogs
         "dialog.open_title": "打开量子化学文件",
         "dialog.open_filter": (
-            "支持的全部文件 (*.out *.log *.hess *.xyz *.allxyz *.inp *.gjf *.com *.mol *.sdf *.mol2 *.pdb *.cif *.vasp POSCAR* CONTCAR* *.cube *.cub *.molden *.molden.input *.fchk *.fch);;"
+            "支持的全部文件 (*.out *.orcrxn *.log *.hess *.xyz *.allxyz *.inp *.gjf *.com *.mol *.sdf *.mol2 *.pdb *.cif *.vasp POSCAR* CONTCAR* *.cube *.cub *.molden *.molden.input *.fchk *.fch);;"
             "ORCA 输出 (*.out *.log);;"
             "ORCA Hessian (*.hess);;"
             "XYZ 结构/轨迹 (*.xyz *.allxyz);;"
@@ -452,7 +452,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # File dialogs
         "dialog.open_title": "Open Quantum Chemistry File",
         "dialog.open_filter": (
-            "All Supported Files (*.out *.log *.hess *.xyz *.allxyz *.inp *.gjf *.com *.mol *.sdf *.mol2 *.pdb *.cif *.vasp POSCAR* CONTCAR* *.cube *.cub *.molden *.molden.input *.fchk *.fch);;"
+            "All Supported Files (*.out *.orcrxn *.log *.hess *.xyz *.allxyz *.inp *.gjf *.com *.mol *.sdf *.mol2 *.pdb *.cif *.vasp POSCAR* CONTCAR* *.cube *.cub *.molden *.molden.input *.fchk *.fch);;"
             "ORCA Output (*.out *.log);;"
             "ORCA Hessian (*.hess);;"
             "XYZ Structure/Trajectory (*.xyz *.allxyz);;"
@@ -709,11 +709,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
 def _merge_extra() -> None:
     from orcanvas.gui import (strings_build, strings_export, strings_extra, strings_jobs, strings_orbitals,
                               strings_struct, strings_symmetry, strings_cube, strings_files,
-                              strings_library, strings_methods, strings_remote, strings_support, strings_thermo)
+                              strings_library, strings_methods, strings_reaction, strings_remote, strings_support,
+                              strings_thermo)
 
     for module in (strings_extra, strings_jobs, strings_struct, strings_orbitals, strings_build, strings_export,
                    strings_symmetry, strings_cube, strings_library, strings_remote, strings_thermo, strings_methods,
-                   strings_support, strings_files):
+                   strings_support, strings_files, strings_reaction):
         for lang, table in module.EXTRA.items():
             TRANSLATIONS.setdefault(lang, {}).update(table)
 

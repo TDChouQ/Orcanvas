@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidge
 
 from orcanvas.core.units import HARTREE_TO_EV
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.mpl_config import configure_matplotlib
+from orcanvas.gui.mpl_config import configure_matplotlib, keep_layout
 
 OCC_COLOR = "#1d4ed8"
 VIRT_COLOR = "#9ca3af"
@@ -91,6 +91,7 @@ class OrbitalLevelsWidget(QWidget):
         lay.addLayout(row)
         self.figure = Figure(figsize=(3.2, 3.6), dpi=100)
         self.canvas = FigureCanvasQTAgg(self.figure)
+        keep_layout(self.canvas)
         self.canvas.mpl_connect("button_press_event", self._on_click)
         lay.addWidget(self.canvas, 1)
         self.hint = QLabel(tr("orb.levels.hint"))

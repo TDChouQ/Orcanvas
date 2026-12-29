@@ -178,6 +178,17 @@ class EnergyDiagramDialog(QDialog):
             self.table.setItem(row, 4, QTableWidgetItem("1"))
         self._filling = False
 
+    def set_series(self, series: list[Series]) -> None:
+        """Levels that already have a place and a route (a reaction project)."""
+        rows = [(s.name, lv) for s in series for lv in s.levels]
+        self.set_items([(lv.label, lv.energy, lv.kind == "ts") for _n, lv in rows])
+        self._filling = True
+        for row, (name, lv) in enumerate(rows):
+            self.table.item(row, 3).setText(str((lv.position or 0) + 1))
+            self.table.item(row, 4).setText(name or "1")
+        self._filling = False
+        self.redraw()
+
     def _row(self, row: int) -> list[QTableWidgetItem]:
         return [self.table.takeItem(row, c) for c in range(len(COLS))]
 
@@ -225,7 +236,8 @@ class EnergyDiagramDialog(QDialog):
         out = []
         for name, levels in routes.items():
             levels.sort(key=lambda lv: lv.position if lv.position is not None else 0)
-            out.append(Series(tr("ediag.route", name=name) if len(routes) > 1 else "", levels))
+            shown = tr("ediag.route", name=name) if name.isdigit() else name
+            out.append(Series(shown if len(routes) > 1 else "", levels))
         return out
 
     def style(self) -> DiagramStyle:

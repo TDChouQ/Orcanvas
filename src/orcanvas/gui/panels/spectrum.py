@@ -34,7 +34,7 @@ from orcanvas.core.spectra import (
 )
 from orcanvas.core.units import ev_to_cm1, ev_to_nm
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.mpl_config import configure_matplotlib, style_publication_axes
+from orcanvas.gui.mpl_config import configure_matplotlib, keep_layout, style_publication_axes
 from orcanvas.io.orca_out import ExcitedState, Vibrations
 from orcanvas.io.registry import Document
 
@@ -106,6 +106,7 @@ class SpectrumPanel(QWidget):
         self._last_stick_x: np.ndarray = np.array([], dtype=np.float64)
         self._last_stick_y: np.ndarray = np.array([], dtype=np.float64)
         self._last_stick_meta: list[dict] = []
+        self._stale = False                  # the spectrum changed while the page was hidden
 
         self._hover_annot = None
 
@@ -242,6 +243,7 @@ class SpectrumPanel(QWidget):
         # Matplotlib canvas
         self.figure = Figure(figsize=(4.8, 3.6), dpi=100)
         self.canvas = FigureCanvasQTAgg(self.figure)
+        keep_layout(self.canvas)
         self.canvas.setMinimumHeight(250)
         self.ax = self.figure.add_subplot(111)
         self.ax2 = None
@@ -448,6 +450,24 @@ class SpectrumPanel(QWidget):
 
     # ------------------------------------------------------------------ plotting
     def _replot(self) -> None:
+        """Draw now, or when the page is next shown: drawing takes a good part of a second, and opening
+        a file must not wait for a page that nobody looks at."""
+        if self.isVisible():
+            self._draw_now()
+        else:
+            self._stale = True
+
+    def ensure_drawn(self) -> None:
+        """The figure and the data behind it are up to date after this, also on a hidden page."""
+        if self._stale:
+            self._draw_now()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.ensure_drawn()
+
+    def _draw_now(self) -> None:
+        self._stale = False
         self.figure.clear()
         self.ax = self.figure.add_subplot(111)
         self.ax2 = None
@@ -727,6 +747,7 @@ class SpectrumPanel(QWidget):
 
     # ------------------------------------------------------------------ exports
     def _export_plot(self) -> None:
+        self.ensure_drawn()
         path, chosen = QFileDialog.getSaveFileName(
             self, tr("dialog.export_plot_title"), "", tr("dialog.export_plot_filter")
         )
@@ -739,6 +760,7 @@ class SpectrumPanel(QWidget):
             QMessageBox.warning(self, tr("app.save_error_title"), tr("app.save_error_body", path=path, error=exc))
 
     def _export_csv(self) -> None:
+        self.ensure_drawn()
         if self._last_x.size == 0:
             return
         path, _ = QFileDialog.getSaveFileName(
@@ -754,6 +776,7 @@ class SpectrumPanel(QWidget):
 
     def write_csv(self, path: str | Path) -> None:
         """Write broadened curve and discrete sticks as two clearly separated CSV sections."""
+        self.ensure_drawn()
         with open(path, "w", encoding="utf-8", newline="") as fh:
             writer = csv.writer(fh)
             src = self._current_source

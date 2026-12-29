@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 
 from orcanvas.core.spectra import broaden
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.mpl_config import style_publication_axes
+from orcanvas.gui.mpl_config import keep_layout, style_publication_axes
 from orcanvas.io.orca_types import NmrShielding
 
 #: most common NMR isotope of each element (label only)
@@ -136,6 +136,7 @@ class NmrPanel(QWidget):
 
         self.figure = Figure(figsize=(4.8, 3.0), dpi=100)
         self.canvas = FigureCanvasQTAgg(self.figure)
+        keep_layout(self.canvas, pad=1.0)
         self.canvas.setMinimumHeight(220)
         self.canvas.mpl_connect("button_press_event", self._on_click)
         root.addWidget(self.canvas, 1)

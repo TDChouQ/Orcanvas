@@ -110,3 +110,14 @@ def test_hcn_to_hnc_profile():
 
     levels = levels_from_rows(rows, de, ["HCN", "TS", "HNC"])
     assert [lv.kind for lv in levels] == ["", "ts", ""]
+
+
+def test_a_level_of_several_routes_is_drawn_once():
+    from orcanvas.analysis.energy_diagram import NEUTRAL, Level, Series, draw
+
+    routes = [Series(n, [Level("R", 0.0, 0), Level(f"TS {n}", e, 1, "ts"), Level("P", -5.0, 2)])
+              for n, e in (("a", 20.0), ("b", 10.0))]
+    ax = draw(routes).axes[0]
+    texts = [t.get_text() for t in ax.texts]
+    assert sorted(texts) == sorted(["0.0", "R", "20.0", "TS a", "10.0", "TS b", "−5.0", "P"])
+    assert next(t for t in ax.texts if t.get_text() == "0.0").get_color() == NEUTRAL

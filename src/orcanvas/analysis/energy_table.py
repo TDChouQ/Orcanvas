@@ -6,6 +6,7 @@ level + thermal correction from the frequency run" combination (no Qt).
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -41,6 +42,13 @@ class EnergyRow:
     n_imag: int | None = None         # None: no frequency calculation
     lowest_freq: float | None = None
     error: str = ""
+    #: the parts of ``method``: without the solvation, and the solvation alone ("CPCM(water)", "")
+    level: str = ""
+    solvation: str = ""
+    program: str = ""                 # "ORCA 6.1.1"
+    job_types: tuple[str, ...] = ()
+    pressure_atm: float | None = None
+    s2: float | None = None
     #: frequency run whose G correction this row borrows (for g_comb), if any
     thermo_from: Path | None = None
     thermo_g_corr: float | None = None
@@ -92,24 +100,34 @@ class EnergyRow:
         return self.g_comb if quantity == "g_comb" else getattr(self, quantity)
 
 
-def _method(input_text: str) -> str:
+def _method(input_text: str) -> tuple[str, str]:
+    """(method and basis, solvation) of an ORCA input; empty when it cannot be read."""
     if not input_text:
-        return ""
+        return "", ""
     try:
         from orcanvas.inputgen.from_input import spec_from_input_text
 
         s = spec_from_input_text(input_text).spec
     except Exception:  # noqa: BLE001 - only a label
-        return ""
+        return "", ""
     parts = [s.method]
     from orcanvas.inputgen.catalog import METHOD_BY_KEYWORD
 
     info = METHOD_BY_KEYWORD.get(s.method.upper())
     if s.basis and not (info and info.composite):
         parts.append(s.basis)
-    if s.solvation != "none":
-        parts.append(f"{s.solvation}({s.solvent})")
-    return " ".join(p for p in parts if p)
+    return " ".join(p for p in parts if p), f"{s.solvation}({s.solvent})" if s.solvation != "none" else ""
+
+
+#: words of a Gaussian route section that do not change the level of theory
+_GAUSSIAN_JOB_RE = re.compile(r"^(#[npt]?$|opt|freq|sp$|geom|guess|pop|nosymm|symmetry|iop|test$|gfinput|scf=)",
+                              re.IGNORECASE)
+
+
+def _gaussian_method(route: str) -> tuple[str, str]:
+    words = [w for w in route.split() if not _GAUSSIAN_JOB_RE.match(w)]
+    return (" ".join(w for w in words if not w.lower().startswith("scrf")),
+            " ".join(w for w in words if w.lower().startswith("scrf")))
 
 
 def read_row(path: str | Path) -> EnergyRow:
@@ -129,7 +147,11 @@ def read_row(path: str | Path) -> EnergyRow:
 
 def _row(p: Path, r) -> EnergyRow:
     row = EnergyRow(p, step=r.step, n_steps=max(1, len(r.steps)))
-    row.method = _method(r.input_text) if r.program == "ORCA" else " ".join(r.keywords).lstrip("# ")
+    route = " ".join(r.keywords).lstrip("# ")
+    row.level, row.solvation = _method(r.input_text) if r.program == "ORCA" else _gaussian_method(route)
+    row.method = " ".join(x for x in (row.level, row.solvation) if x) if r.program == "ORCA" else route
+    row.program = f"{r.program} {r.version or ''}".strip()
+    row.job_types, row.pressure_atm, row.s2 = tuple(r.job_types), r.pressure_atm, r.s2
     row.charge, row.multiplicity = r.charge, r.multiplicity
     row.terminated = r.terminated_normally
     row.opt_status = r.opt_status

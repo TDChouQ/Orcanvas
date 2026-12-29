@@ -106,8 +106,6 @@ _RIJK_ON_RE = re.compile(r"RI-JK\s*\(J\+K treated both via RI\)\s*\.+\s*on\b")
 
 #: headings of results that are not read yet -> key (``unread.<key>`` in the interface)
 _UNREAD_HEADINGS = {
-    "CHELPG Charges": "chelpg",
-    "MBIS ANALYSIS": "mbis",
     "ELECTRONIC G-MATRIX": "epr_g",
     "ZERO-FIELD-SPLITTING TENSOR": "zfs",
     "LOCAL ENERGY DECOMPOSITION FOR DLPNO-CC METHODS": "led",
@@ -541,6 +539,17 @@ def _parse_section(it: PushbackIter, p: Path, seed: OrcaResult, mark: tuple[str,
                 if c is not None:
                     result.loewdin_charges, result.loewdin_spins = c, sp
                 continue
+        if line.strip() == "CHELPG Charges":
+            c, _sp = _parse_population_block(it, has_spin=False)
+            if c is not None:
+                result.chelpg_charges = c
+            continue
+        if line.strip() == "MBIS ANALYSIS":
+            c, sp = _parse_hirshfeld(it, spin_column=4)
+            if c is not None:
+                result.mbis_charges = c
+                result.mbis_spins = sp if result.multiplicity not in (None, 1) else None
+            continue
         if line.strip() == "HIRSHFELD ANALYSIS":
             c, sp = _parse_hirshfeld(it)
             if c is not None:

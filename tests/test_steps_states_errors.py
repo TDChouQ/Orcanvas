@@ -239,8 +239,10 @@ def test_switching_the_spectrum(qtbot, tmp_path):
     win.load_document(DATA / "orca611" / "states" / "soc.out", show_error_dialog=False)
     p = win.spectrum_panel
     assert not p.states_row.isHidden() and p.combo_states.count() == 2 and p.combo_states.currentData() == ""
+    p.ensure_drawn()
     assert len(p._last_stick_meta) == 8
     p.combo_states.setCurrentIndex(p.combo_states.findData("+SOC"))
+    p.ensure_drawn()
     assert len(p._last_stick_meta) == 16 and p._last_stick_meta[13]["fosc"] == pytest.approx(0.173350097)
     p.write_csv(tmp_path / "s.csv")
     assert "with spin-orbit coupling" in (tmp_path / "s.csv").read_text(encoding="utf-8")
@@ -276,7 +278,7 @@ def test_the_banner_says_what_to_do(qtbot):
 
 # ------------------------------------------------------------------ results not shown yet
 @pytest.mark.parametrize("ver", VERSIONS)
-@pytest.mark.parametrize("name, keys", [("chelpg", {"chelpg", "mbis"}), ("epr3", {"epr_g", "epr_a"}),
+@pytest.mark.parametrize("name, keys", [("epr3", {"epr_g", "epr_a"}),
                                         ("o2zfs", {"zfs"}), ("led", {"led"})])
 def test_results_not_shown_yet_are_named(ver, name, keys):
     doc = load_file(DATA / ver / "unread" / f"{name}.out")
@@ -287,11 +289,28 @@ def test_results_not_shown_yet_are_named(ver, name, keys):
 def test_unread_results_on_the_info_page(qtbot, lang):
     lang("zh_CN")
     win = _win(qtbot)
-    win.load_document(DATA / "orca611" / "unread" / "chelpg.out", show_error_dialog=False)
-    assert "CHELPG 电荷" in win.info_panel.summary_plain_text and "MBIS 电荷" in win.info_panel.summary_plain_text
+    win.load_document(DATA / "orca611" / "unread" / "epr3.out", show_error_dialog=False)
+    assert "EPR g 张量" in win.info_panel.summary_plain_text
     win.load_document(DATA / "orca611" / "h2o_optfreq.out", show_error_dialog=False)
     assert "还不能显示" not in win.info_panel.summary_plain_text
     assert parse_orca_output(DATA / "orca611" / "h2o_optfreq.out").unread == []
+
+
+@pytest.mark.parametrize("ver", VERSIONS)
+def test_chelpg_and_mbis_charges(ver, qtbot):
+    path = DATA / ver / "unread" / "chelpg.out"
+    res = parse_orca_output(path)
+    assert res.chelpg_charges.tolist() == [0.377834, -0.379675, 0.000951, 0.000891]
+    assert res.mbis_charges.tolist() == [0.364501, -0.392033, 0.013767, 0.013767] and res.mbis_spins is None
+    assert res.unread == []
+    win = _win(qtbot)
+    win.load_document(path, show_error_dialog=False)
+    win.color_actions["chelpg"].trigger()
+    assert win.viewer.color_values.tolist() == res.chelpg_charges.tolist()
+    table = win.info_panel.atom_table
+    heads = [table.horizontalHeaderItem(c).text() for c in range(table.columnCount())]
+    col = next(c for c, h in enumerate(heads) if "MBIS" in h)
+    assert table.item(1, col).text() == "-0.3920"
 
 
 # ------------------------------------------------------------------ command line

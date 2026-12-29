@@ -107,7 +107,7 @@ _NOTE_TEXT_EN = {
 
 #: English names of results that are found but not read (``OrcaResult.unread``)
 UNREAD_TEXT_EN = {
-    "chelpg": "CHELPG charges", "mbis": "MBIS charges", "epr_g": "EPR g-tensor", "epr_a": "EPR hyperfine couplings",
+    "epr_g": "EPR g-tensor", "epr_a": "EPR hyperfine couplings",
     "zfs": "zero-field splitting", "led": "local energy decomposition (LED)",
 }
 

@@ -1,0 +1,154 @@
+{
+ "orcanvas_reaction": 1,
+ "title": "Vinyl alcohol to acetaldehyde, without and with a water molecule",
+ "note": "",
+ "quantity": "g",
+ "unit": "kcal/mol",
+ "reference": 0,
+ "thermo": null,
+ "states": [
+  {
+   "name": "vinyl alcohol",
+   "route": "",
+   "species": [
+    {
+     "name": "vinyl_alcohol_syn",
+     "kind": "min",
+     "count": 1,
+     "freq": "vinyl_alcohol_syn.out",
+     "sp": "vinyl_alcohol_syn_sp.out",
+     "seen": {
+      "freq": {
+       "size": 239299,
+       "e": -153.781283539384
+      },
+      "sp": {
+       "size": 58313,
+       "e": -153.92557163524
+      }
+     }
+    },
+    {
+     "name": "water",
+     "kind": "min",
+     "count": 1,
+     "freq": "water.out",
+     "sp": "water_sp.out",
+     "seen": {
+      "freq": {
+       "size": 142891,
+       "e": -76.418938720627
+      },
+      "sp": {
+       "size": 52858,
+       "e": -76.473981532965
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "TS direct",
+   "route": "direct",
+   "species": [
+    {
+     "name": "ts_direct",
+     "kind": "ts",
+     "count": 1,
+     "freq": "ts_direct.out",
+     "sp": "ts_direct_sp.out",
+     "seen": {
+      "freq": {
+       "size": 762642,
+       "e": -153.689991869388
+      },
+      "sp": {
+       "size": 58180,
+       "e": -153.830915256102
+      }
+     }
+    },
+    {
+     "name": "water",
+     "kind": "min",
+     "count": 1,
+     "freq": "water.out",
+     "sp": "water_sp.out",
+     "seen": {
+      "freq": {
+       "size": 142891,
+       "e": -76.418938720627
+      },
+      "sp": {
+       "size": 52858,
+       "e": -76.473981532965
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "TS with water",
+   "route": "one water molecule",
+   "species": [
+    {
+     "name": "ts_water",
+     "kind": "ts",
+     "count": 1,
+     "freq": "ts_water.out",
+     "sp": "ts_water_sp.out",
+     "seen": {
+      "freq": {
+       "size": 275604,
+       "e": -230.168015906666
+      },
+      "sp": {
+       "size": 61467,
+       "e": -230.361193012243
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "acetaldehyde",
+   "route": "",
+   "species": [
+    {
+     "name": "acetaldehyde",
+     "kind": "min",
+     "count": 1,
+     "freq": "acetaldehyde.out",
+     "sp": "acetaldehyde_sp.out",
+     "seen": {
+      "freq": {
+       "size": 263923,
+       "e": -153.795921140841
+      },
+      "sp": {
+       "size": 58186,
+       "e": -153.9440159131
+      }
+     }
+    },
+    {
+     "name": "water",
+     "kind": "min",
+     "count": 1,
+     "freq": "water.out",
+     "sp": "water_sp.out",
+     "seen": {
+      "freq": {
+       "size": 142891,
+       "e": -76.418938720627
+      },
+      "sp": {
+       "size": 52858,
+       "e": -76.473981532965
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

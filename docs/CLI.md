@@ -32,7 +32,7 @@ Error (exit `1` for runtime/file/validation/calculation errors; exit `2` for bad
 - **Several calculations in one output** (`$new_job`, `%compound`): every result belongs to one of them, the last by default. `info` lists them in `steps`; `--step N` (1-based) picks another. `thermo` without `--step` uses the last one that has frequencies and says so in `notes`.
 - **Several sets of excited states**: `info` lists them in `state_sets`; the set without spin-orbit coupling is the default, `--states soc` is the corrected one, `--states casscf` or `nevpt2` picks the method.
 - **Partly occupied orbitals** (CASSCF, smearing): `homo_number`, `lumo_number` and `gap_ev` are `null`; the orbitals are in `partly_occupied`.
-- **`not_read`** in `info` names results that are in the output but not read by Orcanvas (`chelpg`, `mbis`, `epr_g`, `epr_a`, `zfs`, `led`).
+- **`not_read`** in `info` names results that are in the output but not read by Orcanvas (`epr_g`, `epr_a`, `zfs`, `led`).
 - **Overwrite safety**: writing commands refuse existing targets (`file_exists`) unless `--force`, and never overwrite their own input files even with `--force`. Written paths are listed in `data.files` as absolute strings. Missing parent directories return `no_folder`.
 - **Settings**: `orca`, `run`, `image` and `cube` (for a `.gbw`) use the ORCA paths set in the Orcanvas window and never change them (`ORCANVAS_CONFIG_DIR` names another settings folder).
 - **Negative option values** that are not numbers need an equals sign: `--view=-x`.
@@ -55,9 +55,11 @@ Error (exit `1` for runtime/file/validation/calculation errors; exit `2` for bad
 | `convert [FILE] OUT` | Convert structure (or `--smiles`) to `.xyz`, `.mol`, `.sdf`, `.pdb`, `.gjf`, `.cif`, `.vasp`/`POSCAR` | `--smiles`, `--step`, `--frame`, `--all`, `--force` |
 | `thermo FILE...` | Recompute thermochemistry for other conditions | `--step`, `--temperature`, `--pressure`, `--scale`, `--no-qrrho-entropy`, `--qrrho-enthalpy`, `--omega0`, `--alpha`, `--raise-low`, `--concentration`, `--symmetry-number` |
 | `energies FILE...` | Compare energies of several outputs | `--quantity e\|h\|g\|g_comb`, `--reference 0[,1]`, `--unit`, `--csv`, `--force` |
+| `reaction FILE...` | Reaction project from outputs, folders or one `.orcrxn`: relative energies of the states, checks, diagram, supporting information | `--state NAME[@ROUTE]=SPECIES[+2*SPECIES]` (repeatable, in order), `--reference`, `--title`, `--quantity g\|h\|e_zpe\|e`, `--unit`, `--relocate`, `--save`, `--diagram`, `--si BASE`, `--lang en\|zh`, `--force` |
 | `spectrum FILE` | Broadened curve and sticks (`ir`, `raman`, `uvvis`, `ecd`, `vcd`); inline curve capped at 501 points | `--kind`, `--step`, `--states`, `--fwhm`, `--shape`, `--scale`, `--xmin`, `--xmax`, `--points`, `--axis`, `--raman-type`, `--laser-nm`, `--gauge`, `--out` (`.csv`/`.png`), `--force` |
 | `cube FILE` | Generate orbital or density `.cube` (`.molden`/`.fchk`/`.log`, or ORCA `.out` + `.gbw`) | `--what homo\|lumo\|N\|eldens\|spindens`, `--out`, `--step`, `--spin`, `--grid`, `--force` |
 | `input [FILE]` | Build and validate an ORCA input (from file or `--smiles`) | `--out`, `--smiles`, `--task`, `--method`, `--basis`, `--dispersion`, `--solvation`, `--solvent`, `--charge`, `--multiplicity`, `--nprocs`, `--maxcore`, `--scf`, `--grid`, `--opt-convergence`, `--nroots`, `--triplets`, `--constraint`, `--scan`, `--keywords`, `--block`, `--neb-product`, `--orca-version 6\|7`, `--spec`, `--force` |
+| `restart OUTPUT.out [NEW.inp]` | Write an input that continues from an output: last structure, pushed along an imaginary mode, old orbitals | `--step`, `--displace`, `--mode`, `--amplitude`, `--task`, `--orbitals`, `--force` |
 | `check INPUT.inp` | Parse and validate an existing `.inp` (`ok: true`, `data.valid` flags errors) | `--orca-version 6\|7` |
 | `orca` | List configured ORCA installations (read-only) | `--test` |
 | `run INPUT.inp` | Run ORCA, wait, follow linked `_sp.inp` when converged; stderr progress every 30 s | `--orca NAME\|ID`, `--timeout`, `--overwrite`, `--no-followup` |
@@ -135,3 +137,18 @@ orcanvas-cli image tests/data/orca611/h2o_optfreq.xyz h2o.png --size 1600x1200
 {"ok": true, "command": "cube", "data": {"files": [".../h2o_homo.cube"], "what": "homo", "spin": "alpha", "orbital_number": 4, "grid_shape": [20, 20, 20], "min": -0.3839, "max": 0.3839, "suggested_isovalue": 0.05}, "notes": []}
 {"ok": true, "command": "image", "data": {"files": [".../h2o.png"], "width": 1600, "height": 1200, "natoms": 3}, "notes": []}
 ```
+
+### 5. A reaction, and the next input
+
+Run without `--state` first: it lists the species found (named after the files). Every state needs the same atoms.
+
+```sh
+orcanvas-cli reaction examples/15_tutorial_reaction \
+  --state "enol=vinyl_alcohol_syn+water" --state "TS@direct=ts_direct+water" \
+  --state "TS_water@one water=ts_water" --state "acetaldehyde=acetaldehyde+water" \
+  --save tautomerisation.orcrxn --diagram diagram.png --si si
+orcanvas-cli restart tests/data/orca611/nh3_planar_freq.out nh3_minus.inp --displace --amplitude=-0.2 --task opt_freq
+```
+
+`data.issues` holds what the checks found (`level` is `error`, `warning` or `info`). A state whose atoms or charge differ
+from the reference has no relative energy.

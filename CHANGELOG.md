@@ -3,6 +3,35 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## Unreleased
+
+### Added
+- **Reaction project** (Tools): reactants, transition states and products of a mechanism in one window. Frequency runs
+  and single points on the same structure are paired by themselves; states can hold several molecules, and several
+  routes are drawn in one diagram. Saved as a small `.orcrxn` file; outputs that were moved are found again by name.
+- **Checks** for the whole project: normal end, convergence, number of imaginary frequencies, method, solvent,
+  temperature, pressure, program version, atoms and charge, and whether a single point used the structure of its
+  frequency run.
+- **Export of the supporting information**: Word (computational details with references, energies, imaginary
+  frequencies, diagram, coordinates), Excel (all numbers) and xyz (all structures), in English or Chinese.
+- **Continue a Calculation** (Calculate): writes the next input from an output, from its last structure, displaced along
+  an imaginary mode, or with the old orbitals (`MORead`).
+- **CHELPG and MBIS charges** on the Info page, in atom colours and labels, and in `orcanvas-cli data ... charges`.
+- `orcanvas-cli reaction` and `orcanvas-cli restart`.
+- A second tutorial, *a reaction barrier, from transition states to supporting information*, with the example
+  `15_tutorial_reaction`.
+
+### Changed
+- Energy diagram: levels that several routes share are drawn once in black, the names of the others have the colour of
+  their route, and negative values have a minus sign instead of a hyphen.
+- The spectrum is drawn when its page is opened, so outputs with a spectrum open faster.
+- Windows package: the two programs share one copy of their Python modules.
+
+### Fixed
+- Curves on the Trajectory page (optimisation, scan, IRC, NEB, MD) were squeezed into a narrow strip when the file was
+  opened with another page in front.
+- Vibration table: the selected row had white text on light blue.
+
 ## 0.8.4 (2026-12)
 
 ### Fixed

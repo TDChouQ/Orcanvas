@@ -224,7 +224,7 @@ class StepInfo:
 #: charge sets of :class:`OrcaResult`: key (menus, texts) → attribute
 CHARGE_SETS = {
     "mulliken": "mulliken_charges", "loewdin": "loewdin_charges", "hirshfeld": "hirshfeld_charges",
-    "natural": "natural_charges", "esp": "esp_charges",
+    "natural": "natural_charges", "esp": "esp_charges", "chelpg": "chelpg_charges", "mbis": "mbis_charges",
 }
 
 
@@ -265,6 +265,9 @@ class OrcaResult:
     natural_charges: np.ndarray | None = None
     natural_spins: np.ndarray | None = None
     esp_charges: np.ndarray | None = None
+    chelpg_charges: np.ndarray | None = None
+    mbis_charges: np.ndarray | None = None
+    mbis_spins: np.ndarray | None = None
     dipole_debye: float | None = None
     dipole_vector_au: np.ndarray | None = None
     temperature_k: float | None = None
@@ -308,8 +311,7 @@ class OrcaResult:
     #: is one of them: the last one without SOC (see ``states_kind``).
     state_sets: dict[str, list[ExcitedState]] = field(default_factory=dict)
     states_kind: str = ""
-    #: results the output has but Orcanvas does not read yet ("chelpg", "mbis", "epr_g",
-    #: "epr_a", "zfs", "led")
+    #: results the output has but Orcanvas does not read yet ("epr_g", "epr_a", "zfs", "led")
     unread: list[str] = field(default_factory=list)
     #: NMR shieldings: one per nucleus computed, 0-based atom index (ppm)
     nmr_shieldings: list["NmrShielding"] = field(default_factory=list)

@@ -45,3 +45,19 @@ def style_publication_axes(ax: Axes, *, keep_right_spine: bool = False) -> None:
             ax.spines[side].set_color("#334155")
     ax.tick_params(direction="out", labelsize=9, colors="#1e293b")
     ax.grid(True, linestyle="--", linewidth=0.5, alpha=0.35, color="#94a3b8")
+
+
+def keep_layout(canvas, pad: float = 1.1) -> None:
+    """Fit the margins again whenever ``canvas`` gets another size.
+
+    A plot made while its page is hidden is laid out for the tiny size the canvas has then; without this it
+    stays a narrow strip after the page is opened.
+    """
+    def fit(_event) -> None:
+        if canvas.width() > 50 and canvas.height() > 50 and any(ax.axison for ax in canvas.figure.axes):
+            try:
+                canvas.figure.tight_layout(pad=pad)
+            except (ValueError, RuntimeError):         # nothing drawn yet
+                pass
+
+    canvas.mpl_connect("resize_event", fit)

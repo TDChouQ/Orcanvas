@@ -13,6 +13,8 @@ from typing import Sequence
 
 #: a short palette that stays readable in print and for colour-blind readers (Okabe–Ito)
 PALETTE = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#000000")
+#: labels, and levels that belong to several routes
+NEUTRAL = "#1e293b"
 
 
 @dataclass
@@ -66,7 +68,11 @@ def draw(series: Sequence[Series], style: DiagramStyle | None = None, figure=Non
         fig.clear()
         fig.set_size_inches(st.width_in, st.height_in, forward=False)
     ax = fig.add_subplot(111)
-    fmt = f"{{:.{max(0, int(st.decimals))}f}}"
+    places = max(0, int(st.decimals))
+
+    def number(value: float) -> str:
+        return f"{round(value, places) + 0.0:.{places}f}".replace("-", "\u2212")       # a minus sign, and no "-0.0"
+
     all_e = [lv.energy for s in series for lv in s.levels]
     if not all_e:
         ax.set_axis_off()
@@ -76,34 +82,43 @@ def draw(series: Sequence[Series], style: DiagramStyle | None = None, figure=Non
     pad = 0.06 * span
     half = st.bar_width / 2
     multi = len(series) > 1
-    # one label per (position, text): a shared R or P is written once, a second route's own
-    # TS at the same position gets its label too, in its colour (REVIEW_FABLE_4 S9)
+    # one label per (position, text): a shared R or P is written once, each route's own TS at the
+    # same position gets its label in the colour of its route (REVIEW_FABLE_4 S9)
     seen_labels: set[tuple[float, str]] = set()
     label_ys: dict[float, list[float]] = {}
+    # a level several routes share (same place, name and energy) is drawn once, in no route's colour
+    level_key = [[(lv.position if lv.position is not None else i, lv.label, round(lv.energy, 6))
+                  for i, lv in enumerate(s.levels)] for s in series]
+    shared_levels = {key for n, keys in enumerate(level_key) for key in keys
+                     if any(key in other for m, other in enumerate(level_key) if m != n)}
+    drawn: set[tuple] = set()
     for k, s in enumerate(series):
         color = s.color or PALETTE[k % len(PALETTE)]
         prev = None
         for i, lv in enumerate(s.levels):
             x = lv.position if lv.position is not None else i
-            ax.plot([x - half, x + half], [lv.energy, lv.energy], color=color, lw=st.line_width,
-                    solid_capstyle="butt", zorder=3)
+            key = level_key[k][i]
+            common, repeated = key in shared_levels, key in drawn
+            drawn.add(key)
+            if not repeated:
+                ax.plot([x - half, x + half], [lv.energy, lv.energy], color=NEUTRAL if common else color,
+                        lw=st.line_width, solid_capstyle="butt", zorder=3)
             if prev is not None:
                 px, pe = prev
                 ax.plot([px + half, x - half], [pe, lv.energy], color=color, lw=max(0.8, st.line_width * 0.45),
                         ls=st.connector, zorder=2)
             prev = (x, lv.energy)
-            vcol = st.ts_color if (lv.kind == "ts" and st.ts_color) else color
-            if st.show_values:
-                ax.text(x, lv.energy + pad * 0.5, fmt.format(lv.energy), ha="center", va="bottom",
+            vcol = st.ts_color if (lv.kind == "ts" and st.ts_color) else NEUTRAL if common else color
+            if st.show_values and not repeated:
+                ax.text(x, lv.energy + pad * 0.5, number(lv.energy), ha="center", va="bottom",
                         fontsize=st.font_pt, color=vcol, zorder=4)
             if st.show_labels and lv.label and (x, lv.label) not in seen_labels:
                 y = lv.energy - pad * 0.5
                 taken = label_ys.setdefault(x, [])
                 while any(abs(y - t) < 1.4 * pad for t in taken):
                     y -= 1.4 * pad
-                shared = any(px == x for px, _t in seen_labels)
                 ax.text(x, y, lv.label, ha="center", va="top", fontsize=st.font_pt,
-                        color=color if (multi and shared) else "#1e293b", zorder=4)
+                        color=color if (multi and not common) else NEUTRAL, zorder=4)
                 seen_labels.add((x, lv.label))
                 taken.append(y)
         if multi and s.name:
@@ -117,6 +132,7 @@ def draw(series: Sequence[Series], style: DiagramStyle | None = None, figure=Non
     if st.y_axis:
         ax.set_ylabel(f"{st.quantity} ({st.unit})", fontsize=st.font_pt + 1)
         ax.tick_params(axis="y", labelsize=st.font_pt, direction="out")
+        ax.yaxis.set_major_formatter(lambda v, _i: f"{round(v, 6) + 0.0:g}".replace("-", "\u2212"))
         ax.spines["left"].set_color("#334155")
     else:
         ax.spines["left"].set_visible(False)

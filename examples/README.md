@@ -23,6 +23,7 @@ ORCA 6.1.1 的真实算例，打开即看。程序里：**帮助 → 打开示�
 | `12_periodic` | `rutile.cif`, `POSCAR`, `nacl_tv.gjf` | View → Show Unit Cell; File → Save Current Structure As… (CIF, POSCAR) | 晶胞显示与格式转换 |
 | `13_failures` | `h2o_scf_fail.out`, `bad_keyword.out`, `xtb_missing.out` | Info: why each run failed | 失败原因 |
 | `14_tutorial_vinyl_alcohol` | all `.out`; `vinyl_alcohol_syn.molden.input` | The files of the [tutorial](../docs/guide/tutorial.md): energy table, energy diagram, IR, orbitals without ORCA | [入门教程](../docs/guide/tutorial.zh-CN.md)用的文件：能量汇总表、能量图、红外谱、不装 ORCA 看轨道 |
+| `15_tutorial_reaction` | `tautomerisation.orcrxn` (or Tools → Reaction Project → Add Folder); `ts_direct_irc.out` | The files of [tutorial 2](../docs/guide/tutorial2.md): transition states without and with a water molecule, barrier, reaction paths, supporting information | [教程二](../docs/guide/tutorial2.zh-CN.md)用的文件：没有水和有一个水分子的过渡态、能垒、反应路径、支持信息 |
 
 To run the inputs yourself, set up ORCA first (Tools → Settings → External programs). The xtb-based
 examples need xtb, given to ORCA through `XTBEXE`.

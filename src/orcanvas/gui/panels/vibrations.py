@@ -95,6 +95,8 @@ class _PreserveForegroundDelegate(QStyledItemDelegate):
             color = fg.color() if isinstance(fg, QBrush) else fg
             option.palette.setColor(QPalette.ColorRole.HighlightedText, color)
             option.palette.setColor(QPalette.ColorRole.Text, color)
+        else:                                          # the selected row is light blue: no white text on it
+            option.palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#1e293b"))
 
 
 class VibrationsPanel(QWidget):

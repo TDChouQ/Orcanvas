@@ -65,3 +65,33 @@ def test_settings_dialog_fits_the_screen(qtbot, tab):
     dlg.show()
     qtbot.wait(20)
     assert dlg.minimumSizeHint().height() <= MAX_MIN_HEIGHT
+
+
+@pytest.mark.parametrize("lang", ["en", "zh_CN"])
+def test_reaction_windows_fit_the_screen(qtbot, lang):
+    from pathlib import Path
+
+    from orcanvas.gui.dialogs.export_si import ExportSIDialog
+    from orcanvas.gui.dialogs.reaction import ReactionDialog
+    from orcanvas.gui.dialogs.restart import RestartDialog
+    from orcanvas.gui.i18n import get_language, set_language
+
+    folder = Path(__file__).resolve().parents[1] / "examples" / "15_tutorial_reaction"
+    old = get_language()
+    set_language(lang)
+    try:
+        rx = ReactionDialog()
+        qtbot.addWidget(rx)
+        rx.add_paths(sorted(folder.glob("*.out")))             # with errors in the list, its tallest state
+        si = ExportSIDialog(rx.reaction, rx.evaluation, start=folder / "x.orcrxn")
+        rs = RestartDialog(path=folder / "ts_water.out")
+        for d in (si, rs):
+            qtbot.addWidget(d)
+        for d in (rx, si, rs):
+            d.show()
+            qtbot.wait(20)
+            hint = d.minimumSizeHint()
+            assert hint.height() <= MAX_MIN_HEIGHT and hint.width() <= 1366, (type(d).__name__, hint)
+        rx._dirty = False
+    finally:
+        set_language(old)

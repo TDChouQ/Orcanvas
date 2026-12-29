@@ -1,0 +1,8 @@
+! r2SCAN-3c Opt Freq
+%pal nprocs 2 end
+%maxcore 2000
+* xyz 0 1
+  O 0.000 0.000 0.000
+  H 0.000 0.760 0.590
+  H 0.000 -0.760 0.590
+*

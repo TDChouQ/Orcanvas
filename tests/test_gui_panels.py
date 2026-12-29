@@ -181,6 +181,18 @@ def test_trajectory_panel_scan_and_export(qtbot, tmp_path: Path):
         panel.combo_unit.setCurrentIndex(idx)
 
 
+def test_plot_made_on_a_hidden_page_fills_it_when_shown(qtbot):
+    """The curve was laid out for the tiny hidden canvas and stayed a narrow strip."""
+    panel = TrajectoryPanel()
+    qtbot.addWidget(panel)
+    panel.canvas.resize(60, 60)
+    panel.set_document(load_file(DATA / "paths" / "hcn_irc.out"))
+    panel.resize(600, 800)
+    panel.show()
+    qtbot.waitExposed(panel)
+    qtbot.waitUntil(lambda: panel.figure.axes[0].get_position().width > 0.7, timeout=3000)
+
+
 def test_vibrations_panel_nh3_modes(qtbot):
     panel = VibrationsPanel()
     qtbot.addWidget(panel)
@@ -211,6 +223,10 @@ def test_spectrum_panel_ir_and_uvvis_csv(qtbot, tmp_path: Path):
     doc_ir = load_file(DATA / "benzene_optfreq.out")
     panel.set_document(doc_ir)
     assert panel.combo_source.currentData() == "ir"
+    assert panel._last_x.size == 0        # a hidden page is drawn when it is shown or exported
+    panel.show()
+    assert panel._last_x.size and not panel._stale
+    panel.hide()
     assert panel.ax.get_xlim()[0] > panel.ax.get_xlim()[1]  # reversed 4000 -> 0
 
     ir_csv = tmp_path / "ir.csv"

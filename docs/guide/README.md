@@ -116,6 +116,9 @@ Things worth knowing:
   them.
 - *Follow-up single point* writes a second input (`name_sp.inp`) that runs on the optimised structure
   once the first job has finished normally and converged.
+- **Calculate → Continue a Calculation** writes the next input from an output: from its last structure, displaced along
+  an imaginary mode, and with the old orbitals (`MORead`) when the `.gbw` file is there. The proposal depends on what
+  is wrong with the output; the new input always gets a name of its own.
 - An existing `.inp` can be opened and edited in the dialog; whatever the form does not cover is kept as
   written.
 - While Orcanvas runs, its icon sits in the notification area (bottom right on Windows): hovering shows
@@ -139,6 +142,19 @@ Things worth knowing:
   1 mol/L standard state, quasi-RRHO); *Energy diagram…* draws the profile:
 
 ![Energy diagram](../screenshots/energy_diagram.png)
+
+### A whole mechanism
+
+**Tools → Reaction Project** keeps the outputs of a mechanism together; [tutorial 2](tutorial2.md) goes through it.
+
+- *Add Folder* pairs each frequency run with the single point on the same structure. *Combine* and *Add Species* make a
+  state of several molecules (transition state + water); *Route* tells competing pathways apart.
+- The checks look at normal end, convergence, the number of imaginary frequencies, method, solvent, temperature,
+  program version, atoms and charge, and whether a single point really used the structure of its frequency run.
+- *Export SI* writes the supporting information as Word, Excel and xyz: computational details, energies, imaginary
+  frequencies, diagram and coordinates, all read from the outputs.
+- *Save* writes a small `.orcrxn` file with the places of the outputs, relative to itself. When outputs have moved,
+  *Find Moved Files* finds them again by name.
 
 ## 5. The methods section of a paper
 
@@ -289,5 +305,6 @@ your Orcanvas settings. `run` starts real calculations: tell the assistant how m
 
 ## 9. Where to go next
 
+- [Tutorial 2](tutorial2.md): a reaction barrier, from transition states to supporting information
 - Examples and what each shows: [examples/README.md](../../examples/README.md)
 - Problems and ideas: [Issues](https://github.com/TDChouQ/Orcanvas/issues)

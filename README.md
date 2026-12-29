@@ -23,6 +23,9 @@
   low-level frequencies", unit switching and checks that rows are comparable), reaction energy diagrams,
   structure overlays with RMSD, thermochemistry recomputed at any temperature, pressure, concentration or
   quasi-RRHO treatment.
+- **Follow a mechanism.** A reaction project keeps the reactants, transition states and products together, checks them
+  (convergence, imaginary frequencies, matching methods, atoms), draws the diagram for one or more routes and exports
+  the supporting information as Word, Excel and xyz.
 - **Write the methods section.** Computational details of the outputs in English and Chinese, with
   numbered citations and a reference list (ACS / GB/T 7714, BibTeX and RIS export) checked by DOI.
 - **Write inputs.** A setup dialog for single points, optimisations, frequencies, TS searches, scans, IRC,
@@ -75,7 +78,7 @@ On Linux, Qt 6 needs `libxcb-cursor0` (Ubuntu/Debian `sudo apt install libxcb-cu
    draws the profile.
 
 New to Orcanvas? The [tutorial](docs/guide/tutorial.md) follows one small question from building the molecules to
-finished figures; it also works without ORCA. The [getting started guide](docs/guide/README.md) covers each part in
+finished figures; it also works without ORCA. The [second one](docs/guide/tutorial2.md) computes a reaction barrier. The [getting started guide](docs/guide/README.md) covers each part in
 detail.
 
 ## ORCA versions

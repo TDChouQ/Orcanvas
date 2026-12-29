@@ -41,6 +41,8 @@ SETS: dict[str, list[str]] = {
     "13_failures": ["orca611/h2o_scf_fail.inp", "orca611/h2o_scf_fail.out", "orca611/bad_keyword.inp",
                     "orca611/bad_keyword.out", "orca611/xtb_missing.inp", "orca611/xtb_missing.out"],
     "14_tutorial_vinyl_alcohol": ["orca611/tutorial/*"],
+    "15_tutorial_reaction": ["orca611/tutorial2/*", *(f"orca611/tutorial/{n}{s}" for n in (
+        "acetaldehyde", "vinyl_alcohol_syn") for s in (".inp", ".out", ".xyz", "_sp.inp", "_sp.out"))],
 }
 SKIP_SUFFIXES = (".sh",)
 

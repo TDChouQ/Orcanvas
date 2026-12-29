@@ -1203,6 +1203,157 @@ def _cmd_energies(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
     return data, notes
 
 
+def _reaction_states(specs: Sequence[str], found: list) -> list:
+    """``NAME[@ROUTE]=SPECIES[+2*SPECIES...]`` options -> the states of a reaction project."""
+    from dataclasses import replace
+
+    from orcanvas.analysis.reaction import State
+
+    by_name = {s.name: s for s in found}
+    states = []
+    for spec in specs:
+        name, sep, parts = spec.partition("=")
+        name, _at, route = name.partition("@")
+        if not sep or not name.strip() or not parts.strip():
+            raise _UsageError(f"--state needs NAME[@ROUTE]=SPECIES[+SPECIES]: {spec!r}")
+        species = []
+        for part in parts.split("+"):
+            count, star, which = part.partition("*")
+            which = (which if star else part).strip()
+            if star and not (count.strip().isdigit() and int(count) > 0):
+                raise _UsageError(f"--state: {part!r} should look like 2*water.")
+            if which not in by_name:
+                raise _CliError("no_species", f"No species {which!r}; the files give: {', '.join(by_name)}.")
+            species.append(replace(by_name[which], count=int(count) if star else 1, seen={}))
+        states.append(State(name.strip(), species, route.strip()))
+    return states
+
+
+def _cmd_reaction(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
+    from orcanvas.analysis import reaction as rx
+
+    files = [Path(f).absolute() for f in args.files]
+    for p in files:
+        if not p.exists():
+            raise _CliError("file_not_found", f"File not found: {p}")
+    cache, notes = rx.RowCache(), []
+    if files[0].suffix.lower() == rx.SUFFIX:
+        if len(files) > 1 or args.state:
+            raise _UsageError("A saved project is read alone, without other files and without --state.")
+        try:
+            reaction = rx.load(files[0])
+        except rx.ReactionFileError as exc:
+            raise _CliError("cannot_read", f"{files[0].name}: {exc}") from exc
+        if args.relocate:
+            n = rx.relocate(reaction, args.relocate)
+            notes.append(f"{n} moved file(s) found below {args.relocate}.")
+    else:
+        outputs: list[Path] = []
+        for p in files:
+            outputs += sorted(x for x in p.rglob("*") if x.suffix.lower() in (".out", ".log")) if p.is_dir() else [p]
+        reaction, skipped = rx.from_files(outputs, cache)
+        notes += [f"{s.path.name}: left out ({s.reason}{': ' + s.detail if s.detail else ''})." for s in skipped]
+        if args.state:
+            reaction.states = _reaction_states(args.state, reaction.all_species())
+    if not reaction.states:
+        raise _CliError("no_species", "No calculation in these files can be used.")
+    reaction.title = args.title if args.title is not None else reaction.title
+    reaction.quantity, reaction.unit = args.quantity or reaction.quantity, args.unit or reaction.unit
+    if args.reference is not None:
+        names = [s.name for s in reaction.states]
+        if args.reference not in names:
+            raise _CliError("bad_reference", f"No state {args.reference!r}; there are: {', '.join(names)}.")
+        reaction.reference = names.index(args.reference)
+
+    from orcanvas.report import si
+
+    targets: dict[str, Path] = {}
+    if args.save:
+        p = Path(args.save).absolute()
+        targets["project"] = p if p.suffix.lower() == rx.SUFFIX else p.with_name(p.name + rx.SUFFIX)
+    if args.diagram:
+        targets["diagram"] = Path(args.diagram).absolute()
+        if targets["diagram"].suffix.lower() != ".png":
+            raise _UsageError("--diagram writes a .png file.")
+    if args.si:
+        base = Path(args.si).absolute()
+        base = base.with_suffix("") if base.suffix.lower() in (".docx", ".xlsx", ".xyz") else base
+        targets.update({k: base.with_name(f"{base.name}.{k}") for k in ("docx", "xlsx", "xyz")})
+    inputs = [p for s in reaction.all_species() for p in s.paths]
+    _check_write_targets(list(targets.values()), inputs, force=args.force)
+
+    ev = rx.evaluate(reaction, cache)
+    unit_key = "_" + reaction.unit.replace("/", "_per_").lower()
+    rel = {q: ev.relative(q) for q in rx.QUANTITIES}
+    states = []
+    for i, sv in enumerate(ev.states):
+        states.append({
+            "name": sv.state.name, "route": sv.state.route or None, "reference": i == reaction.reference,
+            "transition_state": sv.state.is_ts,
+            **{f"delta_{q}{unit_key}": rel[q][i] for q in rx.QUANTITIES},
+            **{f"{q}_eh": sv.value(q) for q in rx.QUANTITIES},
+            "species": [{
+                "name": v.species.name, "kind": v.species.kind, "count": v.species.count,
+                "freq_file": str(v.species.freq) if v.species.freq else None,
+                "sp_file": str(v.species.sp) if v.species.sp else None,
+                "e_eh": v.e, "zpe_eh": v.zpe, "h_corr_eh": v.h_corr, "g_corr_eh": v.g_corr,
+                "n_imag": v.thermo.n_imag if v.thermo else None,
+                "imaginary_frequencies_cm1": [float(f) for f in v.thermo.freqs if f < -10.0]
+                if v.thermo is not None and v.thermo.freqs is not None else None,
+            } for v in sv.species]})
+    issues = [{"code": x.code, "level": x.level,
+               "state": reaction.states[x.state].name if x.state is not None else None,
+               "species": reaction.states[x.state].species[x.species].name if x.species is not None else None,
+               "message": x.english()} for x in ev.issues]
+    data: dict[str, Any] = {"title": reaction.title, "quantity": reaction.quantity, "unit": reaction.unit,
+                            "states": states, "issues": issues,
+                            "checks_passed": not any(x["level"] == "error" for x in issues)}
+    if "project" in targets:
+        rx.save(reaction, targets["project"], cache)
+    if "diagram" in targets:
+        figure = si.diagram_png(ev)
+        if figure is None:
+            raise _CliError("no_data", "A diagram needs at least two states with a value.")
+        targets["diagram"].write_bytes(figure[0])
+    if args.si:
+        si.write_docx(targets["docx"], ev, si.SIOptions(lang=args.lang))
+        si.write_xlsx(targets["xlsx"], ev)
+        si.write_xyz(targets["xyz"], ev)
+    if targets:
+        data["files"] = [str(p) for p in targets.values()]
+    return data, notes
+
+
+def _cmd_restart(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
+    from orcanvas.inputgen import restart as rs
+
+    src = Path(args.file)
+    if not src.is_file():
+        raise _CliError("file_not_found", f"File not found: {src.absolute()}")
+    try:
+        source = rs.read_source(src, args.step)
+        target = Path(args.out).absolute() if args.out else rs.free_name(source.path)
+        if target.suffix.lower() != ".inp":
+            raise _UsageError("The new input needs a name ending in .inp.")
+        mode = args.mode
+        if args.displace and mode is None:
+            mode = source.displace if source.displace is not None else next(iter(source.imaginary), None)
+            if mode is None:
+                raise rs.RestartError("no_modes")
+        _check_write_targets([target], [source.path], force=args.force)
+        text = rs.build(source, target=target, mode=mode, amplitude=args.amplitude, task=args.task,
+                        orbitals=args.orbitals)
+        files = rs.write(source, target, text)
+    except rs.RestartError as exc:
+        raise _CliError(exc.code, str(exc)) from exc
+    v = source.result.vibrations
+    return {"source": str(source.path), "reason": source.reason,
+            "imaginary_modes": [{"mode": i, "frequency_cm1": float(v.frequencies[i])} for i in source.imaginary],
+            "displaced_along": mode, "amplitude_angstrom": args.amplitude if mode is not None else None,
+            "orbitals_from": str(source.gbw) if args.orbitals else None, "input": text,
+            "files": [str(p) for p in files]}, []
+
+
 def _write_spectrum_csv(
     path: Path,
     kind: str,
@@ -2167,6 +2318,35 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     p.add_argument("--csv", default=None, help="Optional CSV output path.")
     p.add_argument("--force", action="store_true", help="Allow overwriting an existing CSV file.")
 
+    p = add_cmd("reaction", "Reaction project: species of a mechanism, energies, checks, diagram, supporting information.")
+    p.add_argument("files", nargs="+", help="Output files or folders of the mechanism, or one saved .orcrxn project.")
+    p.add_argument("--state", action="append", default=[], metavar="NAME[@ROUTE]=SPECIES[+SPECIES]",
+                   help="A state in order, made of species named after their files (repeatable; 2*water for two). "
+                        "Default: every species is a state.")
+    p.add_argument("--reference", default=None, help="Name of the state that is zero (default the first).")
+    p.add_argument("--title", default=None, help="Name of the reaction.")
+    p.add_argument("--quantity", choices=("g", "h", "e_zpe", "e"), default=None, help="Quantity of the diagram (default g).")
+    p.add_argument("--unit", choices=("kcal/mol", "kJ/mol", "eV", "Eh"), default=None, help="Relative energy unit.")
+    p.add_argument("--relocate", default=None, help="Folder to look in for files of the project that were moved.")
+    p.add_argument("--save", default=None, help="Write the project (.orcrxn).")
+    p.add_argument("--diagram", default=None, help="Write the energy diagram (.png).")
+    p.add_argument("--si", default=None, metavar="BASE", help="Write BASE.docx, BASE.xlsx and BASE.xyz.")
+    p.add_argument("--lang", choices=("en", "zh"), default="en", help="Language of the Word file.")
+    p.add_argument("--force", action="store_true", help="Allow overwriting existing files.")
+
+    p = add_cmd("restart", "Write an input that continues from an ORCA output.")
+    p.add_argument("file", help="ORCA output to go on from.")
+    p.add_argument("out", nargs="?", default=None, help="New .inp (default <name>_restart.inp next to the output).")
+    p.add_argument("--step", type=int, default=None, help=step_help)
+    p.add_argument("--displace", action="store_true", help="Push the structure along its imaginary mode.")
+    p.add_argument("--mode", type=int, default=None, help="Push along this mode instead (ORCA mode number).")
+    p.add_argument("--amplitude", type=float, default=0.2,
+                   help="How far the atom moves that moves most, in Angstrom; write the other way as --amplitude=-0.2.")
+    p.add_argument("--task", choices=("keep", "opt_freq", "optts_freq", "freq", "sp"), default="keep",
+                   help="Task of the new input (default: as in the old one).")
+    p.add_argument("--orbitals", action="store_true", help="Read the old .gbw (MORead).")
+    p.add_argument("--force", action="store_true", help="Allow overwriting an existing input.")
+
     # 7. spectrum
     p = add_cmd("spectrum", "Compute sticks and broadened curve for IR/Raman/UV-Vis/ECD/VCD.")
     p.add_argument("file", help="Calculation output or Hessian file.")
@@ -2287,6 +2467,8 @@ def _dispatch(args: argparse.Namespace, registry: dict[str, tuple[str, _Parser]]
         "convert": _cmd_convert,
         "thermo": _cmd_thermo,
         "energies": _cmd_energies,
+        "reaction": _cmd_reaction,
+        "restart": _cmd_restart,
         "spectrum": _cmd_spectrum,
         "cube": _cmd_cube,
         "input": _cmd_input,

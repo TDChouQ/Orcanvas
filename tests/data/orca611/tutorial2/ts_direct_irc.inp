@@ -1,0 +1,9 @@
+! r2SCAN-3c IRC
+%pal nprocs 2 end
+%maxcore 2000
+%irc
+  MaxIter 60
+  InitHess read
+  Hess_Filename "ts_direct.hess"
+end
+* xyzfile 0 1 ts_direct.xyz

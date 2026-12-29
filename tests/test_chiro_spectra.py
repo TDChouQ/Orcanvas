@@ -112,6 +112,7 @@ def test_spectrum_panel_sources(qtbot, tmp_path):
     panel.set_document(load_file(CHIRO / "methyloxirane_vcd.out"))
     assert sources() == ["ir", "vcd"]
     panel.set_source("vcd")
+    panel.ensure_drawn()
     lo, hi = panel.ax.get_ylim()
     assert lo == pytest.approx(-hi)
     assert panel.ax.get_xlim()[0] > panel.ax.get_xlim()[1]
@@ -120,10 +121,12 @@ def test_spectrum_panel_sources(qtbot, tmp_path):
     assert sources() == ["uvvis", "ecd"]
     panel.set_source("ecd")
     assert not panel.combo_gauge.isHidden()
+    panel.ensure_drawn()
     lo, hi = panel.ax.get_ylim()
     assert lo < 0 < hi
     first = panel._last_stick_y[0]
     panel.combo_gauge.setCurrentIndex(1)
+    panel.ensure_drawn()
     assert panel._last_stick_y[0] != first
     out = tmp_path / "ecd.csv"
     panel.write_csv(out)

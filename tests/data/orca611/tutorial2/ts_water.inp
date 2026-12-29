@@ -1,0 +1,8 @@
+! r2SCAN-3c OptTS Freq
+%pal nprocs 2 end
+%maxcore 2000
+%geom
+  Calc_Hess true
+  Recalc_Hess 5
+end
+* xyzfile 0 1 ts_water_pre.xyz

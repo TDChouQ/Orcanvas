@@ -231,6 +231,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._symmetry = None
         self._nbo = None
         self._energy_table = None
+        self._reaction = None
         self._thermo = None
         self._methods = None
         self._last_remote = ""
@@ -380,6 +381,20 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         dlg.setModal(False)
         dlg.show()
         self._job_dialog = dlg  # keep a reference while it is open
+
+    def open_restart(self, path=None):
+        """Calculate → Continue a Calculation: a new input from the output on screen (or ``path``)."""
+        from orcanvas.gui.dialogs.restart import RestartDialog
+
+        step = None
+        doc = self._doc
+        if path is None and doc is not None and doc.kind == "orca_out" and doc.path.suffix.lower() in (".out", ".log"):
+            path, step = doc.path, doc.result.step if doc.result is not None else None
+        dlg = RestartDialog(self, path, step)
+        dlg.run_requested.connect(self.run_input_file)
+        dlg.show()
+        self._restart = dlg
+        return dlg
 
     def _pick_orca_install(self) -> str | None:
         """Ask the user which configured ORCA installation to use; returns its id or None on cancel."""
@@ -808,6 +823,9 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
 
     def open_file_async(self, path: str | Path, step: int | None = None) -> None:
         p = Path(path)
+        if p.suffix.lower() == ".orcrxn":
+            self.open_reaction(p)
+            return
         self._load_token += 1
         token = self._load_token
         worker = _LoadWorker(p, self, step)
@@ -854,6 +872,9 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
     def load_document(self, path: str | Path, *, show_error_dialog: bool = True, step: int | None = None) -> bool:
         """Load a supported file synchronously into the viewer and panels without crashing."""
         p = Path(path).absolute()
+        if p.suffix.lower() == ".orcrxn":
+            self.open_reaction(p)
+            return True
         try:
             doc = load_file(p, step=step)
         except Exception as exc:
@@ -995,7 +1016,8 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         values = self._charge_set(key) if key != "off" else None
         self.color_actions["off" if values is None else key].setChecked(True)
         names = {"mulliken": "Mulliken charges", "loewdin": "Loewdin charges", "hirshfeld": "Hirshfeld charges",
-                 "natural": "Natural charges", "esp": "ESP-fitted charges"}
+                 "natural": "Natural charges", "esp": "ESP-fitted charges", "chelpg": "CHELPG charges",
+                 "mbis": "MBIS charges"}
         self.viewer.set_color_by_values(values, names.get(key, "") if values is not None else "")
 
     def _dipole_now(self):
@@ -1334,6 +1356,24 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._energy_table.show()
         self._energy_table.raise_()
         return self._energy_table
+
+    def open_reaction(self, project=None):
+        """Tools → Reaction Project, or a project file opened like any other file."""
+        from orcanvas.gui.dialogs.reaction import ReactionDialog
+
+        if self._reaction is None:
+            self._reaction = dlg = ReactionDialog(self)
+            dlg.open_requested.connect(lambda p: self.load_document(Path(p)))
+            dlg.restart_requested.connect(self.open_restart)
+            dlg.tabs_provider = self._open_tab_outputs
+            if self._doc is not None:
+                dlg._last_dir = str(self._doc.path.parent)
+            dlg.refresh()
+        if project is not None:
+            self._reaction.open_project(project)
+        self._reaction.show()
+        self._reaction.raise_()
+        return self._reaction
 
     def open_methods(self, paths=None):
         """Tools → Methods Section for a Paper: computational details from the open outputs."""
@@ -2013,6 +2053,9 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
             if ans != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
+        if self._reaction is not None and self._persist_state and not self._reaction.may_discard():
+            event.ignore()
+            return
         if self.jobs_panel.has_running():
             ans = QMessageBox.question(self, tr("jobs.cancel"), tr("app.quit_with_jobs"))
             if ans != QMessageBox.StandardButton.Yes:

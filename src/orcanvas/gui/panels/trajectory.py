@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 from orcanvas.core.molecule import Frame
 from orcanvas.core.units import convert_energy
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.mpl_config import configure_matplotlib, style_publication_axes
+from orcanvas.gui.mpl_config import configure_matplotlib, keep_layout, style_publication_axes
 from orcanvas.io.registry import Document
 from orcanvas.io.xyz import write_xyz
 
@@ -233,6 +233,7 @@ class TrajectoryPanel(QWidget):
         # Matplotlib plot
         self.figure = Figure(figsize=(4.6, 3.3), dpi=100)
         self.canvas = FigureCanvasQTAgg(self.figure)
+        keep_layout(self.canvas)
         self.canvas.setMinimumHeight(240)
         self.ax = self.figure.add_subplot(111)
         self.canvas.mpl_connect("button_press_event", self._on_plot_click)

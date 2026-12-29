@@ -500,7 +500,7 @@ class InfoPanel(QWidget):
             has_mull_s = res is not None and res.mulliken_spins is not None and len(res.mulliken_spins) == n
             has_loew_q = res is not None and res.loewdin_charges is not None and len(res.loewdin_charges) == n
             has_loew_s = res is not None and res.loewdin_spins is not None and len(res.loewdin_spins) == n
-            more = [(tr(f"info.col.{key}_q"), q) for key in ("hirshfeld", "natural", "esp")
+            more = [(tr(f"info.col.{key}_q"), q) for key in ("hirshfeld", "natural", "esp", "chelpg", "mbis")
                     if res is not None and (q := getattr(res, CHARGE_SETS[key])) is not None and len(q) == n]
 
             headers = [

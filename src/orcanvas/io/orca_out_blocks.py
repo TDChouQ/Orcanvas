@@ -552,8 +552,9 @@ def _parse_scan_actual_surface(it: Iterator[str]) -> tuple[np.ndarray, np.ndarra
     return coords, arr[:, -1]
 
 
-def _parse_hirshfeld(it: Iterator[str]) -> tuple[np.ndarray | None, np.ndarray | None]:
-    """Read the ``HIRSHFELD ANALYSIS`` table (``ATOM CHARGE SPIN``)."""
+def _parse_hirshfeld(it: Iterator[str], spin_column: int = 3) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """Read the ``HIRSHFELD ANALYSIS`` table (``ATOM CHARGE SPIN``), or ``MBIS ANALYSIS``
+    (``ATOM CHARGE POPULATION SPIN``: ``spin_column`` 4)."""
     charges: list[float] = []
     spins: list[float] = []
     seen_header = False
@@ -568,11 +569,12 @@ def _parse_hirshfeld(it: Iterator[str]) -> tuple[np.ndarray | None, np.ndarray |
                 break
             continue
         parts = s.split()
-        if parts[0] == "TOTAL" or len(parts) < 4:
+        if parts[0] == "TOTAL" or len(parts) <= spin_column:
             break
         try:
-            charges.append(float(parts[2]))
-            spins.append(float(parts[3]))
+            charge, spin = float(parts[2]), float(parts[spin_column])
+            charges.append(charge)
+            spins.append(spin)
         except ValueError:
             break
     if not charges:
