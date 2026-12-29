@@ -3,7 +3,7 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
-## Unreleased
+## 1.0.0 (2026-12)
 
 ### Added
 - **MCP server** (`orcanvas-cli mcp`): AI programs such as Claude Desktop, Claude Code and Cursor can use Orcanvas
@@ -15,11 +15,12 @@ All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the versio
 - **Faster start**: the window is ready in about half the time (2.3 s instead of 4.2 s on the test computer). Plots are
   drawn when their page is opened, libraries load while the window is being built, and the packaged program keeps
   Matplotlib's list of fonts instead of making it again at every start.
-- **Smaller Windows package**: about 127 MB instead of 142 MB to download.
+- **Smaller Windows package**: the download is about a tenth smaller.
 
 ### Fixed
 - `orcanvas-cli orca`, `run` and `cube` (from a `.gbw`) did not find the ORCA paths set in the window unless
   `ORCANVAS_CONFIG_DIR` was set.
+- Windows package: plots, energy diagrams and colour bars could not be saved as SVG.
 - The button *Warnings & Notes* on the Info page showed no "&".
 
 ## 0.9.0 (2026-12)

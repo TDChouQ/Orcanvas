@@ -14,15 +14,18 @@ windows = sys.platform == "win32"
 a = Analysis(
     [str(here / "launcher.py"), str(here / "cli_launcher.py")],
     datas=collect_data_files("pyvista") + collect_data_files("matplotlib") + collect_data_files("orcanvas"),
-    hiddenimports=collect_submodules("vtkmodules") + ["pyvistaqt"],
+    # What PyInstaller cannot see: Matplotlib loads the SVG writer by its file type, and RDKit's compiled
+    # force-field helpers import the last two themselves
+    hiddenimports=collect_submodules("vtkmodules") + ["pyvistaqt", "matplotlib.backends.backend_svg",
+                                                      "rdkit.ForceField", "rdkit.ForceField.rdForceField"],
     runtime_hooks=[str(here / "shared_modules.py")],
     # Left out: ffmpeg (GPL; MP4 export uses an ffmpeg on PATH), Qt modules Orcanvas does not use,
     # Pillow's AVIF format (4 MB; no figure is saved in it), and tools of developers that some libraries can use.
     excludes=["tkinter", "mypy", "imageio_ffmpeg", "PIL._avif", "pygments", "pytest", "_pytest", "pkg_resources",
-              "setuptools", "numpy.f2py", "sqlite3", "IPython"] + [
+              "setuptools", "numpy.f2py", "sqlite3", "IPython", "rdkit.Chem.Draw"] + [
         f"PySide6.{m}" for m in (
             "QtQml", "QtQuick", "QtQuickWidgets", "QtPdf", "QtPdfWidgets", "QtVirtualKeyboard", "QtDataVisualization",
-            "QtNetwork", "QtSvg", "QtSvgWidgets", "QtWebEngineCore", "QtWebEngineWidgets", "Qt3DCore", "QtCharts", "QtMultimedia")],
+            "QtNetwork", "QtSvgWidgets", "QtWebEngineCore", "QtWebEngineWidgets", "Qt3DCore", "QtCharts", "QtMultimedia")],
 )
 pyz = PYZ(a.pure)
 # the programs carry an empty archive and read the modules from _internal/modules.pyz (shared_modules.py)

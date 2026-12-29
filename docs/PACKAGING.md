@@ -75,6 +75,12 @@ Release build 0.9.0 (2026-12-29): `Orcanvas.exe` and `orcanvas-cli.exe` share on
 `Orcanvas-0.9.0-win64.zip` 136 MB. Tried from the unpacked zip in the same way as 0.8.4; also a reaction project with its
 supporting information from the command line and from the window, and an input continued with the old orbitals and run.
 
+Release build 1.0.0 (2026-12-29): the first one with `slim_package.py`. Folder 392 MB, `Orcanvas-1.0.0-win64.zip`
+124 MB. Tried from the unpacked zip in the same way as 0.9.0; also the MCP server with ORCA in WSL. Two trial builds lacked parts
+that PyInstaller cannot see or that were left out by mistake (`QtSvg` for Matplotlib's Qt canvas, RDKit's force field, the
+SVG writer). After a change of `excludes`, `hiddenimports` or `slim_package.py`, compare the modules that the test suite
+loads with those in the package.
+
 `check_package.py --run` also tries `orcanvas-cli` (and its MCP server) and draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 
 Licences of everything the package contains, and how to replace the Qt libraries (LGPL): `packaging/THIRD_PARTY_LICENSES.md`.

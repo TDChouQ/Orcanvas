@@ -27,7 +27,8 @@ def _check_cli(dist: Path, molden: Path) -> list[str]:
     example = dist / "examples" / "02_benzene_optfreq" / "benzene_optfreq.out"
     picture = dist.parent / "orcanvas_smoke_cli.png"
     problems = []
-    for args in (["info", str(example)], ["image", str(molden), str(picture), "--plot", "homo", "--force"]):
+    for args in (["info", str(example)], ["image", str(molden), str(picture), "--plot", "homo", "--force"],
+                 ["input", "--smiles", "CCO", "--task", "opt"]):         # the last one needs RDKit
         try:
             done = subprocess.run([str(exe), *args], capture_output=True, timeout=300)
             answer = json.loads(done.stdout.decode("utf-8"))

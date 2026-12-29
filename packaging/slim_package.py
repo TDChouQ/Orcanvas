@@ -23,8 +23,8 @@ LIST = Path(__file__).with_name("vtk_modules.txt")
 UNUSED = (
     "PySide6/Qt6Pdf*", "PySide6/Qt6Quick*", "PySide6/Qt6Qml*", "PySide6/Qt6VirtualKeyboard*",
     "PySide6/Qt6DataVisualization*", "PySide6/Qt6WebEngine*", "PySide6/qml/**/*", "PySide6/translations/**/*",
-    # network and SVG: Orcanvas uses Python for the one, and draws its icons itself
-    "PySide6/Qt6Network*", "PySide6/QtNetwork*", "PySide6/Qt6Svg*", "PySide6/QtSvg*",
+    # network: Orcanvas uses Python for it. (QtSvg stays: Matplotlib's Qt canvas imports it.)
+    "PySide6/Qt6Network*", "PySide6/QtNetwork*", "PySide6/Qt6SvgWidgets*", "PySide6/QtSvgWidgets*",
     "PySide6/plugins/tls/*", "PySide6/plugins/networkinformation/*", "PySide6/plugins/generic/*",
     "PySide6/plugins/platforminputcontexts/*", "PySide6/plugins/iconengines/*",
     "PySide6/plugins/platforms/qdirect2d*", "PySide6/plugins/platforms/qminimal*",
