@@ -28,6 +28,10 @@ carry the script that made them (`make_*.sh`, reading `ORCA` and `XTBEXE` from t
 | `orca611/thermo/` | propyl radical, water dimer, D₂O (isotope masses), H₂O at three temperatures | thermochemistry recalculation |
 | `orca611/methods/` | H₂O with CPCM and SMD, r2SCAN-3c, ωB97X-D4 TDA, DLPNO-CCSD(T), M06-2X/ma-def2-SVP, PBE frequencies | methods-section generator |
 | `orca611/ext/` | `ExtOpt` with a stand-in program | energies from an external program |
+| `orca611/steps/` | water with several calculations in one output: `newjob` (HF Opt Freq, then the cation with B3LYP), `compound` (`%compound`: HF Opt, then B3LYP), `optfreq_sp` (HF Opt Freq, then B3LYP on that structure, with `.hess` and `_trj.xyz`) | results kept apart by calculation, thermal correction of another calculation |
+| `orca611/states/` | CH₂O: `casscf` (state-averaged CASSCF(6,5) + NEVPT2), `soc` (ωB97X-D4 TDDFT with `DoSOC`) | fractional occupations, spectra with and without spin–orbit coupling |
+| `orca611/unread/` | `chelpg` (CHELPG and MBIS charges), `epr3` (g and A of CH₃), `o2zfs` (zero-field splitting of O₂), `led` (DLPNO local energy decomposition) | results named but not shown yet |
+| `orca611/failures/` | wrong inputs: keyword, basis set, block, option, missing `end`, `%eprnmr` before the coordinates, multiplicity, missing `.xyz` and `.gbw`, two atoms at one place, basis without Au, no `/C` basis, too little memory, SCF cycles | failure reasons and what to do |
 | `formats/` | `.gjf`/`.com`, `.mol`/`.sdf` (V2000, V3000), `.mol2`, `.pdb` | other structure formats |
 | `periodic/` | rutile CIF (symmetry), POSCAR, Gaussian `Tv` | periodic structures |
 | `cp2k/` | CP2K MD output pieces | MD trajectories from CP2K |
@@ -48,4 +52,5 @@ Where the 6.1.1 input asked for 4 cores it was run with `%pal nprocs 2`, and inp
 | `orca700/methods/water_smartscf.out` | H₂O B3LYP/def2-SVP single point with `SmartSCF` | SmartSCF output reading (`SMARTSCF CONVERGED AFTER n MACROITERATIONS`) |
 | `orca700/methods/water_gsolv.out` | H₂O B3LYP/def2-SVP `CPCM(water) GSOLV` | GSOLV solvation free energy block (`E(gas)`, `E(solution)`, `dGsolv`) and Info panel display |
 | `orca700/surff/surff_mol.*` | caffeine `SURFF L-Opt` with `* MolFile`, plus `.xyz` and `_trj.xyz` | SURFF force field, coordinate fallback from sibling `.xyz` / `_trj.xyz` when the `.out` has no coordinate block |
+| `orca700/steps/`, `states/`, `unread/`, `failures/bad*` … | the inputs of `orca611/steps`, `states`, `unread` and `failures` (`optfreq_sp` written with `%compound` here) | the same tests |
 | `orca700/gpu/` | caffeine PBE0/def2-SVP single points: RIJCOSX (`caf_rijcosx`), RI-JK on the CPU (`caf_rijk_cpu`), RI-JK with `UseGPU true` (`caf_rijk_gpu`), and RI-JK + EnGrad on the GPU (`caf_engrad_gpu`); `caffeine.xyz` is their structure | RI-JK, GPU and EnGrad recognition |

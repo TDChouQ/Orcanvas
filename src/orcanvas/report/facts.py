@@ -80,6 +80,8 @@ class OutputFacts:
     n_imaginary: int | None = None          # in the last frequency block
     imaginary: list[float] = field(default_factory=list)
     citations: list[OrcaCitation] = field(default_factory=list)
+    #: an output with several calculations: the facts of each one, with its one job
+    parts: list["OutputFacts"] = field(default_factory=list)
 
 
 TASK_ORDER = ("goat", "opt", "optts", "scan", "neb", "irc", "freq", "md", "engrad", "sp", "tddft", "nmr")
@@ -148,21 +150,19 @@ def _block_dict(lines: list[str]) -> dict[str, str]:
 
 
 def _echoed_input(text: str) -> list[list[str]]:
-    """The input ORCA echoes, split into jobs (``$new_job``)."""
-    m = re.search(r"INPUT FILE\s*\n=+\s*\n(.*?)\*{4}END OF INPUT\*{4}", text, re.S)
-    if not m:
-        return []
-    lines = []
-    for ln in m.group(1).splitlines():
-        mm = re.match(r"^\|\s*\d+>\s?(.*)$", ln)
-        if mm:
-            lines.append(mm.group(1))
-    jobs: list[list[str]] = [[]]
-    for ln in lines:
-        if ln.strip().lower().startswith("$new_job"):
-            jobs.append([])
-        else:
-            jobs[-1].append(ln)
+    """The input ORCA echoes, split into calculations (``$new_job``, ``%compound``)."""
+    echoes = re.findall(r"INPUT FILE\s*\n=+\s*\n(.*?)\*{4}END OF INPUT\*{4}", text, re.S)
+    # %compound: the first is the script itself, then every calculation echoes its own input
+    echoes = echoes[1:] if len(echoes) > 1 and re.search(r"^\s*COMPOUND JOB\s+\S+\s*$", text, re.M) else echoes[:1]
+    jobs: list[list[str]] = []
+    for echo in echoes:
+        jobs.append([])
+        for ln in echo.splitlines():
+            mm = re.match(r"^\|\s*\d+>\s?(.*)$", ln)
+            if mm and mm.group(1).strip().lower().startswith("$new_job"):
+                jobs.append([])
+            elif mm:
+                jobs[-1].append(mm.group(1))
     return [j for j in jobs if any(x.strip() for x in j)]
 
 
@@ -313,12 +313,30 @@ def _elements(text: str) -> list[str]:
     return out
 
 
+_STEP_MARK = re.compile(r"^\s*(?:\${3,}\s*JOB NUMBER\s+\d+.*|COMPOUND JOB\s+(?!MainJOB)\S+\s*)$", re.M)
+
+
 def facts_from_text(text: str, path: str | Path = "") -> OutputFacts:
+    inputs = _echoed_input(text)
+    f = _facts(text, inputs, path)
+    if len(inputs) > 1:
+        # RI, dispersion, solvent … may differ from one calculation to the next
+        cuts = [m.start() for m in _STEP_MARK.finditer(text)]
+        if len(cuts) == len(inputs):
+            head = text[:cuts[0]]
+            for job, a, b in zip(inputs, cuts, [*cuts[1:], len(text)]):
+                part = _facts(head + text[a:b], [job], path)
+                part.terminated_normally, part.citations = f.terminated_normally, f.citations
+                f.parts.append(part)
+    return f
+
+
+def _facts(text: str, inputs: list[list[str]], path: str | Path) -> OutputFacts:
     f = OutputFacts(path=str(path))
     m = re.search(r"Program Version\s+(\d+(?:\.\d+)*)", text)
     f.version = m.group(1) if m else ""
     f.terminated_normally = "ORCA TERMINATED NORMALLY" in text
-    f.jobs = [parse_job(j) for j in _echoed_input(text)]
+    f.jobs = [parse_job(j) for j in inputs]
     m = re.search(r"Total Charge\s+Charge\s+\.+\s+(-?\d+)", text)
     f.charge = int(m.group(1)) if m else None
     m = re.search(r"Multiplicity\s+Mult\s+\.+\s+(\d+)", text)

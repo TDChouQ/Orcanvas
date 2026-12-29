@@ -62,7 +62,7 @@ def test_relative_energies_with_a_summed_reference(tmp_path):
     lines = list(csv.reader(out.open(encoding="utf-8-sig")))
     h = lines[0]
     d, ref = h.index("de_kJ_per_mol"), h.index("reference")
-    assert lines[3][0] == "TS.out" and h[-1] == "thermo"
+    assert lines[3][0] == "TS.out" and "thermo" in h
     assert np.isclose(float(lines[3][d]), 0.02 * EH_TO["kJ/mol"], atol=1e-3) and lines[1][ref] == "yes"
 
 
@@ -141,7 +141,7 @@ def test_thermo_recomputed_for_every_frequency_run(tmp_path):
     apply_thermo(rows, thermo.ThermoOptions(temperature=400.0))
     write_csv(out, rows, "g", [0], thermo_note="400 K")
     lines = list(csv.reader(out.open(encoding="utf-8-sig")))
-    assert lines[1][-1] == "400 K"
+    assert lines[1][lines[0].index("thermo")] == "400 K"
 
 
 def test_thermo_borrowed_by_a_single_point():

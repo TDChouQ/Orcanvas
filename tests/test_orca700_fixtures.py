@@ -23,6 +23,10 @@ def test_fixture_set_is_present():
         "methods/water_smartscf.out", "methods/water_gsolv.out",
         "surff/surff_mol.out",
         "gpu/caf_rijcosx.out", "gpu/caf_rijk_cpu.out", "gpu/caf_rijk_gpu.out", "gpu/caf_engrad_gpu.out",
+        "steps/newjob.out", "steps/compound.out", "steps/optfreq_sp.out", "states/casscf.out", "states/soc.out",
+        "unread/chelpg.out", "unread/epr3.out", "unread/o2zfs.out", "unread/led.out",
+        *(f"failures/{n}.out" for n in ("badbasis", "badblock", "badkey", "badmult", "badopt", "close", "eprnmr_first",
+                                        "mem", "noaux", "nobasiselem", "noend", "nogbw", "noxyz", "scfmax")),
     }
 
 

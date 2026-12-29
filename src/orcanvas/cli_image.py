@@ -35,7 +35,8 @@ def _pump(app, seconds: float) -> None:
 def render(file: str | None, out: str | Path, *, smiles: str | None = None, frame: int | None = None,
            plot: str | None = None, mode: int | None = None, size: tuple[int, int] = (1600, 1200),
            background: str = "white", style: str | None = None, labels: str | None = None,
-           view: str | None = None, window: bool = False, lang: str = "en") -> dict:
+           view: str | None = None, window: bool = False, lang: str = "en",
+           step: int | None = None) -> dict:
     """Draw ``file`` (or a SMILES structure) into ``out`` (.png, .tif) and describe the picture.
 
     ``window`` takes the whole program window with its panels instead of the bare 3-D view.
@@ -80,13 +81,14 @@ def render(file: str | None, out: str | Path, *, smiles: str | None = None, fram
     win = MainWindow(settings=Settings.load(settings_path), settings_path=settings_path, restore_state=False)
     try:
         return _draw(app, win, file, out, smiles, frame, plot, mode, (w, h), background, style, labels, view,
-                     window, Qt)
+                     window, Qt, step)
     finally:
         win.close()
         _pump(app, 0.0)
 
 
-def _draw(app, win, file, out, smiles, frame, plot, mode, size, background, style, labels, view, window, Qt) -> dict:
+def _draw(app, win, file, out, smiles, frame, plot, mode, size, background, style, labels, view, window, Qt,
+          step=None) -> dict:
     win.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
     w, h = size
     # the bare view is drawn at half the size and magnified twice: smoother edges, readable labels
@@ -95,7 +97,9 @@ def _draw(app, win, file, out, smiles, frame, plot, mode, size, background, styl
         win.resize(w, h)
         win.resizeDocks([win.dock], [max(460, int(w * 0.36))], Qt.Orientation.Horizontal)
     if file is not None:
-        if not win.load_document(str(Path(file).absolute()), show_error_dialog=False):
+        if not win.load_document(str(Path(file).absolute()), show_error_dialog=False, step=step):
+            if step is not None:
+                raise ImageError("bad_step", f"cannot open calculation {step} of {file}")
             raise ImageError("cannot_read", f"cannot open {file}")
     elif not win.new_from_smiles(smiles, show_errors=False):
         raise ImageError("bad_smiles", f"no structure from SMILES {smiles!r} (is RDKit installed?)")

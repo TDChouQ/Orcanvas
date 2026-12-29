@@ -256,7 +256,7 @@ def _fmt_num(x: float) -> str:
 
 class _Planner:
     def __init__(self, facts: list[OutputFacts], scope: str) -> None:
-        self.facts = facts
+        self.facts = [p for f in facts for p in (f.parts or [f])]      # one entry per calculation
         self.scope = scope if scope in SCOPES else "standard"
         self.sents: list[Sentence] = []
         self.notes: list[tuple[str, dict]] = []

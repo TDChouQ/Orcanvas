@@ -1,0 +1,9 @@
+! B3LYP def2-SVP CHELPG MBIS Hirshfeld
+%maxcore 1000
+
+* xyz 0 1
+C 0 0 -0.529
+O 0 0 0.677
+H 0 0.935 -1.111
+H 0 -0.935 -1.111
+*

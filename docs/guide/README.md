@@ -64,11 +64,15 @@ Open `02_benzene_optfreq/benzene_optfreq.out`.
 
 - **Info**: final energy, integral approximation (`RI-J`, `RIJCOSX`, `RI-JK`, …), GPU use (for ORCA 7),
   HOMO/LUMO, thermochemistry, charges, dipole; for a failed run, the reason (SCF not converged, a wrong
-  keyword, a missing program, or an ORCA 7 `... aborting the run` reason).
+  keyword, a missing program, or an ORCA 7 `... aborting the run` reason) and what to do about it. An output with
+  several calculations (`$new_job`, `%compound`) has a *Calculation* list at the top: structure, energy, frequencies,
+  orbitals and spectra are always those of the one chosen there. With partly occupied orbitals (CASSCF) these are
+  listed instead of HOMO, LUMO and gap.
 - **Trajectory**: the optimisation steps with their energies and convergence criteria.
 - **Vibrations**: every mode; click one to animate it, export a GIF or MP4.
 - **Spectra**: IR, Raman, VCD, UV-Vis, ECD and NMR as the output has them; line shape, width, scaling;
-  export as PNG, SVG or CSV.
+  export as PNG, SVG or CSV. When the output also has the spectrum corrected for spin–orbit coupling, or both CASSCF
+  and NEVPT2 states, *States* switches between them.
 - **Orbitals**: the orbital list and an energy-level diagram; *Make and show the selected orbital* runs
   `orca_plot` (works with both ORCA 6.1 and 7.0; Orcanvas reads its menu first) and shows the isosurface.
   For `.molden` and `.fchk` files Orcanvas computes orbitals and densities itself, without `orca_plot`.
@@ -126,7 +130,8 @@ Things worth knowing:
 ![Energy table](../screenshots/energy_table.png)
 
 - *Compare* picks E, H, G, or G from a single point plus the thermal correction of a frequency run of the
-  same structure (found automatically, shown in blue).
+  same structure (found automatically, shown in blue). Both may be in one file (`$new_job`, `%compound`): the row
+  is the last calculation, marked `[2/2]`, and the text below names the one the correction is from.
 - *Use Selection as Reference*: one row or several (A + B).
 - Rows computed with another method are greyed; rows whose atoms differ from the reference are marked
   red with ⚠, and thermochemistry at mixed temperatures is reported above the table.

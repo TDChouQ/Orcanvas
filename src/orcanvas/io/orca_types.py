@@ -122,27 +122,52 @@ class OrbitalSet:
     energy_beta: np.ndarray | None = None
     #: number shown for the first orbital: 0 as ORCA counts, 1 for Gaussian and most other programs
     first_number: int = 0
+    #: an occupation further than this from 0, 1 or 2 is fractional (ORCA prints four decimals)
+    FRACTIONAL_TOL = 1e-3
 
     @property
     def restricted(self) -> bool:
         return self.energy_beta is None
 
-    @staticmethod
-    def _homo_lumo(occ: np.ndarray) -> tuple[int | None, int | None]:
-        occupied = np.nonzero(occ > 1e-6)[0]
+    @classmethod
+    def _fractional(cls, occ: np.ndarray | None) -> list[int]:
+        if occ is None:
+            return []
+        occ = np.asarray(occ, dtype=float)
+        return [int(k) for k in np.nonzero(np.abs(occ - np.round(occ)) > cls.FRACTIONAL_TOL)[0]]
+
+    def fractional_orbitals(self, spin: str = "alpha") -> list[int]:
+        """0-based indices of the orbitals with a fractional occupation: natural orbitals of a
+        multi-reference calculation (CASSCF), or a smeared occupation.  With any of them there is
+        no HOMO, no LUMO and no gap: the orbital energies are not in order of occupation."""
+        return self._fractional(self.occ_alpha if spin == "alpha" else self.occ_beta)
+
+    @property
+    def fractional(self) -> bool:
+        return bool(self._fractional(self.occ_alpha) or self._fractional(self.occ_beta))
+
+    @classmethod
+    def _homo_lumo(cls, occ: np.ndarray) -> tuple[int | None, int | None]:
+        if cls._fractional(occ):
+            return None, None
+        occupied = np.nonzero(occ > 0.5)[0]
         homo = int(occupied[-1]) if occupied.size else None
         lumo = homo + 1 if homo is not None and homo + 1 < occ.size else (0 if homo is None and occ.size else None)
         return homo, lumo
 
     def homo_lumo(self, spin: str = "alpha") -> tuple[int | None, int | None]:
-        """Return 0-based (HOMO, LUMO) indices for ``spin`` (``"alpha"`` or ``"beta"``)."""
+        """Return 0-based (HOMO, LUMO) indices for ``spin`` (``"alpha"`` or ``"beta"``); both None
+        when occupations are fractional."""
         occ = self.occ_alpha if spin == "alpha" else self.occ_beta
         if occ is None:
             return None, None
         return self._homo_lumo(occ)
 
     def gap_ev(self) -> float | None:
-        """HOMO–LUMO gap in eV. For unrestricted sets: lowest LUMO minus highest HOMO over both spins."""
+        """HOMO–LUMO gap in eV. For unrestricted sets: lowest LUMO minus highest HOMO over both spins.
+        None when occupations are fractional."""
+        if self.fractional:
+            return None
         homos: list[float] = []
         lumos: list[float] = []
         for occ, en in ((self.occ_alpha, self.energy_alpha), (self.occ_beta, self.energy_beta)):
@@ -164,12 +189,36 @@ class ErrorInfo:
 
     ``code`` is a stable identifier for the GUI to translate:
     ``scf_not_converged``, ``input_error``, ``error_termination``, ``orca_error``,
-    ``xtb_missing``, ``opt_not_converged``, ``gaussian_error``.
+    ``xtb_missing``, ``opt_not_converged``, ``gaussian_error``, ``unknown_block``,
+    ``unknown_option``, ``missing_end``, ``block_order``, ``bad_multiplicity``, ``file_missing``,
+    ``atoms_overlap``, ``no_basis``, ``no_aux_basis``, ``not_enough_memory``.
     ``detail`` is the relevant ORCA text (already stripped), for display as-is.
     """
 
     code: str
     detail: str = ""
+
+
+#: errors that ended the run (the others may be printed by a run that then goes on)
+FATAL_ERRORS = frozenset({
+    "input_error", "error_termination", "orca_error", "xtb_missing", "unknown_block", "unknown_option",
+    "missing_end", "block_order", "bad_multiplicity", "file_missing", "atoms_overlap", "no_basis",
+    "no_aux_basis", "not_enough_memory",
+})
+
+
+@dataclass
+class StepInfo:
+    """One calculation of an output that holds several (``$new_job``, ``%compound``, ``GSOLV``)."""
+
+    number: int                                  # 1-based, in the order they ran
+    kind: str                                    # "new_job" | "compound" | "gsolv"
+    keywords: str = ""                           # its ! lines, without the "!"
+    final_energy: float | None = None
+    charge: int | None = None
+    multiplicity: int | None = None
+    has_frequencies: bool = False
+    terminated_normally: bool = False
 
 
 #: charge sets of :class:`OrcaResult`: key (menus, texts) → attribute
@@ -254,6 +303,14 @@ class OrcaResult:
     gsolv_thermal_eh: float | None = None
     s2: float | None = None
     excited_states: list[ExcitedState] = field(default_factory=list)
+    #: every absorption table by what it was computed with: "" (TD-DFT and the like), "CASSCF",
+    #: "NEVPT2" …, and the same with "+SOC" for the spin–orbit corrected one.  ``excited_states``
+    #: is one of them: the last one without SOC (see ``states_kind``).
+    state_sets: dict[str, list[ExcitedState]] = field(default_factory=dict)
+    states_kind: str = ""
+    #: results the output has but Orcanvas does not read yet ("chelpg", "mbis", "epr_g",
+    #: "epr_a", "zfs", "led")
+    unread: list[str] = field(default_factory=list)
     #: NMR shieldings: one per nucleus computed, 0-based atom index (ppm)
     nmr_shieldings: list["NmrShielding"] = field(default_factory=list)
     #: NMR spin-spin couplings: ``{(i, j): J iso in Hz}`` with ``i < j`` (0-based)
@@ -284,6 +341,12 @@ class OrcaResult:
     scan_steps: list[int] = field(default_factory=list)
     irc_points: list[list] = field(default_factory=list)
     n_jobs: int = 1
+    #: an output with several calculations: all of them, and which one this result is (1-based).
+    #: Everything in this object belongs to that one calculation.
+    steps: list[StepInfo] = field(default_factory=list)
+    step: int = 1
+    #: what ORCA adds to the output's name for this calculation's files ("_job2", "_Compound_1", …)
+    file_suffix: str = ""
     #: Job-type keywords found on the ``!`` lines, upper-case (e.g. ``["FREQ", "OPT"]``, ``["GOAT"]``).
     job_types: list[str] = field(default_factory=list)
     #: Integral approximation from the last SCF settings block: ``"RIJCOSX"``, ``"RI-JK"``, ``"RI-J"``, or ``""``.

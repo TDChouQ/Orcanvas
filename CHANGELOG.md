@@ -3,6 +3,32 @@
 All notable changes to Orcanvas. Versions follow `MAJOR.MINOR.PATCH`; the version is set in
 `src/orcanvas/__init__.py` only.
 
+## Unreleased
+
+### Fixed
+- **Outputs with several calculations** (`$new_job`, `%compound`, ORCA 7 `GSOLV`): results of different calculations
+  were mixed, so the energy of the last one could stand next to the charge, structure or thermal correction of
+  the first. Everything shown is now from one calculation, the last by default; choose another at the top of the
+  Info page. Trajectory, Hessian and orbitals are read from that calculation's own files (`job_job2.gbw`,
+  `job_Compound_1.gbw` …) instead of always `job.gbw`.
+- **Energy table**: a thermal correction from another calculation of the same file is used only when structure, charge
+  and multiplicity are the same, and the table and the CSV say which calculation and method it is from.
+- **Methods section**: RI, dispersion and solvent are described for each calculation of an output, not taken from
+  all of them together; the inputs of `%compound` runs are read.
+- **Fractional occupations** (CASSCF, smearing): no HOMO, LUMO or gap is given any more, as there is none. The
+  partly occupied orbitals are listed with their occupations and marked in the orbital list and the level diagram.
+- **Excited states with spin–orbit coupling**: the spectrum page says whether the spectrum is corrected and switches
+  between the two. CASSCF and NEVPT2 spectra can be switched as well.
+
+### Added
+- Failed runs are explained in more cases (unknown block or option, missing `end`, a block before the coordinates,
+  impossible multiplicity, missing file, atoms at the same place, element not in the basis set, missing auxiliary
+  basis, too little memory), each with one sentence on what to do.
+- The Info page names results that the output has and Orcanvas does not show yet: CHELPG and MBIS charges, EPR g and
+  hyperfine tensors, zero-field splitting, local energy decomposition.
+- `orcanvas-cli`: `--step N` for one calculation of an output, `--states` for the set of excited states; `info` lists
+  both, and the partly occupied orbitals.
+
 ## 0.8.3 (2026-12)
 
 ### Fixed

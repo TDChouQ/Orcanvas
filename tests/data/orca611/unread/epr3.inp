@@ -1,0 +1,13 @@
+! B3LYP def2-SVP TightSCF
+%maxcore 1000
+* xyz 0 2
+C 0 0 0
+H 1.079 0 0
+H -0.5395 0.934441 0
+H -0.5395 -0.934441 0
+*
+%eprnmr
+ gtensor true
+ Nuclei = all C { aiso, adip }
+ Nuclei = all H { aiso, adip }
+end

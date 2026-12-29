@@ -65,7 +65,13 @@ _NOTE_TEXT_EN = {
     "sibling_used": "Using {file} for {what}.",
     "xyz_truncated": "The last frame of {file} is incomplete and was skipped.",
     "vib_multiple_blocks": "{n} frequency calculations found; showing the last one.",
-    "multi_job": "Output contains {n} jobs ($new_job); results shown are from the last job.",
+    "multi_job": "The output contains {n} calculations; everything shown is from number {k} ({what}).",
+    "soc_states": "The output also has the spin-orbit corrected spectrum ({n} states); the states shown are "
+                  "without spin-orbit coupling.",
+    "states_from": "The excited states shown are the {kind} ones; the output also has: {others}.",
+    "fractional_occupations": "Fractional orbital occupations (a multi-reference or smeared calculation): "
+                              "no HOMO, LUMO or gap is given.",
+    "unread_results": "The output also has results Orcanvas does not show yet: {items}. Read them in the output file.",
     "link1_jobs": "Output contains {n} calculations; results shown are from the last one.",
     "no_basis": "{file}: orbitals cannot be drawn from the basis set in this file ({reason}).",
     "orbitals_not_normalised": "{file}: the occupied orbitals are not normalised; the pictures may be wrong.",
@@ -96,6 +102,13 @@ _NOTE_TEXT_EN = {
     "cif_disorder": "{n} sites are partly occupied (a disordered structure): all are drawn, so some atoms overlap.",
     "gjf_tv_partial": "{file} has {n} Tv lines (one- or two-dimensional periodicity); the cell was not read.",
     "utf16_output": "{file} was saved as UTF-16 (PowerShell redirection); it was read as such.",
+}
+
+
+#: English names of results that are found but not read (``OrcaResult.unread``)
+UNREAD_TEXT_EN = {
+    "chelpg": "CHELPG charges", "mbis": "MBIS charges", "epr_g": "EPR g-tensor", "epr_a": "EPR hyperfine couplings",
+    "zfs": "zero-field splitting", "led": "local energy decomposition (LED)",
 }
 
 
@@ -149,6 +162,18 @@ class Document:
     #: GOAT conformer ensemble (``frames`` are the conformers, lowest first): the output's table
     #: ``(conformer, ΔE kcal/mol, degeneracy, % total, % cumulative)``
     ensemble: list | None = None
+
+    @property
+    def file_base(self) -> Path:
+        """Path, without extension, of the files ORCA wrote for the calculation shown: the output's
+        own name, or for one calculation of several ``job_job2``, ``job_Compound_1`` …"""
+        base = self.path.with_suffix("")
+        return base.with_name(base.name + (self.result.file_suffix if self.result is not None else ""))
+
+    def sibling(self, ext: str) -> Path:
+        """The file with extension ``ext`` (".gbw") that belongs to the calculation shown."""
+        base = self.file_base
+        return base.with_name(base.name + ext)
 
     @property
     def messages(self) -> list[str]:
@@ -208,9 +233,9 @@ def _frames_match_output(frames: list[Frame], result: OrcaResult) -> tuple[bool,
     return True, ""
 
 
-def _load_orca_output_document(p: Path, progress=None, cancel=None) -> Document:
+def _load_orca_output_document(p: Path, progress=None, cancel=None, step: int | None = None) -> Document:
     """Load an ORCA output file and attach sibling files that provably belong to it."""
-    result = parse_orca_output(p)
+    result = parse_orca_output(p, step)
     notes: list[Note] = []
 
     if orca_versions.major(result.version) is not None and not orca_versions.is_tested(result.version):
@@ -230,11 +255,24 @@ def _load_orca_output_document(p: Path, progress=None, cancel=None) -> Document:
     elif result.opt_status == "incomplete":
         notes.append(Note("opt_incomplete"))
     if result.n_jobs > 1:
-        notes.append(Note("multi_job", {"n": result.n_jobs}))
+        notes.append(Note("multi_job", {"n": result.n_jobs, "k": result.step,
+                                        "what": result.steps[result.step - 1].keywords or "?"}))
+    if result.orbitals is not None and result.orbitals.fractional:
+        notes.append(Note("fractional_occupations"))
+    kind = result.states_kind
+    if f"{kind}+SOC" in result.state_sets:
+        notes.append(Note("soc_states", {"n": len(result.state_sets[f"{kind}+SOC"])}))
+    others = [k for k in result.state_sets if k != kind and not k.endswith("+SOC")]
+    if kind and others:
+        notes.append(Note("states_from", {"kind": kind, "others": ", ".join(others)}))
+    if result.unread:
+        notes.append(Note("unread_results", {"items": ", ".join(UNREAD_TEXT_EN[k] for k in result.unread),
+                                             "keys": list(result.unread)}))
     if result.n_vibration_blocks > 1:
         notes.append(Note("vib_multiple_blocks", {"n": result.n_vibration_blocks}))
 
     base = p.with_suffix("")
+    base = base.with_name(base.name + result.file_suffix)     # this calculation's own files
     final_geom = result.geometries[-1] if result.geometries else None
 
     # ---------------------------------------------------------------- scan
@@ -414,12 +452,13 @@ def _load_orca_output_document(p: Path, progress=None, cancel=None) -> Document:
             except Exception:  # noqa: BLE001
                 start_geom = None
         try:
-            loaded = load_reaction_path(p, start_geom, summary=result.path_summary)
+            loaded = load_reaction_path(base.with_name(base.name + p.suffix), start_geom, summary=result.path_summary)
         except Exception as exc:  # noqa: BLE001 - the rest of the output is still useful
             loaded = None
             notes.append(Note("sibling_unreadable", {"file": p.name, "error": str(exc)}))
     if loaded is not None:
         reaction_path, path_frames = loaded
+        reaction_path.sources = [p.name if s == base.name + p.suffix else s for s in reaction_path.sources]
         kind_up = reaction_path.kind.upper()
         notes.append(Note("reaction_path", {"kind": kind_up, "n": len(reaction_path.x),
                                             "files": ", ".join(reaction_path.sources)}))
@@ -437,7 +476,11 @@ def _load_orca_output_document(p: Path, progress=None, cancel=None) -> Document:
     # ---------------------------------------------------------------- MD
     md = None
     text_head = _sniff_text(p)
-    if is_orca_md_output(text_head) or (reaction_path is None and "%md" in text_head.lower()):
+    if len(result.steps) > 1:                 # the start of the file is not this calculation's
+        is_md = "%md" in result.input_text.lower()
+    else:
+        is_md = is_orca_md_output(text_head) or (reaction_path is None and "%md" in text_head.lower())
+    if is_md:
         full_text = read_text(p)
         dump = orca_md_dump_file(p, full_text)
         if dump is None:
@@ -599,7 +642,7 @@ SUPPORTED_EXTENSIONS = (".out", ".log", ".hess", ".xyz", ".allxyz", ".inp", ".cu
                         *STRUCTURE_READERS)
 
 
-def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
+def load_file(path: str | Path, *, progress=None, cancel=None, step: int | None = None) -> Document:
     """Load a supported file and return a :class:`Document`.
 
     - ORCA output (``.out``, ``.log``, or any other extension whose content looks like ORCA
@@ -614,6 +657,9 @@ def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
     Raises :class:`UnsupportedFileError` for anything else. Big trajectories are indexed, not read
     whole (see :mod:`orcanvas.io.xyz_index`); ``progress(fraction)`` / ``cancel()`` follow that
     work, and :class:`~orcanvas.io.xyz_index.LoadCancelled` is raised when cancelled.
+
+    ``step`` (1-based) picks one calculation of an ORCA output that holds several (``$new_job``,
+    ``%compound``); the last one by default.  ``ValueError`` when there is no such calculation.
     """
     p = Path(path)
     if not p.is_file():
@@ -629,7 +675,7 @@ def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
             return _load_gaussian_document(p)
         if not _is_orca_output(p):
             raise UnsupportedFileError(f"{p.name} does not appear to be an ORCA or Gaussian output file.")
-        return _load_orca_output_document(p, progress, cancel)
+        return _load_orca_output_document(p, progress, cancel, step)
 
     if ext == ".hess":
         h = parse_hess(p)
@@ -702,7 +748,7 @@ def load_file(path: str | Path, *, progress=None, cancel=None) -> Document:
         if is_gaussian_file(p):
             return _load_gaussian_document(p)
         if _is_orca_output(p):
-            return _load_orca_output_document(p, progress, cancel)
+            return _load_orca_output_document(p, progress, cancel, step)
     except OSError:
         pass
     raise UnsupportedFileError(

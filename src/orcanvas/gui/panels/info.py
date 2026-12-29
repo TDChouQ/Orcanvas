@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -28,7 +29,7 @@ from PySide6.QtWidgets import (
 from orcanvas import orca_versions
 from orcanvas.core.units import HARTREE_TO_EV, convert_energy
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.strings_extra import translate_error, translate_note
+from orcanvas.gui.strings_extra import error_hint, translate_error, translate_note, unread_names
 from orcanvas.io.orca_types import CHARGE_SETS
 from orcanvas.io.registry import Document
 
@@ -57,11 +58,21 @@ def format_runtime(seconds: float) -> str:
     return f"{int(hrs)} h {int(mins)} m {sec:.0f} s"
 
 
+def format_partial_occupations(orbitals, spin: str = "alpha", most: int = 12) -> str:
+    """``5 (1.98), 6 (0.52) …``: ORCA's orbital numbers with their fractional occupations."""
+    occ = orbitals.occ_alpha if spin == "alpha" else orbitals.occ_beta
+    idx = orbitals.fractional_orbitals(spin)
+    items = [f"{k + orbitals.first_number} ({float(occ[k]):.3f})" for k in idx[:most]]
+    return ", ".join(items) + (f" … ({len(idx)})" if len(idx) > most else "")
+
+
 class InfoPanel(QWidget):
     """Read-only calculation summary and bidirectional atom selection table."""
 
     atoms_selected = Signal(list)  # list[int]
     status_message = Signal(str)
+    #: another calculation of an output that holds several was chosen (1-based)
+    step_requested = Signal(int)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -82,8 +93,22 @@ class InfoPanel(QWidget):
             "background-color: #dc2626; color: #ffffff; font-weight: bold; "
             "padding: 6px 10px; border-radius: 4px;"
         )
+        self.abnormal_banner.setWordWrap(True)
         self.abnormal_banner.setVisible(False)
         root.addWidget(self.abnormal_banner)
+
+        # which calculation of a multi-step output is shown (hidden for ordinary outputs)
+        self.step_row = QWidget()
+        step_layout = QHBoxLayout(self.step_row)
+        step_layout.setContentsMargins(0, 0, 0, 0)
+        step_layout.addWidget(QLabel(tr("info.step")))
+        self.combo_step = QComboBox()
+        self.combo_step.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.combo_step.setMinimumContentsLength(12)
+        self.combo_step.activated.connect(self._on_step_chosen)
+        step_layout.addWidget(self.combo_step, 1)
+        self.step_row.setVisible(False)
+        root.addWidget(self.step_row)
 
         splitter = QSplitter(Qt.Orientation.Vertical)
         root.addWidget(splitter, 1)
@@ -173,8 +198,25 @@ class InfoPanel(QWidget):
 
     def set_document(self, doc: Document | None) -> None:
         self._doc = doc
+        self._populate_steps()
         self._populate_summary()
         self._populate_atoms()
+
+    def _populate_steps(self) -> None:
+        res = self._doc.result if self._doc is not None else None
+        steps = res.steps if res is not None and self._doc.kind == "orca_out" else []
+        self.combo_step.clear()
+        for st in steps:
+            self.combo_step.addItem(tr("info.step_item", k=st.number, what=st.keywords or "?"), st.number)
+        self.step_row.setVisible(bool(steps))
+        if steps:
+            self.combo_step.setCurrentIndex(res.step - 1)
+            self.combo_step.setToolTip(tr("info.step_tip", n=len(steps)))
+
+    def _on_step_chosen(self, index: int) -> None:
+        k = self.combo_step.itemData(index)
+        if k is not None and self._doc is not None and k != self._doc.result.step:
+            self.step_requested.emit(int(k))
 
     def set_selected_atoms(self, indices: Sequence[int]) -> None:
         """Highlight rows corresponding to atom indices picked in the 3D viewer."""
@@ -248,7 +290,8 @@ class InfoPanel(QWidget):
         if res is not None and not res.terminated_normally:
             if res.errors:
                 reason = translate_error(res.errors[0].code, res.errors[0].detail)
-                self.abnormal_banner.setText(tr("info.banner_failed", reason=reason))
+                hint = error_hint(res.errors[0].code)
+                self.abnormal_banner.setText(tr("info.banner_failed", reason=reason) + (f"\n{hint}" if hint else ""))
             else:
                 self.abnormal_banner.setText(tr("info.banner_incomplete"))
             self.abnormal_banner.setVisible(True)
@@ -302,7 +345,13 @@ class InfoPanel(QWidget):
                 )
 
             orbs = res.orbitals
-            if orbs is not None:
+            if orbs is not None and orbs.fractional:
+                parts = [format_partial_occupations(orbs)] if orbs.fractional_orbitals() else []
+                if orbs.fractional_orbitals("beta"):
+                    parts.append(tr("info.partial_occ_beta", items=format_partial_occupations(orbs, "beta")))
+                self._add_summary_row("info.partial_occ", tr("info.partial_occ_value", items="; ".join(parts)),
+                                      plain_lines=plain_lines)
+            elif orbs is not None:
                 spin = "alpha"
                 h, l = orbs.homo_lumo(spin)
                 if h is not None and l is not None:
@@ -399,6 +448,10 @@ class InfoPanel(QWidget):
             if res.run_time_s is not None:
                 self._add_summary_row("info.runtime", format_runtime(res.run_time_s), plain_lines=plain_lines)
 
+            if res.unread:
+                self._add_summary_row("info.unread", tr("info.unread_value", items=unread_names(res.unread)),
+                                      plain_lines=plain_lines)
+
             if res.states_end:
                 term_txt = tr("info.status_normal") if res.terminated_normally else tr("info.status_abnormal")
                 self._add_summary_row(
@@ -411,7 +464,10 @@ class InfoPanel(QWidget):
         # Warnings & notes
         all_warnings: list[str] = []
         if res is not None and res.errors:
-            all_warnings.extend(f"{tr('info.errors_title')}: {translate_error(e.code, e.detail)}" for e in res.errors)
+            for e in res.errors:
+                hint = error_hint(e.code)
+                all_warnings.append(f"{tr('info.errors_title')}: {translate_error(e.code, e.detail)}"
+                                    + (f" → {hint}" if hint else ""))
         all_warnings.extend(translate_note(n.code, n.params) for n in doc.notes)
         if res is not None and res.warnings:
             all_warnings.extend(res.warnings)

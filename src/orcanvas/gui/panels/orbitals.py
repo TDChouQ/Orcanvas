@@ -450,7 +450,7 @@ class OrbitalsPanel(QWidget):
     def gbw_path(self) -> Path | None:
         if self._doc is None or self._doc.result is None:
             return None
-        g = self._doc.path.with_suffix(".gbw")
+        g = self._doc.sibling(".gbw")
         return g if g.is_file() else None
 
     def show_cube(self, cube: CubeData, label: str) -> None:
@@ -651,7 +651,8 @@ class OrbitalsPanel(QWidget):
         occ = orbitals.occ_alpha if spin == "alpha" else orbitals.occ_beta
         en = orbitals.energy_alpha if spin == "alpha" else orbitals.energy_beta
         homo, lumo = orbitals.homo_lumo(spin)
-        tags: dict[int, str] = {}
+        partial = orbitals.fractional_orbitals(spin)
+        tags: dict[int, str] = {k: tr("orb.partial") for k in partial}
         if homo is not None:
             tags[homo] = "HOMO"
             for d in range(1, 4):
@@ -671,10 +672,13 @@ class OrbitalsPanel(QWidget):
                     item.setData(Qt.ItemDataRole.UserRole, idx)
                 if idx in (homo, lumo):
                     item.setForeground(QColor("#1d4ed8") if idx == homo else QColor("#b91c1c"))
+                elif idx in partial:
+                    item.setForeground(QColor("#0f766e"))
                 self.table.setItem(r, c, item)
-        if homo is not None:
-            self.table.selectRow(homo)
-            self.table.scrollToItem(self.table.item(homo, 0), QAbstractItemView.ScrollHint.PositionAtCenter)
+        first = homo if homo is not None else partial[0] if partial else None
+        if first is not None:
+            self.table.selectRow(first)
+            self.table.scrollToItem(self.table.item(first, 0), QAbstractItemView.ScrollHint.PositionAtCenter)
 
     def _update_plot_button(self) -> None:
         wf = self._wavefunction
@@ -720,7 +724,7 @@ class OrbitalsPanel(QWidget):
         if self._doc is None or self._doc.result is None or self._doc.result.orbitals is None:
             return
         if gbw is None:
-            self.lbl_orb_status.setText(tr("orb.no_gbw", file=self._doc.path.with_suffix(".gbw").name))
+            self.lbl_orb_status.setText(tr("orb.no_gbw", file=self._doc.sibling(".gbw").name))
         elif not self._tool.path.strip():
             self.lbl_orb_status.setText(tr("orb.no_tool"))
         else:

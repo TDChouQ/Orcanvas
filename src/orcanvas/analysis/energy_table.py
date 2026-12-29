@@ -6,13 +6,13 @@ level + thermal correction from the frequency run" combination (no Qt).
 from __future__ import annotations
 
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
 
 import numpy as np
 
-from orcanvas.io.outputs import parse_output
+from orcanvas.io.outputs import parse_steps
 
 EH_TO = {"kcal/mol": 627.5094740631, "kJ/mol": 2625.4996394799, "eV": 27.211386245988, "Eh": 1.0}
 #: quantities that can be compared; "g_comb" = E(el) of this file + G correction of its frequency run
@@ -44,6 +44,13 @@ class EnergyRow:
     #: frequency run whose G correction this row borrows (for g_comb), if any
     thermo_from: Path | None = None
     thermo_g_corr: float | None = None
+    #: ... and its row: another file's, or another calculation of this file
+    thermo_row: "EnergyRow | None" = field(default=None, repr=False)
+    #: an output with several calculations ($new_job, %compound): which one this row is (the last),
+    #: how many there are, and the rows of the others (their frequencies can be borrowed)
+    step: int = 1
+    n_steps: int = 1
+    steps: "list[EnergyRow]" = field(default_factory=list, repr=False)
     geometry: np.ndarray | None = None
     symbols: tuple[str, ...] = ()
     #: what a thermochemistry recalculation needs (frequency runs only)
@@ -59,7 +66,16 @@ class EnergyRow:
 
     @property
     def label(self) -> str:
-        return self.path.name
+        """File name, with "[2/2]" when the row is one of several calculations of the file."""
+        return self.path.name + (f" [{self.step}/{self.n_steps}]" if self.n_steps > 1 else "")
+
+    @property
+    def thermo_label(self) -> str:
+        """Where a borrowed G correction comes from: file, calculation and method."""
+        t = self.thermo_row
+        if t is None:
+            return self.thermo_from.name if self.thermo_from is not None else ""
+        return t.label + (f", {t.method}" if t.method else "")
 
     @property
     def g_comb(self) -> float | None:
@@ -97,14 +113,22 @@ def _method(input_text: str) -> str:
 
 
 def read_row(path: str | Path) -> EnergyRow:
-    """One output → one row; a file that cannot be read gives a row with ``error`` set."""
+    """One output → one row; a file that cannot be read gives a row with ``error`` set.
+
+    An output with several calculations gives the row of its last one, with everything in it from
+    that calculation; the others are in ``row.steps``."""
     p = Path(path)
-    row = EnergyRow(p)
     try:
-        r = parse_output(p)
+        results = parse_steps(p)
     except Exception as exc:  # noqa: BLE001
-        row.error = str(exc)
-        return row
+        return EnergyRow(p, error=str(exc))
+    rows = [_row(p, r) for r in results]
+    rows[-1].steps = rows[:-1]
+    return rows[-1]
+
+
+def _row(p: Path, r) -> EnergyRow:
+    row = EnergyRow(p, step=r.step, n_steps=max(1, len(r.steps)))
     row.method = _method(r.input_text) if r.program == "ORCA" else " ".join(r.keywords).lstrip("# ")
     row.charge, row.multiplicity = r.charge, r.multiplicity
     row.terminated = r.terminated_normally
@@ -143,10 +167,12 @@ def _rmsd(a: np.ndarray, b: np.ndarray) -> float:
 def pair_thermo(rows: Sequence[EnergyRow]) -> None:
     """For each row without its own G correction, find a frequency run with the same atoms in
     the same order and the same structure (RMSD < 0.01 Å) — preferably in the same folder — and
-    borrow its G correction (the usual "high-level single point + low-level frequencies")."""
-    freq_rows = [r for r in rows if r.g_corr is not None and r.geometry is not None]
+    borrow its G correction (the usual "high-level single point + low-level frequencies").
+    Charge and multiplicity must be the same too.  Another calculation of the same file comes
+    first: ``$new_job`` and ``%compound`` run optimisation, frequencies and single point in one."""
+    freq_rows = [f for r in rows for f in (r, *r.steps) if f.g_corr is not None and f.geometry is not None]
     for r in rows:
-        r.thermo_from, r.thermo_g_corr = None, None
+        r.thermo_from, r.thermo_g_corr, r.thermo_row = None, None, None
         if r.g_corr is not None or r.e is None or r.geometry is None:
             continue
         best = None
@@ -155,11 +181,12 @@ def pair_thermo(rows: Sequence[EnergyRow]) -> None:
                 continue
             d = _rmsd(r.geometry, f.geometry)
             if d < SAME_GEOMETRY_RMSD:
-                key = (f.path.parent != r.path.parent, d)       # same folder first, then closest
+                # same file first, then same folder, then closest
+                key = (f.path != r.path, f.path.parent != r.path.parent, d)
                 if best is None or key < best[0]:
                     best = (key, f)
         if best is not None:
-            r.thermo_from, r.thermo_g_corr = best[1].path, best[1].g_corr
+            r.thermo_from, r.thermo_g_corr, r.thermo_row = best[1].path, best[1].g_corr, best[1]
 
 
 def apply_thermo(rows: Sequence[EnergyRow], options=None) -> int:
@@ -169,7 +196,7 @@ def apply_thermo(rows: Sequence[EnergyRow], options=None) -> int:
     from orcanvas.analysis import thermo
 
     n = 0
-    for r in rows:
+    for r in [f for row in rows for f in (row, *row.steps)]:
         if r.orca_thermo is None:
             r.orca_thermo = (r.zpe, r.h, r.g, r.g_corr, r.temperature_k)
         r.zpe, r.h, r.g, r.g_corr, r.temperature_k = r.orca_thermo
@@ -238,12 +265,11 @@ def thermo_temperatures(rows: Sequence[EnergyRow], quantity: str) -> list[float]
     more than one means the H / G values are not comparable (REVIEW_FABLE_4 S3)."""
     if quantity == "e":
         return []
-    by_path = {r.path: r for r in rows}
     temps = set()
     for r in rows:
         if r.value(quantity) is None:
             continue
-        src = r if r.g_corr is not None else by_path.get(r.thermo_from)
+        src = r if r.g_corr is not None else r.thermo_row
         if src is not None and src.temperature_k is not None:
             temps.add(round(float(src.temperature_k), 2))
     return sorted(temps) if len(temps) > 1 else []
@@ -256,7 +282,8 @@ def write_csv(path: str | Path, rows: Sequence[EnergyRow], quantity: str, refere
         w = csv.writer(fh)
         w.writerow(["file", "folder", "method", "charge", "multiplicity", "terminated", "n_imag", "lowest_freq_cm1",
                     "E_el_Eh", "ZPE_Eh", "H_Eh", "G_Eh", "G_corr_Eh", "G_comb_Eh", "G_corr_from", "T_K",
-                    f"d{quantity}_{unit.replace('/', '_per_')}", "reference", "thermo"])
+                    f"d{quantity}_{unit.replace('/', '_per_')}", "reference", "thermo",
+                    "calculation", "G_corr_calculation", "G_corr_method"])
         for i, (r, d) in enumerate(zip(rows, rel)):
             def f(v, fmt="{:.8f}"):
                 return "" if v is None else fmt.format(v)
@@ -264,4 +291,8 @@ def write_csv(path: str | Path, rows: Sequence[EnergyRow], quantity: str, refere
                         r.terminated, f(r.n_imag, "{}"), f(r.lowest_freq, "{:.2f}"), f(r.e), f(r.zpe), f(r.h),
                         f(r.g), f(r.g_corr), f(r.g_comb), r.thermo_from.name if r.thermo_from else "",
                         f(r.temperature_k, "{:.2f}"), f(d, "{:.3f}"), "yes" if i in reference else "",
-                        thermo_note if r.recomputed else ("ORCA" if r.g_corr is not None else "")])
+                        thermo_note if r.recomputed else ("ORCA" if r.g_corr is not None else ""),
+                        f"{r.step} of {r.n_steps}" if r.n_steps > 1 else "",
+                        f"{r.thermo_row.step} of {r.thermo_row.n_steps}"
+                        if r.thermo_row is not None and r.thermo_row.n_steps > 1 else "",
+                        r.thermo_row.method if r.thermo_row is not None else ""])

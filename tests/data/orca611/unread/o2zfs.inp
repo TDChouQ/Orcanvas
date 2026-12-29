@@ -1,0 +1,9 @@
+! B3LYP def2-SVP UNO
+%maxcore 1000
+%eprnmr
+ dtensor ssandso
+end
+* xyz 0 3
+O 0 0 0
+O 0 0 1.208
+*

@@ -255,7 +255,7 @@ class EnergyTableDialog(QDialog):
                 if c in ("e", "gcorr", "gcomb", "delta", "imag"):
                     it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 if c == "gcorr" and r.g_corr is None and r.thermo_from is not None:
-                    it.setToolTip(tr("etab.borrowed", file=str(r.thermo_from)))
+                    it.setToolTip(tr("etab.borrowed", file=r.thermo_label) + f"\n{r.thermo_from}")
                     it.setForeground(QBrush(QColor("#2563eb")))
                 if c == "gcorr" and r.recomputed:
                     it.setToolTip(tr("etab.recomputed_tip", desc=desc, orca=_fmt(r.orca_thermo[3])))
@@ -284,6 +284,8 @@ class EnergyTableDialog(QDialog):
                     f.setBold(True)
                     it.setFont(f)
                     it.setBackground(QBrush(QColor("#fef9c3")))
+                if c == "file" and r.n_steps > 1:
+                    it.setToolTip(tr("etab.step_tip", k=r.step, n=r.n_steps))
                 self.table.setItem(i, col, it)
         self.table.resizeColumnsToContents()
         hh = self.table.horizontalHeader()
@@ -318,6 +320,10 @@ class EnergyTableDialog(QDialog):
             text += "  " + tr("etab.sum", n=len(sel), v=f"{sum(vals):.8f}")
         if any(r.thermo_from is not None for r in self.rows):
             text += "<br>" + tr("etab.borrow_note")
+        inner = [r for r in self.rows if r.thermo_from is not None and r.thermo_from == r.path]
+        if inner:
+            text += "<br>" + "<br>".join(tr("etab.step_note", file=r.path.name, k=r.step, m=r.method or "?",
+                                            j=r.thermo_row.step, t=r.thermo_row.method or "?") for r in inner[:3])
         ref_methods = {self.rows[i].method for i in self.reference if self.rows[i].method}
         if ref_methods and any(r.method and r.method not in ref_methods for r in self.rows):
             text += "<br>" + tr("etab.mixed_methods")

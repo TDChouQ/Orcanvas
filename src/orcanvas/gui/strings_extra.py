@@ -37,6 +37,50 @@ EXTRA: dict[str, dict[str, str]] = {
         "info.col.natural_q": "NPA 电荷",
         "info.col.esp_q": "ESP 拟合电荷",
         # error codes from the parser
+        "info.step": "计算步骤",
+        "info.step_item": "{k}. {what}",
+        "info.step_tip": "这个输出里有 {n} 步计算。这里选哪一步，结构、能量、电荷、频率、轨道和光谱就都来自哪一步。",
+        "info.partial_occ": "部分占据的轨道",
+        "info.partial_occ_value": "{items}（多参考或分数占据计算，没有 HOMO、LUMO 和能隙）",
+        "info.partial_occ_beta": "β：{items}",
+        "info.unread": "还不能显示的结果",
+        "info.unread_value": "{items}。输出文件里有，请直接查看输出文件。",
+        "unread.chelpg": "CHELPG 电荷",
+        "unread.mbis": "MBIS 电荷",
+        "unread.epr_g": "EPR g 张量",
+        "unread.epr_a": "EPR 超精细耦合",
+        "unread.zfs": "零场分裂",
+        "unread.led": "局域能量分解（LED）",
+        "unread.sep": "、",
+        "spec.states": "激发态：",
+        "spec.states_tip": "输出里有几组激发态时选用哪一组。轨道页的 NTO 和差分密度按没有自旋–轨道耦合的那一组编号。",
+        "spec.states.plain": "不含自旋–轨道耦合",
+        "spec.states.soc": "含自旋–轨道耦合（SOC 修正后）",
+        "spec.states.named": "{kind}，{soc}",
+        "orb.partial": "部分占据",
+        "err.unknown_block": "ORCA 没有 %{detail} 这个输入块",
+        "err.unknown_option": "输入块里有 ORCA 不认识的内容（{detail}）",
+        "err.missing_end": "{detail} 块没有用 end 结束",
+        "err.block_order": "{detail} 块写在了坐标前面",
+        "err.bad_multiplicity": "多重度和电子数对不上（多重度 / 电子数 = {detail}）",
+        "err.file_missing": "找不到文件 {detail}",
+        "err.atoms_overlap": "两个原子的位置重合（第 {detail} 个原子，从 1 数起）",
+        "err.no_basis": "所选基组里没有 {detail} 元素",
+        "err.no_aux_basis": "缺少辅助基组（{detail}）",
+        "err.not_enough_memory": "内存不够",
+        "hint.unknown_block": "检查 % 后面的块名拼写，例如 %scf、%geom、%tddft。",
+        "hint.unknown_option": "检查这个选项的拼写，以及它是不是属于这个块。",
+        "hint.missing_end": "在这个块的最后单独加一行 end。",
+        "hint.block_order": "把这个块移到坐标（* xyz … *）后面。",
+        "hint.bad_multiplicity": "电子数是偶数时多重度要用奇数（1、3、5…），是奇数时用偶数（2、4…）；再检查电荷有没有写错。",
+        "hint.file_missing": "把这个文件放到输入文件所在的文件夹，或改正输入里的文件名。",
+        "hint.atoms_overlap": "打开起始结构，删掉重复的原子或改正坐标。",
+        "hint.no_basis": "换一个包含这个元素的基组（例如 def2-SVP），或用 %basis 给它单独指定基组。",
+        "hint.no_aux_basis": "在 ! 行加上与主基组配套的辅助基组（AuxC 用 def2-TZVP/C 这一类，AuxJ 用 def2/J），或加 AutoAux。",
+        "hint.not_enough_memory": "调大 %maxcore（每个核的内存，单位 MB），或减少并行核数。",
+        "hint.scf_not_converged": "先检查结构、电荷和多重度；都没错就在 ! 行加 SlowConv，或在 %scf 里调大 MaxIter。",
+        "hint.input_error": "检查 ! 行里这个词的拼写，重复的只留一个。",
+        "hint.opt_not_converged": "从最后的结构继续优化，或在 %geom 里调大 MaxIter。",
         "err.scf_not_converged": "SCF 未收敛",
         "err.input_error": "输入文件有错（关键词无法识别或重复）",
         "err.error_termination": "ORCA 在 {detail} 模块出错终止",
@@ -75,7 +119,11 @@ EXTRA: dict[str, dict[str, str]] = {
         "note.sibling_used": "已使用 {file} 中的{what}数据。",
         "note.xyz_truncated": "{file} 的最后一帧不完整，已跳过。",
         "note.vib_multiple_blocks": "输出里有 {n} 次频率计算，显示的是最后一次。",
-        "note.multi_job": "输出包含 {n} 个任务（$new_job），显示的是最后一个任务的结果。",
+        "note.multi_job": "输出里有 {n} 步计算，现在显示的全部结果都来自第 {k} 步（{what}）。可以在信息页最上面换一步。",
+        "note.soc_states": "输出里还有自旋–轨道耦合修正后的光谱（{n} 个态）；默认显示的是没有修正的，可以在光谱页切换。",
+        "note.states_from": "默认显示的激发态来自 {kind}；输出里还有 {others} 的，可以在光谱页切换。",
+        "note.fractional_occupations": "有轨道只占据了一部分（多参考或分数占据计算），所以不给 HOMO、LUMO 和能隙。",
+        "note.unread_results": "输出里还有 Orcanvas 目前不能显示的结果：{items}。请直接查看输出文件。",
         "note.inp_note": "{text}",
         "note.reason.different atoms": "原子不同",
         "note.reason.energies differ": "能量对不上",
@@ -136,6 +184,50 @@ EXTRA: dict[str, dict[str, str]] = {
         "info.col.hirshfeld_q": "Hirshfeld q",
         "info.col.natural_q": "Natural q (NPA)",
         "info.col.esp_q": "ESP-fitted q",
+        "info.step": "Calculation",
+        "info.step_item": "{k}. {what}",
+        "info.step_tip": "This output holds {n} calculations. The structure, energy, charge, frequencies, orbitals and spectra shown all come from the one chosen here.",
+        "info.partial_occ": "Partly occupied orbitals",
+        "info.partial_occ_value": "{items} (multi-reference or fractional occupations: there is no HOMO, LUMO or gap)",
+        "info.partial_occ_beta": "β: {items}",
+        "info.unread": "Not shown yet",
+        "info.unread_value": "{items}. The output has them: read them in the output file.",
+        "unread.chelpg": "CHELPG charges",
+        "unread.mbis": "MBIS charges",
+        "unread.epr_g": "EPR g-tensor",
+        "unread.epr_a": "EPR hyperfine couplings",
+        "unread.zfs": "zero-field splitting",
+        "unread.led": "local energy decomposition (LED)",
+        "unread.sep": ", ",
+        "spec.states": "States:",
+        "spec.states_tip": "Which set of excited states to plot when the output has several. NTOs and difference densities on the Orbitals page are numbered by the set without spin–orbit coupling.",
+        "spec.states.plain": "without spin–orbit coupling",
+        "spec.states.soc": "with spin–orbit coupling (SOC corrected)",
+        "spec.states.named": "{kind}, {soc}",
+        "orb.partial": "partly occ.",
+        "err.unknown_block": "ORCA has no input block called %{detail}",
+        "err.unknown_option": "ORCA does not know something in an input block ({detail})",
+        "err.missing_end": "The {detail} block is not closed with \"end\"",
+        "err.block_order": "The {detail} block comes before the coordinates",
+        "err.bad_multiplicity": "The multiplicity does not fit the number of electrons (multiplicity / electrons = {detail})",
+        "err.file_missing": "File not found: {detail}",
+        "err.atoms_overlap": "Two atoms are at the same place (atoms {detail}, counted from 1)",
+        "err.no_basis": "The basis set chosen does not cover {detail}",
+        "err.no_aux_basis": "An auxiliary basis set is missing ({detail})",
+        "err.not_enough_memory": "Not enough memory",
+        "hint.unknown_block": "Check the spelling of the block name after %, for example %scf, %geom, %tddft.",
+        "hint.unknown_option": "Check the spelling of this option and whether it belongs to this block.",
+        "hint.missing_end": "Add a line \"end\" after the last line of this block.",
+        "hint.block_order": "Move this block below the coordinates (* xyz … *).",
+        "hint.bad_multiplicity": "With an even number of electrons the multiplicity is odd (1, 3, 5 …), with an odd number it is even (2, 4 …); check the charge too.",
+        "hint.file_missing": "Put this file into the folder of the input file, or correct its name in the input.",
+        "hint.atoms_overlap": "Open the starting structure and delete the duplicate atom or correct its coordinates.",
+        "hint.no_basis": "Choose a basis set that covers this element (such as def2-SVP), or give it its own basis set in %basis.",
+        "hint.no_aux_basis": "Add the auxiliary basis that goes with the main one to the ! line (AuxC: def2-TZVP/C and the like; AuxJ: def2/J), or add AutoAux.",
+        "hint.not_enough_memory": "Raise %maxcore (memory per core in MB) or use fewer cores.",
+        "hint.scf_not_converged": "Check the structure, charge and multiplicity first; if they are right, add SlowConv to the ! line or raise MaxIter in %scf.",
+        "hint.input_error": "Check the spelling of this word on the ! line; if it is there twice, keep one.",
+        "hint.opt_not_converged": "Continue from the last structure, or raise MaxIter in %geom.",
         "err.scf_not_converged": "SCF did not converge",
         "err.input_error": "Input error (unrecognised or duplicated keyword)",
         "err.error_termination": "ORCA stopped with an error in {detail}",
@@ -173,7 +265,11 @@ EXTRA: dict[str, dict[str, str]] = {
         "note.sibling_used": "Using {what} data from {file}.",
         "note.xyz_truncated": "The last frame of {file} is incomplete and was skipped.",
         "note.vib_multiple_blocks": "{n} frequency calculations found; showing the last one.",
-        "note.multi_job": "The output contains {n} jobs ($new_job); results are from the last job.",
+        "note.multi_job": "The output holds {n} calculations; everything shown is from number {k} ({what}). Choose another one at the top of the Info page.",
+        "note.soc_states": "The output also has the spin–orbit corrected spectrum ({n} states); the uncorrected one is shown first, switch on the Spectra page.",
+        "note.states_from": "The excited states shown first are the {kind} ones; the output also has those of {others}, switch on the Spectra page.",
+        "note.fractional_occupations": "Some orbitals are partly occupied (multi-reference or fractional occupations), so no HOMO, LUMO or gap is given.",
+        "note.unread_results": "The output also has results Orcanvas cannot show yet: {items}. Read them in the output file.",
         "note.inp_note": "{text}",
         "note.reason.different atoms": "different atoms",
         "note.reason.energies differ": "energies differ",
@@ -218,6 +314,8 @@ def translate_note(code: str, params: dict) -> str:
     from orcanvas.gui.i18n import tr
 
     p = dict(params)
+    if "keys" in p:
+        p["items"] = unread_names(p.pop("keys"))
     if "reason" in p:
         p["reason"] = _tr_or(f"note.reason.{p['reason']}", str(p["reason"]))
     if "what" in p:
@@ -225,11 +323,25 @@ def translate_note(code: str, params: dict) -> str:
     return tr(f"note.{code}", **p)
 
 
+def unread_names(keys) -> str:
+    """The results an output has but Orcanvas does not show yet, as one text."""
+    from orcanvas.gui.i18n import tr
+
+    return tr("unread.sep").join(tr(f"unread.{k}") for k in keys)
+
+
+def error_hint(code: str) -> str:
+    """One sentence on what to do about an error; "" when there is nothing useful to say."""
+    return _tr_or(f"hint.{code}", "")
+
+
 def translate_error(code: str, detail: str) -> str:
     """Translate an :class:`orcanvas.io.orca_types.ErrorInfo`; ORCA's own text is appended where useful."""
     from orcanvas.gui.i18n import get_language, tr
 
     text = tr(f"err.{code}", detail=detail)
+    if code == "input_error":                      # the word itself is enough
+        detail = detail.replace("UNRECOGNIZED OR DUPLICATED KEYWORD(S) IN SIMPLE INPUT LINE", "").strip()
     if code in ("orca_error", "input_error", "gaussian_error") and detail:
         sep = "：" if get_language() == "zh_CN" else ": "
         text = f"{text}{sep}{detail}"

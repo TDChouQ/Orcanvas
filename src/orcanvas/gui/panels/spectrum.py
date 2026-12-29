@@ -97,6 +97,7 @@ class SpectrumPanel(QWidget):
         self._doc: Document | None = None
         self._vibrations: Vibrations | None = None
         self._excited_states: list[ExcitedState] = []
+        self._state_sets: dict[str, list[ExcitedState]] = {}
         self._current_source: str = "ir"  # one of VIB_SOURCES, ELEC_SOURCES or "nmr"
 
         # Cached last computed curve & sticks for CSV export and click/hover hit-testing
@@ -117,6 +118,17 @@ class SpectrumPanel(QWidget):
         self.combo_source.currentIndexChanged.connect(self._on_source_changed)
         type_row.addWidget(self.combo_source, 1)
         outer.addLayout(type_row)
+        # which excited states: with / without spin-orbit coupling, CASSCF / NEVPT2
+        self.states_row = QWidget()
+        states_layout = QHBoxLayout(self.states_row)
+        states_layout.setContentsMargins(0, 0, 0, 0)
+        states_layout.addWidget(QLabel(tr("spec.states")))
+        self.combo_states = QComboBox()
+        self.combo_states.setToolTip(tr("spec.states_tip"))
+        self.combo_states.currentIndexChanged.connect(self._on_states_changed)
+        states_layout.addWidget(self.combo_states, 1)
+        self.states_row.setVisible(False)
+        outer.addWidget(self.states_row)
         # page 0: IR / UV-Vis; page 1: NMR
         self.stack = QStackedWidget()
         outer.addWidget(self.stack, 1)
@@ -265,7 +277,32 @@ class SpectrumPanel(QWidget):
         self._doc = doc
         self._vibrations = doc.vibrations if doc is not None else None
         self._excited_states = list(doc.excited_states) if doc is not None else []
+        self._fill_states()
+        self._fill_sources()
 
+    def _fill_states(self) -> None:
+        res = self._doc.result if self._doc is not None else None
+        self._state_sets = dict(res.state_sets) if res is not None else {}
+        self.combo_states.blockSignals(True)
+        self.combo_states.clear()
+        for key in self._state_sets:
+            kind, _, soc = key.partition("+")
+            text = tr("spec.states.soc" if soc else "spec.states.plain")
+            self.combo_states.addItem(tr("spec.states.named", kind=kind, soc=text) if kind else text, key)
+        if self._state_sets:
+            k = self.combo_states.findData(res.states_kind)
+            self.combo_states.setCurrentIndex(max(k, 0))
+            self._excited_states = list(self._state_sets[self.combo_states.currentData()])
+        self.combo_states.blockSignals(False)
+
+    def _on_states_changed(self, _index: int) -> None:
+        self._excited_states = list(self._state_sets.get(self.combo_states.currentData(), []))
+        keep = self._current_source
+        self._fill_sources()                       # a CD spectrum may exist for one set only
+        self.set_source(keep if self.combo_source.findData(keep) >= 0 else "uvvis")
+
+    def _fill_sources(self) -> None:
+        doc = self._doc
         self.combo_source.blockSignals(True)
         self.combo_source.clear()
         vib = self._vibrations
@@ -291,6 +328,7 @@ class SpectrumPanel(QWidget):
             self.combo_source.setCurrentIndex(0)
             self._apply_source_defaults(str(self.combo_source.currentData()))
         else:
+            self.states_row.setVisible(False)
             self._replot()
 
     def set_source(self, source: str) -> None:
@@ -308,6 +346,8 @@ class SpectrumPanel(QWidget):
     def _apply_source_defaults(self, source: str) -> None:
         self._current_source = source
         self.stack.setCurrentIndex(1 if source == "nmr" else 0)
+        # shown when there is a choice, or when the one set needs a name (CASSCF, SOC)
+        self.states_row.setVisible(source in ELEC_SOURCES and any(self._state_sets))
         if source == "nmr":
             return
         is_ir = source in VIB_SOURCES
@@ -735,6 +775,10 @@ class SpectrumPanel(QWidget):
                 axis = str(self.combo_xunit.currentData() or "nm")
                 ecd = src == "ecd"
                 name = "ECD" if ecd else "UV-Vis"
+                if any(self._state_sets):
+                    kind, _, soc = str(self.combo_states.currentData() or "").partition("+")
+                    name += f", {kind}" if kind else ""
+                    name += ", with spin-orbit coupling" if soc else ", without spin-orbit coupling"
                 writer.writerow([f"# Curve ({name}, x={axis})"])
                 writer.writerow([f"x_{axis}", "delta_epsilon_L_mol-1_cm-1" if ecd else "epsilon_L_mol-1_cm-1"])
                 for xv, yv in zip(self._last_x, self._last_y):

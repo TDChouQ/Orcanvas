@@ -29,6 +29,10 @@ Error (exit `1` for runtime/file/validation/calculation errors; exit `2` for bad
 - **Orbital numbers** match the writing program (`first_number + index`: 0-based for ORCA, 1-based for Gaussian).
 - **Units in key names**: `_eh` (Hartree), `_ev` (eV), `_cm1` (cm^-1), `_angstrom` (Å), `_deg` (°), `_debye` (D), `_km_mol` (km/mol), `_nm` (nm), `_ppm` (ppm), `_hz` (Hz), `_fs` (fs), `_s` (s), `_k` (K), `_atm` (atm).
 - **Non-finite floats** (`NaN`, `Infinity`) serialize as `null`; stray library stdout is redirected to stderr.
+- **Several calculations in one output** (`$new_job`, `%compound`): every result belongs to one of them, the last by default. `info` lists them in `steps`; `--step N` (1-based) picks another. `thermo` without `--step` uses the last one that has frequencies and says so in `notes`.
+- **Several sets of excited states**: `info` lists them in `state_sets`; the set without spin-orbit coupling is the default, `--states soc` is the corrected one, `--states casscf` or `nevpt2` picks the method.
+- **Partly occupied orbitals** (CASSCF, smearing): `homo_number`, `lumo_number` and `gap_ev` are `null`; the orbitals are in `partly_occupied`.
+- **`not_read`** in `info` names results that are in the output but not read by Orcanvas (`chelpg`, `mbis`, `epr_g`, `epr_a`, `zfs`, `led`).
 - **Overwrite safety**: writing commands refuse existing targets (`file_exists`) unless `--force`, and never overwrite their own input files even with `--force`. Written paths are listed in `data.files` as absolute strings. Missing parent directories return `no_folder`.
 - **Settings**: `orca`, `run`, `image` and `cube` (for a `.gbw`) use the ORCA paths set in the Orcanvas window and never change them (`ORCANVAS_CONFIG_DIR` names another settings folder).
 - **Negative option values** that are not numbers need an equals sign: `--view=-x`.
@@ -46,20 +50,20 @@ Error (exit `1` for runtime/file/validation/calculation errors; exit `2` for bad
 | Command | Purpose | Key options |
 | --- | --- | --- |
 | `commands` | JSON schema of all commands and conventions | `--pretty` |
-| `info FILE` | Overview, termination, errors, energies, orbitals, `available` sections | |
-| `data FILE SECTION...` | Extract sections (`structure`, `energies`, `optimization`, `frequencies`, `orbitals`, `charges`, `excited_states`, `thermo`, `nmr`, `scan`, `path`, `md`, `ensemble`, `nbo`, `geometry`, `input`, or `all`) | `--frame`, `--modes`, `--window`, `--min-e2`, `--measure` |
-| `convert [FILE] OUT` | Convert structure (or `--smiles`) to `.xyz`, `.mol`, `.sdf`, `.pdb`, `.gjf`, `.cif`, `.vasp`/`POSCAR` | `--smiles`, `--frame`, `--all`, `--force` |
-| `thermo FILE...` | Recompute thermochemistry for other conditions | `--temperature`, `--pressure`, `--scale`, `--no-qrrho-entropy`, `--qrrho-enthalpy`, `--omega0`, `--alpha`, `--raise-low`, `--concentration`, `--symmetry-number` |
+| `info FILE` | Overview, termination, errors, energies, orbitals, `available` sections | `--step` |
+| `data FILE SECTION...` | Extract sections (`structure`, `energies`, `optimization`, `frequencies`, `orbitals`, `charges`, `excited_states`, `thermo`, `nmr`, `scan`, `path`, `md`, `ensemble`, `nbo`, `geometry`, `input`, or `all`) | `--step`, `--states`, `--frame`, `--modes`, `--window`, `--min-e2`, `--measure` |
+| `convert [FILE] OUT` | Convert structure (or `--smiles`) to `.xyz`, `.mol`, `.sdf`, `.pdb`, `.gjf`, `.cif`, `.vasp`/`POSCAR` | `--smiles`, `--step`, `--frame`, `--all`, `--force` |
+| `thermo FILE...` | Recompute thermochemistry for other conditions | `--step`, `--temperature`, `--pressure`, `--scale`, `--no-qrrho-entropy`, `--qrrho-enthalpy`, `--omega0`, `--alpha`, `--raise-low`, `--concentration`, `--symmetry-number` |
 | `energies FILE...` | Compare energies of several outputs | `--quantity e\|h\|g\|g_comb`, `--reference 0[,1]`, `--unit`, `--csv`, `--force` |
-| `spectrum FILE` | Broadened curve and sticks (`ir`, `raman`, `uvvis`, `ecd`, `vcd`); inline curve capped at 501 points | `--kind`, `--fwhm`, `--shape`, `--scale`, `--xmin`, `--xmax`, `--points`, `--axis`, `--raman-type`, `--laser-nm`, `--gauge`, `--out` (`.csv`/`.png`), `--force` |
-| `cube FILE` | Generate orbital or density `.cube` (`.molden`/`.fchk`/`.log`, or ORCA `.out` + `.gbw`) | `--what homo\|lumo\|N\|eldens\|spindens`, `--out`, `--spin`, `--grid`, `--force` |
+| `spectrum FILE` | Broadened curve and sticks (`ir`, `raman`, `uvvis`, `ecd`, `vcd`); inline curve capped at 501 points | `--kind`, `--step`, `--states`, `--fwhm`, `--shape`, `--scale`, `--xmin`, `--xmax`, `--points`, `--axis`, `--raman-type`, `--laser-nm`, `--gauge`, `--out` (`.csv`/`.png`), `--force` |
+| `cube FILE` | Generate orbital or density `.cube` (`.molden`/`.fchk`/`.log`, or ORCA `.out` + `.gbw`) | `--what homo\|lumo\|N\|eldens\|spindens`, `--out`, `--step`, `--spin`, `--grid`, `--force` |
 | `input [FILE]` | Build and validate an ORCA input (from file or `--smiles`) | `--out`, `--smiles`, `--task`, `--method`, `--basis`, `--dispersion`, `--solvation`, `--solvent`, `--charge`, `--multiplicity`, `--nprocs`, `--maxcore`, `--scf`, `--grid`, `--opt-convergence`, `--nroots`, `--triplets`, `--constraint`, `--scan`, `--keywords`, `--block`, `--neb-product`, `--orca-version 6\|7`, `--spec`, `--force` |
 | `check INPUT.inp` | Parse and validate an existing `.inp` (`ok: true`, `data.valid` flags errors) | `--orca-version 6\|7` |
 | `orca` | List configured ORCA installations (read-only) | `--test` |
 | `run INPUT.inp` | Run ORCA, wait, follow linked `_sp.inp` when converged; stderr progress every 30 s | `--orca NAME\|ID`, `--timeout`, `--overwrite`, `--no-followup` |
 | `status OUTPUT.out` | Read-only check of a running or finished output | `--lines` |
 | `methods FILE...` | Methods paragraph and formatted references (ORCA outputs only) | `--lang en\|zh\|both`, `--scope concise\|standard\|full` |
-| `image [FILE] OUT.png` | Picture (`.png`, `.tif`) of the structure, a surface (`--plot homo\|lumo\|N\|eldens\|spindens\|esp`) or a vibration (`--mode N`); nothing opens on screen | `--smiles`, `--frame`, `--plot`, `--mode`, `--size WxH`, `--background`, `--style`, `--labels`, `--view`, `--window`, `--lang`, `--force` |
+| `image [FILE] OUT.png` | Picture (`.png`, `.tif`) of the structure, a surface (`--plot homo\|lumo\|N\|eldens\|spindens\|esp`) or a vibration (`--mode N`); nothing opens on screen | `--smiles`, `--step`, `--frame`, `--plot`, `--mode`, `--size WxH`, `--background`, `--style`, `--labels`, `--view`, `--window`, `--lang`, `--force` |
 
 ## Examples
 

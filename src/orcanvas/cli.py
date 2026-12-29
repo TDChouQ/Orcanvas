@@ -28,7 +28,7 @@ from typing import Any, Callable, Sequence
 import numpy as np
 
 from orcanvas import __version__
-from orcanvas.io.orca_types import CHARGE_SETS
+from orcanvas.io.orca_types import CHARGE_SETS, FATAL_ERRORS
 from orcanvas.io.registry import Document, UnsupportedFileError, load_file
 
 #: All supported ``data`` section names.
@@ -201,11 +201,39 @@ def _ensure_en_i18n() -> None:
     set_language("en")
 
 
-def _load_doc(path: str | Path) -> Document:
+def _load_doc(path: str | Path, step: int | None = None) -> Document:
+    """``step`` (1-based): one calculation of an output with several; the last by default."""
     p = Path(path)
     if not p.is_file():
         raise _CliError("file_not_found", f"File not found: {p.absolute()}")
-    return load_file(p)
+    if step is None:
+        return load_file(p)
+    doc = load_file(p)
+    n = len(doc.result.steps) if doc.result is not None else 0
+    if not 1 <= step <= max(n, 1):
+        raise _CliError("bad_step", f"{p.name} holds {max(n, 1)} calculation(s); there is no --step {step}.")
+    return load_file(p, step=step) if n and step != doc.result.step else doc
+
+
+def _state_set(doc: Document, name: str | None) -> tuple[str, list, list[str]]:
+    """``(name, states, names of the other sets)``: one set of excited states of the output.
+    Names: ``plain`` or ``soc`` (spin-orbit corrected), ``casscf``, ``nevpt2``, ``casscf+soc`` …"""
+    sets = doc.result.state_sets if doc.result is not None else {}
+    names = {(key.lower().lstrip("+") or "plain"): key for key in sets}
+    current = next((n for n, key in names.items() if key == doc.result.states_kind), "plain") if sets else "plain"
+    if name is None or name.lower() == current:
+        return current, list(doc.excited_states), [n for n in names if n != current]
+    wanted = name.lower()
+    if wanted == "soc" and wanted not in names:
+        wanted = f"{current}+soc"
+    if wanted not in names:
+        raise _CliError("no_state_set", f"No {name!r} states in {doc.path.name}; it has: "
+                                        f"{', '.join(names) or ('plain' if doc.excited_states else 'none')}.")
+    return wanted, list(sets[names[wanted]]), [n for n in names if n != wanted]
+
+
+def _states_note(name: str, others: list[str]) -> list[str]:
+    return [f"States shown: {name}; the output also has {', '.join(others)} (--states)."] if others else []
 
 
 def _select_frame(doc: Document, frame_idx: int | None):
@@ -309,6 +337,14 @@ def _orbital_summary(res) -> dict[str, Any]:
             homos.append((float(energy[h]), h, spin))
         if l is not None:
             lumos.append((float(energy[l]), l, spin))
+    for spin in ("alpha", "beta"):
+        partial = orbs.fractional_orbitals(spin)
+        if partial:                               # no HOMO/LUMO then
+            occ = orbs.occ_alpha if spin == "alpha" else orbs.occ_beta
+            out.setdefault("partly_occupied", []).extend(
+                {"number": orbs.first_number + k, "occupation": float(occ[k]), "spin": spin} for k in partial)
+    if orbs.fractional:
+        return out
     for name, best in (("homo", max(homos, key=lambda t: t[0], default=None)),
                        ("lumo", min(lumos, key=lambda t: t[0], default=None))):
         if best is not None:
@@ -403,6 +439,11 @@ def _build_info(doc: Document) -> dict[str, Any]:
         **orb,
         "dipole_debye": res.dipole_debye if res is not None else None,
         "keywords": list(res.keywords) if res is not None else [],
+        "step": res.step if res is not None and res.steps else None,
+        "steps": [dataclasses.asdict(s) for s in res.steps] if res is not None else [],
+        "state_sets": {(k.lower().lstrip("+") or "plain"): len(v) for k, v in res.state_sets.items()}
+        if res is not None else {},
+        "not_read": list(res.unread) if res is not None else [],
         "run_time_s": res.run_time_s if res is not None else None,
         "available": _available_sections(doc),
     }
@@ -435,6 +476,9 @@ def _orbital_window_entries(occ: np.ndarray, en: np.ndarray, first_number: int, 
         indices = range(n)
     else:
         homo, lumo = OrbitalSet._homo_lumo(occ)
+        partial = OrbitalSet._fractional(occ)
+        if partial:
+            homo, lumo = partial[0], partial[-1]
         if homo is None and lumo is None:
             return []
         lo_anchor = homo if homo is not None else 0
@@ -461,6 +505,7 @@ def _extract_section(
     with_modes: bool,
     window: int,
     min_e2: float,
+    states: str | None = None,
 ) -> tuple[Any, str | None]:
     res = doc.result
     if section == "structure":
@@ -529,6 +574,7 @@ def _extract_section(
             "first_number": orbs.first_number,
             "restricted": orbs.restricted,
             "gap_ev": orbs.gap_ev(),
+            "fractional_occupations": orbs.fractional,
             "alpha": {
                 "homo_number": (orbs.first_number + ha) if ha is not None else None,
                 "lumo_number": (orbs.first_number + la) if la is not None else None,
@@ -576,7 +622,7 @@ def _extract_section(
                 "rotatory_strength_1e40_cgs": st.rotatory_strength,
                 "rotatory_velocity_1e40_cgs": st.rotatory_velocity,
             }
-            for i, st in enumerate(doc.excited_states)
+            for i, st in enumerate(_state_set(doc, states)[1])
         ], None
 
     if section == "thermo":
@@ -895,12 +941,12 @@ def _cmd_commands(args: argparse.Namespace, registry: dict[str, tuple[str, _Pars
 
 
 def _cmd_info(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
-    doc = _load_doc(args.file)
+    doc = _load_doc(args.file, args.step)
     return _build_info(doc), doc.messages
 
 
 def _cmd_data(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
-    doc = _load_doc(args.file)
+    doc = _load_doc(args.file, args.step)
     requested = list(DATA_SECTIONS) if "all" in args.sections else args.sections
     unknown = [s for s in requested if s not in DATA_SECTIONS]
     if unknown:
@@ -915,7 +961,11 @@ def _cmd_data(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
             with_modes=args.modes,
             window=args.window,
             min_e2=args.min_e2,
+            states=args.states,
         )
+        if sec == "excited_states" and val is not None:
+            name, _states, others = _state_set(doc, args.states)
+            notes += _states_note(name, others)
         data[sec] = val
         if note is not None:
             notes.append(f"{sec}: {note}")
@@ -947,7 +997,7 @@ def _cmd_convert(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
     else:
         src = Path(args.file)
         inputs.append(src)
-        doc = _load_doc(src)
+        doc = _load_doc(src, args.step)
         notes = list(doc.messages)
         if args.all:
             if not doc.frames:
@@ -1008,8 +1058,15 @@ def _cmd_thermo(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
     results: list[dict[str, Any]] = []
     notes: list[str] = []
     for raw in args.files:
-        doc = _load_doc(raw)
+        doc = _load_doc(raw, args.step)
         res = doc.result
+        if args.step is None and res is not None and res.vibrations is None:
+            k = next((s.number for s in reversed(res.steps) if s.has_frequencies), None)
+            if k is not None:                       # e.g. Opt Freq, then a single point
+                doc = _load_doc(raw, k)
+                res = doc.result
+                notes.append(f"{doc.path.name}: thermochemistry is that of calculation {k} of {len(res.steps)} "
+                             f"({res.steps[k - 1].keywords}); electronic energy from the same calculation.")
         if res is None:
             results.append({"file": str(doc.path.absolute()), "recomputed": None, "program": None})
             notes.append(f"{doc.path.name}: no calculation result with frequencies.")
@@ -1087,6 +1144,11 @@ def _cmd_energies(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
             notes.append(f"{r.path.name}: {r.error}")
         elif not r.terminated:
             notes.append(f"{r.path.name}: did not terminate normally.")
+    for r in rows:
+        if r.n_steps > 1:
+            notes.append(f"{r.path.name}: holds {r.n_steps} calculations; the row is number {r.step} ({r.method}).")
+        if r.thermo_row is not None:
+            notes.append(f"{r.label}: G correction from {r.thermo_label} (same structure, charge and multiplicity).")
     methods = sorted({r.method for r in rows if r.method})
     if len(methods) > 1:
         notes.append(f"Different methods in table: {', '.join(methods)}.")
@@ -1117,6 +1179,10 @@ def _cmd_energies(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
             "g_corr_eh": r.g_corr,
             "g_comb_eh": r.g_comb,
             "thermo_from": str(r.thermo_from.absolute()) if r.thermo_from is not None else None,
+            "thermo_from_step": r.thermo_row.step if r.thermo_row is not None and r.thermo_row.n_steps > 1 else None,
+            "thermo_from_method": r.thermo_row.method if r.thermo_row is not None else None,
+            "step": r.step if r.n_steps > 1 else None,
+            "n_steps": r.n_steps,
             "temperature_k": r.temperature_k,
             unit_key: d,
             "reference": i in ref,
@@ -1210,8 +1276,9 @@ def _cmd_spectrum(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
     from orcanvas.core.units import ev_to_cm1, ev_to_nm
 
     src = Path(args.file)
-    doc = _load_doc(src)
+    doc = _load_doc(src, args.step)
     kind = args.kind
+    state_set = None
     out_paths = [Path(p) for p in (args.out or [])]
     for op in out_paths:
         if op.suffix.lower() not in (".csv", ".png"):
@@ -1272,9 +1339,10 @@ def _cmd_spectrum(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
         stick_y = np.asarray(sy_list, dtype=np.float64)
         axis_used = "cm-1"
     else:
-        states = doc.excited_states
+        state_set, states, others = _state_set(doc, args.states)
         if not states:
             raise _CliError("no_spectrum_data", f"No excited states in {src.name}.")
+        notes += _states_note(state_set, others)
         energies = np.array([s.energy_ev for s in states], dtype=np.float64)
         axis_used = args.axis or "nm"
         if kind == "ecd":
@@ -1337,6 +1405,8 @@ def _cmd_spectrum(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
         "fwhm": fwhm,
         "shape": shape,
         "scale": args.scale if kind in ("ir", "raman", "vcd") else None,
+        "states": state_set,
+        "spin_orbit_coupling": state_set.endswith("soc") if state_set is not None else None,
         "sticks": sticks,
     }
     if out_paths:
@@ -1381,6 +1451,10 @@ def _resolve_orbital_target(what: str, spin: str, doc: Document) -> tuple[str, i
             raise _CliError("no_orbitals", f"No orbital table in {doc.path.name} to resolve {low}.")
         h, l = orbs.homo_lumo(spin)
         idx = h if low == "homo" else l
+        if idx is None and orbs.fractional_orbitals(spin):
+            nums = ", ".join(str(orbs.first_number + k) for k in orbs.fractional_orbitals(spin))
+            raise _CliError("no_orbitals", f"{doc.path.name} has partly occupied orbitals ({nums}), so there is no "
+                                           f"{low}; give an orbital number.")
         if idx is None:
             raise _CliError("no_orbitals", f"No {low} ({spin}) orbital found in {doc.path.name}.")
         return "mo", idx, orbs.first_number + idx
@@ -1404,7 +1478,7 @@ def _cmd_cube(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
     if args.grid < 2:
         raise _UsageError("--grid must be at least 2.")
 
-    doc = _load_doc(src)
+    doc = _load_doc(src, args.step)
     kind, orb_idx, shown_num = _resolve_orbital_target(args.what, args.spin, doc)
     notes = list(doc.messages)
 
@@ -1417,7 +1491,8 @@ def _cmd_cube(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
             cube = wf.density_cube(kind, points=args.grid)
         write_cube(out, cube)
     else:
-        gbw = src.with_suffix(".gbw")
+        gbw = doc.sibling(".gbw")
+        _check_write_targets([out], [gbw], force=True)
         if doc.kind != "orca_out" or not gbw.is_file():
             raise _CliError("no_wavefunction", f"No wavefunction in {src.name} and no {gbw.name} beside it.")
         from orcanvas.gui.paths import default_settings_path
@@ -1914,7 +1989,7 @@ def _cmd_status(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
         for marker in ("ORCA finished by error termination", "Error termination", "aborting the run")
     )
     terminated = bool(res.terminated_normally) if (res is not None and res.states_end) else None
-    finished = bool(terminated is True or error_ended or (res is not None and any(e.code in ("error_termination", "input_error", "orca_error", "xtb_missing") for e in res.errors)))
+    finished = bool(terminated is True or error_ended or (res is not None and any(e.code in FATAL_ERRORS for e in res.errors)))
     last_conv = _opt_cycle_dict(res.opt_cycles[-1]) if (res is not None and res.opt_cycles) else None
     return {
         "file": str(p.absolute()),
@@ -2002,6 +2077,7 @@ def _cmd_image(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
             labels=args.labels,
             view=args.view,
             window=args.window,
+            step=args.step,
             lang={"zh": "zh_CN"}.get(args.lang, args.lang),
         )
     except cli_image.ImageError as exc:
@@ -2039,11 +2115,18 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     # 2. info
     p = add_cmd("info", "Summary overview of a calculation or structure file.")
     p.add_argument("file", help="Path to the input/output file.")
+    step_help = ("Which calculation of an output with several ($new_job, %%compound; 1-based, default the last). "
+                 "'info' lists them.")
+    states_help = ("Which excited states: plain, soc (spin-orbit corrected), casscf, nevpt2, casscf+soc ... "
+                   "'info' lists them.")
+    p.add_argument("--step", type=int, default=None, help=step_help)
 
     # 3. data
     p = add_cmd("data", "Extract named data sections from a file.")
     p.add_argument("file", help="Path to the file.")
     p.add_argument("sections", nargs="+", help=f"One or more of: {', '.join(DATA_SECTIONS)}, all.")
+    p.add_argument("--step", type=int, default=None, help=step_help)
+    p.add_argument("--states", default=None, help=states_help)
     p.add_argument("--frame", type=int, default=None, help="Frame index (0-based; negative counts from the end).")
     p.add_argument("--modes", action="store_true", help="Include normal-mode displacement vectors.")
     p.add_argument("--window", type=int, default=10, help="Orbitals around HOMO/LUMO (0 = all).")
@@ -2055,6 +2138,7 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     p.add_argument("file", nargs="?", default=None, help="Source structure file (omit with --smiles).")
     p.add_argument("out", help="Output path (.xyz, .mol, .sdf, .pdb, .gjf, .cif, .vasp/POSCAR).")
     p.add_argument("--smiles", default=None, help="Build starting 3-D structure from SMILES (needs RDKit).")
+    p.add_argument("--step", type=int, default=None, help=step_help)
     p.add_argument("--frame", type=int, default=None, help="Frame index to export (0-based; negative from end).")
     p.add_argument("--all", action="store_true", help="Export all frames (multi-frame formats only).")
     p.add_argument("--force", action="store_true", help="Allow overwriting an existing output file.")
@@ -2062,6 +2146,7 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     # 5. thermo
     p = add_cmd("thermo", "Recompute thermochemistry from frequencies.")
     p.add_argument("files", nargs="+", help="One or more output files with frequencies.")
+    p.add_argument("--step", type=int, default=None, help=step_help)
     p.add_argument("--temperature", type=float, default=298.15, help="Temperature in K.")
     p.add_argument("--pressure", type=float, default=1.0, help="Pressure in atm.")
     p.add_argument("--scale", type=float, default=1.0, help="Frequency scaling factor.")
@@ -2086,6 +2171,8 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     p = add_cmd("spectrum", "Compute sticks and broadened curve for IR/Raman/UV-Vis/ECD/VCD.")
     p.add_argument("file", help="Calculation output or Hessian file.")
     p.add_argument("--kind", required=True, choices=("ir", "raman", "uvvis", "ecd", "vcd"), help="Spectrum type.")
+    p.add_argument("--step", type=int, default=None, help=step_help)
+    p.add_argument("--states", default=None, help=states_help)
     p.add_argument("--fwhm", type=float, default=None, help="FWHM (cm^-1 for vib, eV for electronic).")
     p.add_argument("--shape", choices=("lorentzian", "gaussian"), default=None, help="Line shape.")
     p.add_argument("--scale", type=float, default=1.0, help="Frequency scale factor (vib only).")
@@ -2104,6 +2191,7 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     p.add_argument("file", help="Wavefunction (.molden/.fchk/.log) or ORCA output with sibling .gbw.")
     p.add_argument("--what", required=True, help="homo, lumo, orbital number, eldens, or spindens.")
     p.add_argument("--out", required=True, help="Output .cube file path.")
+    p.add_argument("--step", type=int, default=None, help=step_help)
     p.add_argument("--spin", choices=("alpha", "beta"), default="alpha", help="Spin channel for orbitals.")
     p.add_argument("--grid", type=int, default=80, help="Grid points per axis.")
     p.add_argument("--force", action="store_true", help="Allow overwriting an existing output file.")
@@ -2170,6 +2258,7 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     p.add_argument("file", nargs="?", default=None, help="Input file (omit with --smiles).")
     p.add_argument("out", help="Output path (.png or .tif).")
     p.add_argument("--smiles", default=None, help="Build starting structure from SMILES.")
+    p.add_argument("--step", type=int, default=None, help=step_help)
     p.add_argument("--frame", type=int, default=None, help="Frame index (0-based; negative from end).")
     p.add_argument("--plot", default=None, help="Surface: homo, lumo, N, eldens, spindens, or esp.")
     p.add_argument("--mode", type=int, default=None, help="Vibrational mode (ORCA mode number) drawn as arrows.")

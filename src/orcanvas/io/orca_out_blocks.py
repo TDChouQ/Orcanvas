@@ -36,17 +36,23 @@ class PushbackIter:
     def __init__(self, lines) -> None:
         self._it = iter(lines)
         self._stack: list[str] = []
+        #: lines handed out so far
+        self.count = 0
 
     def __iter__(self) -> "PushbackIter":
         return self
 
     def __next__(self) -> str:
         if self._stack:
-            return self._stack.pop()
-        return next(self._it)
+            line = self._stack.pop()
+        else:
+            line = next(self._it)
+        self.count += 1
+        return line
 
     def push(self, line: str) -> None:
         self._stack.append(line)
+        self.count -= 1
 
 
 def first_float(text: str) -> float | None:

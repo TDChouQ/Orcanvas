@@ -16,8 +16,12 @@ from orcanvas.gui.mpl_config import configure_matplotlib
 
 OCC_COLOR = "#1d4ed8"
 VIRT_COLOR = "#9ca3af"
+PARTIAL_COLOR = "#0f766e"
 HIGHLIGHT = "#f59e0b"
 DEGENERACY_EV = 0.02
+#: round partly occupied orbitals, levels further below them than this are core levels: left out,
+#: or the active orbitals would be one thick line
+CORE_EV = 40.0
 
 
 @dataclass
@@ -28,15 +32,22 @@ class Level:
     occupied: bool
     x0: float
     x1: float
+    partial: bool = False      # fractional occupation
 
 
 def level_layout(energies_eh, occupations, spin: str, homo: int | None, window: int,
-                 column: float = 0.0, width: float = 1.0) -> list[Level]:
-    """Levels HOMO−window … LUMO+window (all if no HOMO), degenerate ones side by side."""
+                 column: float = 0.0, width: float = 1.0, partial: list[int] | None = None) -> list[Level]:
+    """Levels HOMO−window … LUMO+window, degenerate ones side by side.  Without a HOMO: the same
+    window round the partly occupied orbitals ``partial``, or every level."""
     en = np.asarray(energies_eh, dtype=float) * HARTREE_TO_EV
     occ = np.asarray(occupations, dtype=float)
     n = len(en)
-    if homo is None:
+    partial = partial or []
+    if homo is None and partial:
+        lo, hi = max(0, partial[0] - window), min(n - 1, partial[-1] + window)
+        while lo < partial[0] and en[lo] < en[partial].min() - CORE_EV:
+            lo += 1
+    elif homo is None:
         lo, hi = 0, n - 1
     else:
         lo, hi = max(0, homo - window + 1), min(n - 1, homo + window)
@@ -51,7 +62,8 @@ def level_layout(energies_eh, occupations, spin: str, homo: int | None, window: 
         seg = (width - gap * (m - 1)) / m
         for j, idx in enumerate(group):
             x0 = column + j * (seg + gap)
-            out.append(Level(idx, spin, float(en[idx]), bool(occ[idx] > 0.5), x0, x0 + seg))
+            out.append(Level(idx, spin, float(en[idx]), bool(occ[idx] > 0.5), x0, x0 + seg,
+                             idx in partial))
         k = group[-1] + 1
     return out
 
@@ -118,15 +130,24 @@ class OrbitalLevelsWidget(QWidget):
             if en is None or occ is None:
                 continue
             homo, lumo = orb.homo_lumo(spin)
-            levels = level_layout(en, occ, spin, homo, window, column=c * 1.6, width=1.0)
+            partial = orb.fractional_orbitals(spin)
+            levels = level_layout(en, occ, spin, homo, window, column=c * 1.6, width=1.0, partial=partial)
             self._levels.extend(levels)
             for lv in levels:
                 hl = self._highlight == (lv.index, lv.spin)
                 ax.plot([lv.x0, lv.x1], [lv.energy_ev] * 2, color=HIGHLIGHT if hl else
-                        (OCC_COLOR if lv.occupied else VIRT_COLOR), lw=3.2 if hl else 2.0, solid_capstyle="butt")
+                        PARTIAL_COLOR if lv.partial else (OCC_COLOR if lv.occupied else VIRT_COLOR), lw=3.2 if hl else 2.0, solid_capstyle="butt")
                 tag = "HOMO" if lv.index == homo else "LUMO" if lv.index == lumo else None
                 if tag:
                     ax.text(c * 1.6 + 1.05, lv.energy_ev, f"{tag} ({lv.index + orb.first_number})", va="center", fontsize=8)
+            # occupations of partly occupied orbitals, moved apart where the levels are close
+            step = 0.08 * (max((lv.energy_ev for lv in levels), default=0.0)
+                            - min((lv.energy_ev for lv in levels), default=0.0))
+            y = None
+            for lv in sorted((lv for lv in levels if lv.partial), key=lambda lv: lv.energy_ev):
+                y = lv.energy_ev if y is None else max(lv.energy_ev, y + step)
+                ax.text(c * 1.6 + 1.05, y, f"{occ[lv.index]:.2f} ({lv.index + orb.first_number})", va="center",
+                        fontsize=8, color=PARTIAL_COLOR)
             if homo is not None and lumo is not None:
                 eh, el = float(en[homo]) * HARTREE_TO_EV, float(en[lumo]) * HARTREE_TO_EV
                 x = c * 1.6 + 0.5

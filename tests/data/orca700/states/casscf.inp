@@ -1,0 +1,15 @@
+! CASSCF def2-SVP def2-SVP/C
+%maxcore 1000
+%casscf
+ nel 6
+ norb 5
+ mult 1,3
+ nroots 2,1
+ PTMethod SC_NEVPT2
+end
+* xyz 0 1
+C 0 0 -0.529
+O 0 0 0.677
+H 0 0.935 -1.111
+H 0 -0.935 -1.111
+*

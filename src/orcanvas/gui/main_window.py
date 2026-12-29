@@ -86,9 +86,10 @@ class _LoadWorker(QThread):
     #: 0..1000 — big trajectories report how far the indexing got
     progress = Signal(int)
 
-    def __init__(self, path: Path, parent: QWidget | None = None) -> None:
+    def __init__(self, path: Path, parent: QWidget | None = None, step: int | None = None) -> None:
         super().__init__(parent)
         self._path = path
+        self._step = step
         self._cancel = False
 
     def cancel(self) -> None:
@@ -99,7 +100,7 @@ class _LoadWorker(QThread):
 
         try:
             doc = load_file(self._path, progress=lambda f: self.progress.emit(int(f * 1000)),
-                            cancel=lambda: self._cancel)
+                            cancel=lambda: self._cancel, step=self._step)
             if self._cancel:
                 self.cancelled.emit()
             else:
@@ -278,6 +279,7 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self.start_page.guide_requested.connect(self.open_guide)
         self.viewer.selection_changed.connect(self._on_viewer_selection_changed)
         self.info_panel.atoms_selected.connect(self._on_info_atoms_selected)
+        self.info_panel.step_requested.connect(self._on_step_requested)
         self.info_panel.status_message.connect(lambda m: self.statusBar().showMessage(m, 4000))
 
         self.trajectory_panel.frame_changed.connect(self._on_trajectory_frame_changed)
@@ -799,11 +801,16 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
 
     # Interactive opens (dialog, recent files, drag-and-drop) parse in a worker thread so a
     # large output never freezes the window; scripted/CLI opens use load_document().
-    def open_file_async(self, path: str | Path) -> None:
+    def _on_step_requested(self, step: int) -> None:
+        """Show another calculation of the same output, in the same tab."""
+        if self._doc is not None:
+            self.open_file_async(self._doc.path, step=step)
+
+    def open_file_async(self, path: str | Path, step: int | None = None) -> None:
         p = Path(path)
         self._load_token += 1
         token = self._load_token
-        worker = _LoadWorker(p, self)
+        worker = _LoadWorker(p, self, step)
         self._load_workers.append(worker)
         worker.loaded.connect(lambda doc, t=token, fp=p: self._on_async_loaded(t, fp, doc))
         worker.failed.connect(lambda err, t=token, fp=p: self._on_async_failed(t, fp, err))
@@ -844,11 +851,11 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self.statusBar().clearMessage()
         QMessageBox.warning(self, tr("app.open_error_title"), tr("app.open_error_body", path=str(path), error=error))
 
-    def load_document(self, path: str | Path, *, show_error_dialog: bool = True) -> bool:
+    def load_document(self, path: str | Path, *, show_error_dialog: bool = True, step: int | None = None) -> bool:
         """Load a supported file synchronously into the viewer and panels without crashing."""
         p = Path(path).absolute()
         try:
-            doc = load_file(p)
+            doc = load_file(p, step=step)
         except Exception as exc:
             logger.exception("Failed to open file: %s", p)
             if show_error_dialog:
