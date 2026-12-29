@@ -71,6 +71,24 @@ def test_table_follows_the_project(hcn):
     assert names(hcn) == ["hcn_optfreq", "hnc", "hcn_optts_freq"] and hcn.reaction.reference == 1
 
 
+def test_rows_are_selected_while_ctrl_is_held(qtbot, hcn):
+    """Qt toggles or keeps the selection when it still sees Ctrl (after Ctrl+click and Combine, say)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    hcn.show()
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    QTest.keyPress(hcn.windowHandle(), Qt.Key.Key_Control, ctrl)
+    try:
+        assert QApplication.keyboardModifiers() & ctrl
+        for i in (2, 0, 1, 1):
+            hcn.select(i)
+            assert hcn.selected_states() == [i]
+    finally:
+        QTest.keyRelease(hcn.windowHandle(), Qt.Key.Key_Control)
+
+
 def test_editing_a_state(hcn):
     hcn.select(1)
     hcn.ed_state.setText("TS")

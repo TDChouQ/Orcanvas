@@ -7,7 +7,7 @@ from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QItemSelectionModel, Qt, Signal
 from PySide6.QtGui import QAction, QBrush, QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -372,7 +372,9 @@ class ReactionDialog(QDialog):
             for it in (top, *(top.child(j) for j in range(top.childCount()))):
                 if self._key(it) == (state, species) or (it is top and top.childCount() == 0
                                                          and self._key(it)[0] == state):
-                    self.tree.setCurrentItem(it)
+                    # said outright: otherwise Qt adds to the selection while it sees Ctrl held down
+                    self.tree.setCurrentItem(it, 0, QItemSelectionModel.SelectionFlag.ClearAndSelect
+                                             | QItemSelectionModel.SelectionFlag.Rows)
                     return
 
     def _selection_changed(self) -> None:
