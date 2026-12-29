@@ -168,7 +168,15 @@ Orcanvas 在 ORCA **6.1.1** 和 **7.0.0** 上测试过（7.0.0 目前只在 Wind
 
 ## 8. 让 AI 助手使用 Orcanvas
 
-能在你电脑上执行命令的 AI 助手（Claude Code、Codex、Cursor 等）可以通过 `Orcanvas.exe` 旁边的 `orcanvas-cli.exe`
+打开 **帮助 → 连接 AI 助手**，里面有可以直接复制的内容，路径已经按你的电脑填好：
+
+- **Claude Desktop、Cursor** 等带 MCP 配置文件的程序：把那段内容加进它的配置文件，再重新启动它。Claude Desktop 的配置文件从
+  *Settings → Developer → Edit Config* 打开；如果里面已经有 `mcpServers`，只把 `"orcanvas": {…}` 这一项加进去。
+- **Claude Code**：在终端里把那条命令运行一次。
+- 之后直接用平常的话问，例如“读一下这个输出，看看优化收敛了没有”，它也能把分子图显示出来。详细说明见
+  [docs/MCP.md](../MCP.md)（英文）。
+
+不支持 MCP、但能在你电脑上执行命令的助手，可以直接用 `Orcanvas.exe` 旁边的 `orcanvas-cli.exe`
 读 ORCA 结果、写输入、跑计算。把路径告诉它一次就行，例如：
 
 > 处理 ORCA 文件时用 `D:\Programs\Orcanvas\orcanvas-cli.exe`，先运行 `commands` 看它能做什么。

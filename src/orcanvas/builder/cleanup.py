@@ -20,7 +20,7 @@ def mmff_cleanup(mol: Molecule, *, max_iters: int = 2000) -> Molecule:
     assign bonds or has no force-field parameters.
     """
     from rdkit import Chem, RDLogger
-    from rdkit.Chem import AllChem, rdDetermineBonds
+    from rdkit.Chem import rdDetermineBonds, rdForceFieldHelpers as ff
 
     RDLogger.DisableLog("rdApp.*")
     rm = Chem.MolFromXYZBlock(mol.to_xyz_string())
@@ -31,10 +31,10 @@ def mmff_cleanup(mol: Molecule, *, max_iters: int = 2000) -> Molecule:
     except Exception as exc:  # RDKit raises plain ValueError/RuntimeError here
         raise EditError("cleanup_failed", detail=str(exc)) from exc
     try:
-        if AllChem.MMFFHasAllMoleculeParams(rm):
-            AllChem.MMFFOptimizeMolecule(rm, maxIters=max_iters)
-        elif AllChem.UFFHasAllMoleculeParams(rm):
-            AllChem.UFFOptimizeMolecule(rm, maxIters=max_iters)
+        if ff.MMFFHasAllMoleculeParams(rm):
+            ff.MMFFOptimizeMolecule(rm, maxIters=max_iters)
+        elif ff.UFFHasAllMoleculeParams(rm):
+            ff.UFFOptimizeMolecule(rm, maxIters=max_iters)
         else:
             raise EditError("cleanup_failed", detail="no force-field parameters")
     except EditError:

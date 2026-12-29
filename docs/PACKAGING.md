@@ -42,12 +42,15 @@ from `C:\` outside the venv: the start page, SMILES → structure and an IRC out
 The build runs at below-normal priority (`Start-Process … ; $p.PriorityClass='BelowNormal'`)
 so the computer stays usable.
 
-Most of the size is VTK and Qt. After PyInstaller, `packaging/slim_vtk.py` removes the VTK libraries that
+Most of the size is VTK and Qt. After PyInstaller, `packaging/slim_package.py` removes the VTK libraries that
 none of the modules in `packaging/vtk_modules.txt` needs (it reads the import tables of the DLLs, so
 dependencies stay). The list was recorded while the whole test suite ran; when new code uses another VTK
-module, add it there. Windows only: `build_linux.sh` does not call it.
+module, add it there. In the same way it keeps only the RDKit libraries that the packaged RDKit modules need, and it
+removes files of Qt, Matplotlib and PyVista that Orcanvas does not use and copies of Windows' own C runtime.
+Windows only: `build_linux.sh` does not call it. Modules that are never imported are left out in
+`packaging/orcanvas.spec` (`excludes`).
 
-Release build 0.8.0 (2026-12-22): the first one with `slim_vtk.py`, 252 files and 106 MB less. Folder 415 MB,
+Release build 0.8.0 (2026-12-22): the first one with `slim_package.py` (then `slim_vtk.py`), 252 files and 106 MB less. Folder 415 MB,
 `Orcanvas-0.8.0-win64.zip` 136 MB (0.7.0: 166 MB). From the unpacked zip, started from `C:\`: an IRC output,
 SMILES → structure, an orbital from a Gaussian `.log` + `.fchk`, vibrations with `--software-gl`; and by pressing
 the buttons in the window, an orbital (`orca_plot`) and an electrostatic potential (`orca_vpot`) with ORCA in WSL.
@@ -72,7 +75,7 @@ Release build 0.9.0 (2026-12-29): `Orcanvas.exe` and `orcanvas-cli.exe` share on
 `Orcanvas-0.9.0-win64.zip` 136 MB. Tried from the unpacked zip in the same way as 0.8.4; also a reaction project with its
 supporting information from the command line and from the window, and an input continued with the old orbitals and run.
 
-`check_package.py --run` also tries `orcanvas-cli` and draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
+`check_package.py --run` also tries `orcanvas-cli` (and its MCP server) and draws an orbital from `tests/data/formats/h2o.molden` (`--plot homo`).
 
 Licences of everything the package contains, and how to replace the Qt libraries (LGPL): `packaging/THIRD_PARTY_LICENSES.md`.
 

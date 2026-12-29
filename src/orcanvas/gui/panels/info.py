@@ -473,7 +473,7 @@ class InfoPanel(QWidget):
             all_warnings.extend(res.warnings)
 
         if all_warnings:
-            self.btn_warnings.setText(tr("info.warnings_toggle", count=len(all_warnings)))
+            self.btn_warnings.setText(tr("info.warnings_toggle", count=len(all_warnings)).replace("&", "&&"))
             self.btn_warnings.setVisible(True)
             self.warnings_text.setPlainText("\n".join(f"• {w}" for w in all_warnings))
             plain_lines.append("")

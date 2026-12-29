@@ -41,6 +41,8 @@
   and angles by value, point-group detection and symmetrisation.
 - **Command line for AI agents and scripts**: `orcanvas-cli` reads results, writes, checks and runs inputs and makes
   spectra, cubes and pictures without opening a window; every answer is one JSON object. See [docs/CLI.md](docs/CLI.md).
+  `orcanvas-cli mcp` is the same as an MCP server for Claude Desktop, Claude Code, Cursor and similar programs; **Help →
+  Connect an AI Assistant** shows what to copy. See [docs/MCP.md](docs/MCP.md).
 
 ## Install
 

@@ -29,6 +29,18 @@ EXTRA: dict[str, dict[str, str]] = {
         "graphics.use_software": "改用软件渲染并重新启动",
         "graphics.problem_soft": "已经在用软件渲染，三维视图仍然没有正常画出来。请在“帮助 → 显卡与诊断信息”里"
                                  "复制信息，到 GitHub 上报告这个问题。",
+        "menu.help.ai": "连接 AI 助手…",
+        "ai.title": "连接 AI 助手",
+        "ai.intro": "连接后，AI 助手可以直接用 Orcanvas 读计算结果、写和检查输入、画图、运行 ORCA。"
+                    "按你用的程序选一段，复制过去就行。",
+        "ai.config": "Claude Desktop、Cursor 等用配置文件的程序：加到它的 MCP 配置里，再重新启动它",
+        "ai.claude_code": "Claude Code：在终端里运行一次",
+        "ai.other": "其他能执行命令的助手：直接发给它",
+        "ai.sentence": "处理 ORCA 文件时请用这个命令行程序：{command}。先运行它的 commands 命令看能做什么；"
+                       "开始计算前先问我。",
+        "ai.copy": "复制",
+        "ai.note": "Orcanvas 自己不联网发送数据，但助手读到的内容会交给它背后的服务。ORCA 路径用的是你在设置里填好的。"
+                   "移动 Orcanvas 文件夹后需要重新连接。",
         "menu.help.updates": "检查新版本…",
         "update.title": "检查新版本",
         "update.asking": "正在询问 GitHub…",
@@ -72,6 +84,19 @@ EXTRA: dict[str, dict[str, str]] = {
         "graphics.use_software": "Use Software Rendering and Restart",
         "graphics.problem_soft": "Software rendering is on, but the 3-D view is still not drawn correctly. Please copy "
                                  "the information under Help → Graphics and Diagnostics and report it on GitHub.",
+        "menu.help.ai": "Connect an AI Assistant…",
+        "ai.title": "Connect an AI Assistant",
+        "ai.intro": "Once connected, an AI assistant can use Orcanvas by itself: read results, write and check inputs, "
+                    "make pictures and run ORCA. Copy the text for the program you use.",
+        "ai.config": "Claude Desktop, Cursor and other programs with a configuration file: add this to their MCP "
+                     "configuration and restart them",
+        "ai.claude_code": "Claude Code: run this once in a terminal",
+        "ai.other": "Other assistants that can run commands: send them this",
+        "ai.sentence": "For ORCA files please use this command-line program: {command}. Run its command \"commands\" "
+                       "first to see what it can do, and ask me before you start a calculation.",
+        "ai.copy": "Copy",
+        "ai.note": "Orcanvas itself sends no data over the network, but what the assistant reads goes to the service "
+                   "behind it. ORCA is used as set up in the settings. Connect again after moving the Orcanvas folder.",
         "menu.help.updates": "Check for Updates…",
         "update.title": "Check for Updates",
         "update.asking": "Asking GitHub…",

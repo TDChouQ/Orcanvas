@@ -81,6 +81,7 @@ def test_gui_md_curves_playback_and_bonds(qtbot, tmp_path, monkeypatch):
     panel = win.trajectory_panel
     assert win.tabs.currentWidget() is panel                   # MD opens on the trajectory tab
     assert panel.combo_md.isVisibleTo(panel) and panel.combo_md.count() >= 4
+    panel.ensure_drawn()                                       # the window is not shown here
     assert panel._md_artists is not None
     panel.combo_md.setCurrentIndex(panel.combo_md.findData("temp"))
     assert panel._md_frame_value(0) == pytest.approx(350.0)
@@ -89,6 +90,7 @@ def test_gui_md_curves_playback_and_bonds(qtbot, tmp_path, monkeypatch):
     # playback advances by the stride; the marker moves without a full redraw
     panel.spin_stride.setValue(3)
     panel.set_frame(0)
+    panel.ensure_drawn()
     artists = panel._md_artists
     panel._on_tick()
     assert panel.current_frame_index == 3 and panel._md_artists is artists

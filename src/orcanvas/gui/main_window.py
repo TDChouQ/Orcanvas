@@ -9,10 +9,8 @@ import sys
 import threading
 from pathlib import Path
 
-import matplotlib
 import numpy as np
 import PySide6
-import pyvista
 import vtkmodules.vtkCommonCore as vtk_core
 from PySide6.QtCore import QObject, QPoint, QRect, QSettings, Qt, QThread, Signal
 from PySide6.QtGui import (
@@ -1806,6 +1804,12 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
             self.restart_program()
         return problem
 
+    def show_ai_dialog(self) -> None:
+        """Help → Connect an AI Assistant."""
+        from orcanvas.gui.dialogs.ai_connect import AiConnectDialog
+
+        AiConnectDialog(self).exec()
+
     def show_graphics_dialog(self) -> None:
         """Help → Graphics and Diagnostics."""
         from orcanvas.gui.diagnostics import environment_text
@@ -1931,6 +1935,9 @@ class MainWindow(MainWindowUiMixin, QMainWindow):
         self._rebuild_recent_menu()
 
     def show_about_dialog(self) -> None:
+        import matplotlib
+        import pyvista
+
         deps = "<br>".join([
             f"Python {platform.python_version()}",
             f"PySide6 {PySide6.__version__}",

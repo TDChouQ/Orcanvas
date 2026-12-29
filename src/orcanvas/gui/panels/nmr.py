@@ -7,8 +7,6 @@ import csv
 from pathlib import Path
 
 import numpy as np
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.figure import Figure
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -29,7 +27,8 @@ from PySide6.QtWidgets import (
 
 from orcanvas.core.spectra import broaden
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.mpl_config import keep_layout, style_publication_axes
+from orcanvas.gui.mpl_config import style_publication_axes
+from orcanvas.gui.plot_panel import PlotPanel
 from orcanvas.io.orca_types import NmrShielding
 
 #: most common NMR isotope of each element (label only)
@@ -75,7 +74,7 @@ def reference_from_output(path: str | Path, element: str) -> float | None:
     return float(np.mean(rows)) if rows else None
 
 
-class NmrPanel(QWidget):
+class NmrPanel(PlotPanel):
     """Emits :attr:`atoms_selected` when a peak or a table row is clicked."""
 
     atoms_selected = Signal(list)
@@ -134,12 +133,7 @@ class NmrPanel(QWidget):
         g.addWidget(self.chk_broad, 3, 2)
         root.addLayout(g)
 
-        self.figure = Figure(figsize=(4.8, 3.0), dpi=100)
-        self.canvas = FigureCanvasQTAgg(self.figure)
-        keep_layout(self.canvas, pad=1.0)
-        self.canvas.setMinimumHeight(220)
-        self.canvas.mpl_connect("button_press_event", self._on_click)
-        root.addWidget(self.canvas, 1)
+        self._init_plot(root, (4.8, 3.0), 220, pad=1.0, on_click=self._on_click)
 
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels([tr("nmr.col.atoms"), tr("nmr.col.n"), tr("nmr.col.sigma"),
@@ -289,6 +283,11 @@ class NmrPanel(QWidget):
         return f"{sym}{i + self._base}"
 
     def _replot(self, *_a) -> None:
+        # the tables are filled together with the plot, so with data it is drawn at once
+        if self._shield or self._couplings or self._canvas is not None:
+            self._draw_now()
+
+    def _draw(self) -> None:
         self.figure.clear()
         ax = self.figure.add_subplot(111)
         self.ax = ax

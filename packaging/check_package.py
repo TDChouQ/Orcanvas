@@ -38,6 +38,18 @@ def _check_cli(dist: Path, molden: Path) -> list[str]:
             problems.append(f"orcanvas-cli {args[0]}: {answer.get('error')}")
         else:
             print(f"smoke test: orcanvas-cli {args[0]}")
+    # the MCP server: its list of tools, and one tool that starts the program again
+    ask = [{"method": "tools/list"}, {"method": "tools/call", "params": {"name": "info", "arguments": {"file": str(example)}}}]
+    lines = "".join(json.dumps({"jsonrpc": "2.0", "id": i, **a}) + "\n" for i, a in enumerate(ask))
+    try:
+        done = subprocess.run([str(exe), "mcp"], input=lines.encode(), capture_output=True, timeout=300)
+        got = {a["id"]: a["result"] for a in map(json.loads, done.stdout.decode("utf-8").splitlines())}
+        if len(got[0]["tools"]) < 10 or got[1]["isError"]:
+            problems.append("orcanvas-cli mcp: wrong answer")
+        else:
+            print(f"smoke test: orcanvas-cli mcp, {len(got[0]['tools'])} tools")
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+        problems.append(f"orcanvas-cli mcp: {type(exc).__name__}: {exc}")
     return problems
 
 

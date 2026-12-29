@@ -4,15 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.figure import Figure
 import numpy as np
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget
 
 from orcanvas.core.units import HARTREE_TO_EV
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.mpl_config import configure_matplotlib, keep_layout
+from orcanvas.gui.plot_panel import PlotPanel
 
 OCC_COLOR = "#1d4ed8"
 VIRT_COLOR = "#9ca3af"
@@ -68,13 +66,12 @@ def level_layout(energies_eh, occupations, spin: str, homo: int | None, window: 
     return out
 
 
-class OrbitalLevelsWidget(QWidget):
+class OrbitalLevelsWidget(PlotPanel):
     level_clicked = Signal(int, str)
     level_activated = Signal(int, str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        configure_matplotlib()
         self._orbitals = None
         self._levels: list[Level] = []
         self._highlight: tuple[int, str] | None = None
@@ -85,15 +82,11 @@ class OrbitalLevelsWidget(QWidget):
         self.spin_window = QSpinBox()
         self.spin_window.setRange(2, 50)
         self.spin_window.setValue(6)
-        self.spin_window.valueChanged.connect(self._redraw)
+        self.spin_window.valueChanged.connect(self._replot)
         row.addWidget(self.spin_window)
         row.addStretch(1)
         lay.addLayout(row)
-        self.figure = Figure(figsize=(3.2, 3.6), dpi=100)
-        self.canvas = FigureCanvasQTAgg(self.figure)
-        keep_layout(self.canvas)
-        self.canvas.mpl_connect("button_press_event", self._on_click)
-        lay.addWidget(self.canvas, 1)
+        self._init_plot(lay, (3.2, 3.6), on_click=self._on_click)
         self.hint = QLabel(tr("orb.levels.hint"))
         self.hint.setStyleSheet("color: #64748b;")
         self.hint.setWordWrap(True)
@@ -103,18 +96,19 @@ class OrbitalLevelsWidget(QWidget):
     def set_orbitals(self, orbitals) -> None:
         self._orbitals = orbitals
         self._highlight = None
-        self._redraw()
+        self._replot()
 
     def set_highlight(self, index: int | None, spin: str = "alpha") -> None:
         self._highlight = None if index is None else (index, spin)
-        self._redraw()
+        self._replot()
 
     @property
     def levels(self) -> list[Level]:
+        self.ensure_drawn()
         return list(self._levels)
 
     # ------------------------------------------------------------------ drawing
-    def _redraw(self) -> None:
+    def _draw(self) -> None:
         fig = self.figure
         fig.clear()
         self._levels = []
@@ -187,7 +181,7 @@ class OrbitalLevelsWidget(QWidget):
         if lv is None:
             return
         self._highlight = (lv.index, lv.spin)
-        self._redraw()
+        self._replot()
         if event.dblclick:
             self.level_activated.emit(lv.index, lv.spin)
         else:

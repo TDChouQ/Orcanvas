@@ -31,6 +31,8 @@
 - **建模**：SMILES 生成三维结构（需要 RDKit），改元素、补氢、片段库、按数值设键长键角、点群识别与对称化。
 - **给 AI 和脚本用的命令行**：`orcanvas-cli` 不开窗口就能读结果、写和检查输入、运行 ORCA、出光谱图、cube 和分子图，
   每条命令返回一个 JSON。说明见 [docs/CLI.md](docs/CLI.md)（英文）。
+  `orcanvas-cli mcp` 是同一套功能的 MCP 服务，Claude Desktop、Claude Code、Cursor 等可以直接连接，
+  要复制的内容在 **帮助 → 连接 AI 助手** 里，说明见 [docs/MCP.md](docs/MCP.md)（英文）。
 
 ## 安装
 

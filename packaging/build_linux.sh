@@ -17,7 +17,7 @@ cp LICENSE packaging/THIRD_PARTY_LICENSES.md README.md README.zh-CN.md CHANGELOG
 "$PY" packaging/collect_licenses.py "$APP"
 "$PY" tools/make_examples.py
 cp -r examples "$APP/examples"
-mkdir -p "$APP/docs" && cp -r docs/CLI.md docs/guide docs/screenshots "$APP/docs/" && rm -f "$APP"/docs/screenshots/iter1b_*
+mkdir -p "$APP/docs" && cp -r docs/CLI.md docs/MCP.md docs/guide docs/screenshots "$APP/docs/" && rm -f "$APP"/docs/screenshots/iter1b_*
 "$PY" packaging/check_package.py "$APP"
 # desktop entry: copy to ~/.local/share/applications/ to get a menu item and "Open with" for ORCA files
 cat > "$APP/orcanvas.desktop" <<DESKTOP

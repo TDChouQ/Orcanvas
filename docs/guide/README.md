@@ -294,8 +294,17 @@ Limits to keep in mind:
 
 ## 8. Letting an AI assistant use Orcanvas
 
-An assistant that can run commands on your computer (Claude Code, Codex, Cursor and similar) can work with ORCA
-results and inputs through `orcanvas-cli.exe`, next to `Orcanvas.exe`. Give it the path once, for example:
+**Help → Connect an AI Assistant** shows the texts to copy, with the right path for your computer:
+
+- **Claude Desktop, Cursor** and other programs with an MCP configuration file: add the entry to that file and restart
+  the program. In Claude Desktop the file opens from *Settings → Developer → Edit Config*. If it already has an
+  `mcpServers` part, add only the `"orcanvas": {…}` entry to it.
+- **Claude Code**: run the command once in a terminal.
+- Then ask in plain words, for example "read this output and tell me whether the optimisation converged". The assistant
+  can also show pictures of the molecule. Details: [docs/MCP.md](../MCP.md).
+
+An assistant that can run commands on your computer but has no MCP can use `orcanvas-cli.exe`, next to `Orcanvas.exe`,
+directly. Give it the path once, for example:
 
 > Use `D:\Programs\Orcanvas\orcanvas-cli.exe` for ORCA files. Run it with `commands` first to see what it can do.
 

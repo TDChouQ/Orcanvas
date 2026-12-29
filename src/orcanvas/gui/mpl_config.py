@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import matplotlib
+from typing import TYPE_CHECKING
 
-matplotlib.use("QtAgg", force=False)
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.axes import Axes  # noqa: E402
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
 
 _CONFIGURED = False
 
@@ -16,8 +15,11 @@ def configure_matplotlib() -> None:
     global _CONFIGURED
     if _CONFIGURED:
         return
-    plt.rcParams["font.family"] = "sans-serif"
-    plt.rcParams["font.sans-serif"] = [
+    from matplotlib import rcParams          # not pyplot: the canvases are made without it
+
+    rcParams["backend"] = "QtAgg"
+    rcParams["font.family"] = "sans-serif"
+    rcParams["font.sans-serif"] = [
         "Microsoft YaHei",
         "PingFang SC",
         "Noto Sans SC",
@@ -28,10 +30,10 @@ def configure_matplotlib() -> None:
         "Arial",
         "DejaVu Sans",
     ]
-    plt.rcParams["axes.unicode_minus"] = False
-    plt.rcParams["figure.facecolor"] = "#ffffff"
-    plt.rcParams["axes.facecolor"] = "#ffffff"
-    plt.rcParams["savefig.dpi"] = 300
+    rcParams["axes.unicode_minus"] = False
+    rcParams["figure.facecolor"] = "#ffffff"
+    rcParams["axes.facecolor"] = "#ffffff"
+    rcParams["savefig.dpi"] = 300
     _CONFIGURED = True
 
 

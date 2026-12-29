@@ -52,16 +52,16 @@ def render(file: str | None, out: str | Path, *, smiles: str | None = None, fram
     if not (160 <= w <= 8000 and 120 <= h <= 8000):
         raise ImageError("usage", "size must be between 160x120 and 8000x8000")
 
-    from orcanvas.gui.paths import default_settings_path
+    from orcanvas.gui.paths import default_settings_path, keep_matplotlib_cache, name_program
     from orcanvas.runtime import software_gl
-    from PySide6.QtCore import QCoreApplication, Qt
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
-    QCoreApplication.setOrganizationName("Orcanvas")
-    QCoreApplication.setApplicationName("Orcanvas")
+    name_program()
     if sys.platform == "win32":
         os.environ.setdefault("WSL_UTF8", "1")
     settings_path = default_settings_path()
+    keep_matplotlib_cache()
     app = QApplication.instance()
     if app is None:
         if software_gl.requested(settings_path, False):

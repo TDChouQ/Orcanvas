@@ -8,6 +8,8 @@ No Qt here, so it can be tested without a window.
 from __future__ import annotations
 
 import numpy as np
+
+from orcanvas.gui import pyvista_import  # noqa: F401 - before pyvista
 import pyvista as pv
 
 from orcanvas.io.cube import CubeData

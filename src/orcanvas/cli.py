@@ -1,8 +1,8 @@
 """Command-line interface for Orcanvas (``python -m orcanvas.cli`` / ``orcanvas-cli``).
 
-Outputs exactly one UTF-8 JSON object on stdout for every invocation except ``--help`` and
-``--version``.  PySide6, VTK, PyVista, Matplotlib and RDKit are imported lazily only inside the
-commands that need them.
+Outputs exactly one UTF-8 JSON object on stdout for every invocation except ``--help``,
+``--version`` and ``mcp``.  PySide6, VTK, PyVista, Matplotlib and RDKit are imported lazily only
+inside the commands that need them.
 """
 
 from __future__ import annotations
@@ -917,7 +917,7 @@ def _cmd_commands(args: argparse.Namespace, registry: dict[str, tuple[str, _Pars
     for name, (help_text, subparser) in registry.items():
         arg_list: list[dict[str, Any]] = []
         for act in subparser._actions:
-            if isinstance(act, (argparse._HelpAction, argparse._VersionAction)):
+            if isinstance(act, (argparse._HelpAction, argparse._VersionAction)) or act.help is argparse.SUPPRESS:
                 continue
             item: dict[str, Any] = {
                 "flags": list(act.option_strings) if act.option_strings else [act.dest],
@@ -1310,6 +1310,8 @@ def _cmd_reaction(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
                             "checks_passed": not any(x["level"] == "error" for x in issues)}
     if "project" in targets:
         rx.save(reaction, targets["project"], cache)
+    if "diagram" in targets or args.si:
+        _prepare_matplotlib()
     if "diagram" in targets:
         figure = si.diagram_png(ev)
         if figure is None:
@@ -1378,6 +1380,22 @@ def _write_spectrum_csv(
                 w.writerow(["" if s[c] is None else s[c] for c in cols])
 
 
+def _settings_file() -> Path:
+    """The settings of the Orcanvas window (or in the folder ``ORCANVAS_CONFIG_DIR`` names)."""
+    from orcanvas.gui import paths
+
+    paths.name_program()
+    return paths.default_settings_path()
+
+
+def _prepare_matplotlib() -> None:
+    """To be called before Matplotlib is imported: the packaged program keeps its list of fonts."""
+    from orcanvas.gui import paths
+
+    paths.name_program()
+    paths.keep_matplotlib_cache()
+
+
 def _write_spectrum_png(
     path: Path,
     kind: str,
@@ -1391,6 +1409,7 @@ def _write_spectrum_png(
     signed: bool,
     invert_x: bool,
 ) -> None:
+    _prepare_matplotlib()
     try:
         import matplotlib
 
@@ -1646,12 +1665,11 @@ def _cmd_cube(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
         _check_write_targets([out], [gbw], force=True)
         if doc.kind != "orca_out" or not gbw.is_file():
             raise _CliError("no_wavefunction", f"No wavefunction in {src.name} and no {gbw.name} beside it.")
-        from orcanvas.gui.paths import default_settings_path
         from orcanvas.runtime.companion import resolve_plot_tools
         from orcanvas.runtime.orca_plot import plot_density_cube, plot_mo_cube
         from orcanvas.runtime.settings import Settings
 
-        settings = Settings.load(default_settings_path())
+        settings = Settings.load(_settings_file())
         plot_tool, _ = resolve_plot_tools(settings, doc.result.version if doc.result is not None else None)
         if not plot_tool.cfg.path.strip():
             raise _CliError(
@@ -1915,10 +1933,9 @@ def _cmd_check(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
 
 
 def _cmd_orca(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
-    from orcanvas.gui.paths import default_settings_path
     from orcanvas.runtime.settings import Settings
 
-    s_path = default_settings_path()
+    s_path = _settings_file()
     settings = Settings.load(s_path)
     default_id = settings.default_orca
     installs: list[dict[str, Any]] = []
@@ -1963,14 +1980,21 @@ def _find_orca_install(settings, selector: str | None):
     return inst
 
 
-def _wait_for_job(job, *, timeout: float | None, cancel_event: threading.Event, label: str) -> str:
+def _wait_for_job(
+    job,
+    *,
+    timeout: float | None,
+    cancel_event: threading.Event,
+    label: str,
+    stop_file: Path | None = None,
+) -> str:
     start = time.monotonic()
     last_progress = start
     while True:
         state = job.poll()
         if state != "running":
             return state
-        if cancel_event.is_set():
+        if cancel_event.is_set() or (stop_file is not None and stop_file.exists()):
             job.cancel()
             raise _CliError("cancelled", f"Cancelled ORCA job: {label}")
         now = time.monotonic()
@@ -2001,7 +2025,6 @@ def _job_info(out_path: Path, elapsed_s: float) -> dict[str, Any]:
 
 
 def _cmd_run(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
-    from orcanvas.gui.paths import default_settings_path
     from orcanvas.runtime import jobs as jobs_mod
     from orcanvas.runtime.settings import Settings
 
@@ -2009,7 +2032,7 @@ def _cmd_run(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
     if not inp.is_file():
         raise _CliError("file_not_found", f"File not found: {inp}")
 
-    settings = Settings.load(default_settings_path())
+    settings = Settings.load(_settings_file())
     inst = _find_orca_install(settings, args.orca)
 
     notes: list[str] = []
@@ -2037,6 +2060,7 @@ def _cmd_run(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
     for d in moved_dumps:
         notes.append(f"Backed up existing MD dump to {d.name}.")
 
+    stop_file = Path(args.stop_file) if args.stop_file else None
     cancel_event = threading.Event()
     active_job: list[Any] = []
     prev_int = signal.getsignal(signal.SIGINT)
@@ -2066,7 +2090,7 @@ def _cmd_run(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
             install_name=inst.name,
         )
         active_job.append(job)
-        state = _wait_for_job(job, timeout=args.timeout, cancel_event=cancel_event, label=inp.name)
+        state = _wait_for_job(job, timeout=args.timeout, cancel_event=cancel_event, label=inp.name, stop_file=stop_file)
         total_elapsed = time.monotonic() - t0
         info = _job_info(job.out_path, total_elapsed)
 
@@ -2078,6 +2102,8 @@ def _cmd_run(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
             if not jobs_mod.optimization_converged(job.out_path):
                 notes.append(f"Follow-up {followup.name} skipped because the optimization did not converge.")
             else:
+                if cancel_event.is_set() or (stop_file is not None and stop_file.exists()):
+                    raise _CliError("cancelled", f"Cancelled ORCA job: {followup.name}")
                 if jobs_mod.existing_output(followup) is not None:
                     fu_bak = jobs_mod.backup_output(followup)
                     if fu_bak is not None:
@@ -2092,7 +2118,13 @@ def _cmd_run(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
                     install_name=inst.name,
                 )
                 active_job[0] = fu_job
-                fu_state = _wait_for_job(fu_job, timeout=rem_timeout, cancel_event=cancel_event, label=followup.name)
+                fu_state = _wait_for_job(
+                    fu_job,
+                    timeout=rem_timeout,
+                    cancel_event=cancel_event,
+                    label=followup.name,
+                    stop_file=stop_file,
+                )
                 total_elapsed = time.monotonic() - t0
                 fu_info = _job_info(fu_job.out_path, fu_job.elapsed_s)
                 if fu_state != "finished":
@@ -2421,6 +2453,7 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     p.add_argument("--timeout", type=float, default=None, help="Cancel the job after this many seconds.")
     p.add_argument("--overwrite", action="store_true", help="Back up existing output before running.")
     p.add_argument("--no-followup", action="store_true", help="Do not run a linked follow-up input.")
+    p.add_argument("--stop-file", default=None, help=argparse.SUPPRESS)
 
     # 13. status
     p = add_cmd("status", "Inspect a running or finished ORCA output.")
@@ -2450,6 +2483,10 @@ def _build_parser() -> tuple[_Parser, dict[str, tuple[str, _Parser]]]:
     p.add_argument("--window", action="store_true", help="Picture of the whole program window with its panels instead of the 3-D view only (.png).")
     p.add_argument("--lang", choices=("en", "zh"), default="en", help="Language of the panels with --window.")
     p.add_argument("--force", action="store_true", help="Allow overwriting an existing output file.")
+
+    # 16. mcp
+    p = add_cmd("mcp", "Start an MCP server on stdio, so that AI programs can use Orcanvas.")
+    p.add_argument("--prefix", default="", help="Put this before the name of every tool, e.g. orcanvas_.")
 
     return parser, registry
 
@@ -2518,6 +2555,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         args = parser.parse_args(raw_argv)
         cmd_name = args.command
+        if cmd_name == "mcp":
+            from orcanvas import mcp_server
+
+            return mcp_server.serve(prefix=args.prefix)
         pretty = bool(getattr(args, "pretty", pretty))
         with contextlib.redirect_stdout(sys.stderr):
             data, notes = _dispatch(args, registry)

@@ -6,8 +6,6 @@ import csv
 from pathlib import Path
 from typing import Sequence
 
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.figure import Figure
 import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
@@ -27,7 +25,8 @@ from PySide6.QtWidgets import (
 from orcanvas.core.molecule import Frame
 from orcanvas.core.units import convert_energy
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.mpl_config import configure_matplotlib, keep_layout, style_publication_axes
+from orcanvas.gui.mpl_config import style_publication_axes
+from orcanvas.gui.plot_panel import PlotPanel
 from orcanvas.io.registry import Document
 from orcanvas.io.xyz import write_xyz
 
@@ -90,7 +89,7 @@ def _decimate(x: np.ndarray, y: np.ndarray, limit: int = MAX_PLOT_POINTS) -> tup
     return np.asarray(xs), np.asarray(ys)
 
 
-class TrajectoryPanel(QWidget):
+class TrajectoryPanel(PlotPanel):
     """Playback controls, energy profile plot, and export actions for multi-frame documents."""
 
     frame_changed = Signal(int)
@@ -99,7 +98,6 @@ class TrajectoryPanel(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        configure_matplotlib()
 
         self._doc: Document | None = None
         self._frames: list[Frame] = []
@@ -231,13 +229,7 @@ class TrajectoryPanel(QWidget):
         root.addWidget(self.chk_conv)
 
         # Matplotlib plot
-        self.figure = Figure(figsize=(4.6, 3.3), dpi=100)
-        self.canvas = FigureCanvasQTAgg(self.figure)
-        keep_layout(self.canvas)
-        self.canvas.setMinimumHeight(240)
-        self.ax = self.figure.add_subplot(111)
-        self.canvas.mpl_connect("button_press_event", self._on_plot_click)
-        root.addWidget(self.canvas, 1)
+        self._init_plot(root, (4.6, 3.3), 240, on_click=self._on_plot_click)
 
         # GOAT conformer ensemble: the output's table (shown only for an ensemble)
         from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableWidget
@@ -426,7 +418,7 @@ class TrajectoryPanel(QWidget):
         on = ens is not None
         self.table_ens.setVisible(on)
         self.lbl_ens.setVisible(on)
-        self.canvas.setMinimumHeight(160 if on else 240)
+        self.plot_box.setMinimumHeight(160 if on else 240)
         self.table_ens.blockSignals(True)
         self.table_ens.setRowCount(0)
         if on:
@@ -761,9 +753,12 @@ class TrajectoryPanel(QWidget):
         title.set_text(tr("traj.md.now", t=tx, tunit=tunit, name=name, v=ty, unit=unit))
         self.canvas.draw_idle()
 
-    def _replot(self) -> None:
+    def _replot(self, *_args) -> None:
+        self._md_artists = None              # they belong to the plot that is replaced
+        super()._replot()
+
+    def _draw(self) -> None:
         self.figure.clear()
-        self._md_artists = None
         if self._md is not None:
             self._plot_md()
             return

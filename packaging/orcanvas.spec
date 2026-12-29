@@ -16,12 +16,13 @@ a = Analysis(
     datas=collect_data_files("pyvista") + collect_data_files("matplotlib") + collect_data_files("orcanvas"),
     hiddenimports=collect_submodules("vtkmodules") + ["pyvistaqt"],
     runtime_hooks=[str(here / "shared_modules.py")],
-    # Left out: ffmpeg (GPL; MP4 export uses an ffmpeg on PATH), Qt modules Orcanvas does not use, and
-    # Pillow's AVIF format (4 MB; no figure is saved in it).
-    excludes=["tkinter", "mypy", "imageio_ffmpeg", "PIL._avif"] + [
+    # Left out: ffmpeg (GPL; MP4 export uses an ffmpeg on PATH), Qt modules Orcanvas does not use,
+    # Pillow's AVIF format (4 MB; no figure is saved in it), and tools of developers that some libraries can use.
+    excludes=["tkinter", "mypy", "imageio_ffmpeg", "PIL._avif", "pygments", "pytest", "_pytest", "pkg_resources",
+              "setuptools", "numpy.f2py", "sqlite3", "IPython"] + [
         f"PySide6.{m}" for m in (
             "QtQml", "QtQuick", "QtQuickWidgets", "QtPdf", "QtPdfWidgets", "QtVirtualKeyboard", "QtDataVisualization",
-            "QtWebEngineCore", "QtWebEngineWidgets", "Qt3DCore", "QtCharts", "QtMultimedia")],
+            "QtNetwork", "QtSvg", "QtSvgWidgets", "QtWebEngineCore", "QtWebEngineWidgets", "Qt3DCore", "QtCharts", "QtMultimedia")],
 )
 pyz = PYZ(a.pure)
 # the programs carry an empty archive and read the modules from _internal/modules.pyz (shared_modules.py)

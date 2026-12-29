@@ -6,8 +6,6 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.figure import Figure
 import numpy as np
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
@@ -34,7 +32,8 @@ from orcanvas.core.spectra import (
 )
 from orcanvas.core.units import ev_to_cm1, ev_to_nm
 from orcanvas.gui.i18n import tr
-from orcanvas.gui.mpl_config import configure_matplotlib, keep_layout, style_publication_axes
+from orcanvas.gui.mpl_config import style_publication_axes
+from orcanvas.gui.plot_panel import PlotPanel
 from orcanvas.io.orca_out import ExcitedState, Vibrations
 from orcanvas.io.registry import Document
 
@@ -84,7 +83,7 @@ def _has_values(arr, *, nonzero: bool = False) -> bool:
     return bool(a.size and (np.any(np.abs(a) > 1e-6) if nonzero else True))
 
 
-class SpectrumPanel(QWidget):
+class SpectrumPanel(PlotPanel):
     """Broadened IR / Raman / VCD / UV-Vis / ECD viewer with interactive sticks and export."""
 
     ir_mode_selected = Signal(int)
@@ -92,7 +91,6 @@ class SpectrumPanel(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        configure_matplotlib()
 
         self._doc: Document | None = None
         self._vibrations: Vibrations | None = None
@@ -106,7 +104,6 @@ class SpectrumPanel(QWidget):
         self._last_stick_x: np.ndarray = np.array([], dtype=np.float64)
         self._last_stick_y: np.ndarray = np.array([], dtype=np.float64)
         self._last_stick_meta: list[dict] = []
-        self._stale = False                  # the spectrum changed while the page was hidden
 
         self._hover_annot = None
 
@@ -241,15 +238,8 @@ class SpectrumPanel(QWidget):
         root.addLayout(opt_row)
 
         # Matplotlib canvas
-        self.figure = Figure(figsize=(4.8, 3.6), dpi=100)
-        self.canvas = FigureCanvasQTAgg(self.figure)
-        keep_layout(self.canvas)
-        self.canvas.setMinimumHeight(250)
-        self.ax = self.figure.add_subplot(111)
+        self._init_plot(root, (4.8, 3.6), 250, on_click=self._on_click, on_move=self._on_hover)
         self.ax2 = None
-        self.canvas.mpl_connect("button_press_event", self._on_click)
-        self.canvas.mpl_connect("motion_notify_event", self._on_hover)
-        root.addWidget(self.canvas, 1)
 
         # Interactive hint / hover readout
         self.lbl_hint = QLabel("")
@@ -449,25 +439,7 @@ class SpectrumPanel(QWidget):
         self._replot()
 
     # ------------------------------------------------------------------ plotting
-    def _replot(self) -> None:
-        """Draw now, or when the page is next shown: drawing takes a good part of a second, and opening
-        a file must not wait for a page that nobody looks at."""
-        if self.isVisible():
-            self._draw_now()
-        else:
-            self._stale = True
-
-    def ensure_drawn(self) -> None:
-        """The figure and the data behind it are up to date after this, also on a hidden page."""
-        if self._stale:
-            self._draw_now()
-
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        self.ensure_drawn()
-
-    def _draw_now(self) -> None:
-        self._stale = False
+    def _draw(self) -> None:
         self.figure.clear()
         self.ax = self.figure.add_subplot(111)
         self.ax2 = None

@@ -9,6 +9,8 @@ Machine-readable command-line interface for Orcanvas. Every call writes one UTF-
 - Global flag (before or after subcommand): `--pretty` indents JSON.
 - Call `orcanvas-cli commands` for the live argparse schema and conventions.
 
+`orcanvas-cli mcp` starts an MCP server with the same commands as tools: see [MCP.md](MCP.md).
+
 ## Output Envelope & Exit Codes
 
 Success (exit `0`):

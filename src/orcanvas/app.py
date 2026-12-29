@@ -7,17 +7,18 @@ import logging
 import os
 from pathlib import Path
 import sys
+import threading
 from typing import Sequence
 
-from PySide6.QtCore import QCoreApplication, QTimer
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from orcanvas.gui import paths
 from orcanvas.gui.icons import make_app_icon
 from orcanvas.runtime import software_gl
 
-# The main window pulls in VTK, PyVista and Matplotlib (about 1.5 s): it is imported only after the
-# splash screen is up, so a double-click answers at once. These names are looked up on first use.
+# The main window pulls in VTK and PyVista (about 1 s): it is imported only after the splash screen is
+# up, so a double-click answers at once. These names are looked up on first use.
 # Plain ``from ... import`` statements (not importlib) so PyInstaller still finds the modules.
 _LAZY = ("MainWindow", "SettingsDialog", "set_language", "Settings")
 
@@ -46,11 +47,26 @@ def _g(name: str):
     return globals()[name] if name in globals() else __getattr__(name)
 
 
+def _preload_libraries() -> None:
+    """Load the big libraries on another thread while Qt starts and the splash screen is drawn."""
+    def work() -> None:
+        try:
+            import numpy  # noqa: F401
+            import vtkmodules.vtkRenderingOpenGL2  # noqa: F401
+            import vtkmodules.vtkRenderingVolumeOpenGL2  # noqa: F401
+            import vtkmodules.vtkChartsCore  # noqa: F401
+            import vtkmodules.vtkInteractionWidgets  # noqa: F401
+        except Exception:  # noqa: BLE001 - the normal import reports it
+            pass
+
+    threading.Thread(target=work, name="orcanvas-preload", daemon=True).start()
+
+
 def _make_splash(app: QApplication):
     """A small window with the icon and the version, shown while the main window is built."""
     from PySide6.QtCore import QRect, QRectF, Qt
     from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
-    from PySide6.QtWidgets import QSplashScreen
+    from PySide6.QtWidgets import QLabel
 
     from orcanvas import __version__
     from orcanvas.gui.icons import app_icon_pixmap
@@ -80,7 +96,12 @@ def _make_splash(app: QApplication):
     p.drawText(QRectF(152, 124, 260, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                "正在启动… / Starting…")
     p.end()
-    splash = QSplashScreen(pm)
+    # not QSplashScreen: with Qt 6 on Windows its show() waits a full second
+    splash = QLabel()
+    splash.setWindowFlags(Qt.WindowType.SplashScreen | Qt.WindowType.FramelessWindowHint)
+    splash.setPixmap(pm)
+    splash.setFixedSize(w, h)
+    splash.move(app.primaryScreen().availableGeometry().center() - splash.rect().center())
     splash.show()
     app.processEvents()
     return splash
@@ -183,13 +204,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     _set_windows_app_id()
     app = QApplication.instance()
     created_app = app is None
-    QCoreApplication.setOrganizationName("Orcanvas")      # the settings folder is named after these
-    QCoreApplication.setApplicationName("Orcanvas")
+    paths.name_program()
     settings_path = default_settings_path()
+    paths.keep_matplotlib_cache()
     if app is None:
         # before Qt or VTK load an OpenGL library
         if software_gl.requested(settings_path, args.software_gl):
             software_gl.activate(settings_path.parent)
+        _preload_libraries()                              # VTK brings OpenGL: not before software_gl
         app = QApplication([sys.argv[0]])
     assert isinstance(app, QApplication)
 
@@ -267,7 +289,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     win.show()
     if splash is not None:
-        splash.finish(win)
+        splash.close()
     if created_app:
         from orcanvas.gui.tray import install_tray
 

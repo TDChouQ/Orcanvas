@@ -27,7 +27,7 @@ def molecule_from_smiles(smiles: str, *, seed: int = 0xF00D, optimize: bool = Tr
     ``radical electrons + 1``.
     """
     from rdkit import Chem, RDLogger
-    from rdkit.Chem import AllChem
+    from rdkit.Chem import rdDistGeom, rdForceFieldHelpers as ff      # not AllChem: it loads most of RDKit
 
     RDLogger.DisableLog("rdApp.*")
     text = smiles.strip()
@@ -37,18 +37,18 @@ def molecule_from_smiles(smiles: str, *, seed: int = 0xF00D, optimize: bool = Tr
     if mol is None:
         raise ValueError(f"RDKit cannot read the SMILES {text!r}")
     mol = Chem.AddHs(mol)
-    params = AllChem.ETKDGv3()
+    params = rdDistGeom.ETKDGv3()
     params.randomSeed = seed
-    if AllChem.EmbedMolecule(mol, params) != 0:
+    if rdDistGeom.EmbedMolecule(mol, params) != 0:
         params.useRandomCoords = True
-        if AllChem.EmbedMolecule(mol, params) != 0:
+        if rdDistGeom.EmbedMolecule(mol, params) != 0:
             raise ValueError("could not generate 3-D coordinates for this structure")
     if optimize:
         try:
-            if AllChem.MMFFHasAllMoleculeParams(mol):
-                AllChem.MMFFOptimizeMolecule(mol, maxIters=2000)
-            elif AllChem.UFFHasAllMoleculeParams(mol):
-                AllChem.UFFOptimizeMolecule(mol, maxIters=2000)
+            if ff.MMFFHasAllMoleculeParams(mol):
+                ff.MMFFOptimizeMolecule(mol, maxIters=2000)
+            elif ff.UFFHasAllMoleculeParams(mol):
+                ff.UFFOptimizeMolecule(mol, maxIters=2000)
         except (RuntimeError, ValueError):
             pass  # keep the embedded geometry
     conf = mol.GetConformer()
